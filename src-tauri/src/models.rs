@@ -105,6 +105,8 @@ pub struct OverlaySettings {
     pub lock_shortcut: String,
     pub peek_duration_ms: u64,
     pub onboarding_dismissed: bool,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 impl Default for OverlaySettings {
@@ -121,6 +123,7 @@ impl Default for OverlaySettings {
             lock_shortcut: "Alt+L".to_string(),
             peek_duration_ms: 2500,
             onboarding_dismissed: false,
+            language: None,
         }
     }
 }

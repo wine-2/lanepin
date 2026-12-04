@@ -61,6 +61,8 @@ export interface ImportedSheet {
 
 export type OverlayMode = 'pin' | 'peek';
 
+export type Language = 'ja' | 'en';
+
 export interface OverlaySettings {
   mode: OverlayMode;
   opacity: number;
@@ -73,6 +75,7 @@ export interface OverlaySettings {
   lockShortcut: string;
   peekDurationMs: number;
   onboardingDismissed: boolean;
+  language?: Language | null;
 }
 
 export interface AppData {
@@ -126,6 +129,7 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   lockShortcut: 'Alt+L',
   peekDurationMs: 2500,
   onboardingDismissed: false,
+  language: null,
 };
 
 export const DEFAULT_APP_DATA: AppData = {

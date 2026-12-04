@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatChampionName } from '../lib/champions';
+import { fmt, getMessages, resolveLanguage } from '../lib/i18n';
 import { api } from '../lib/tauriBridge';
-import type { MatchEndedPayload } from '../types';
+import { DEFAULT_APP_DATA, type AppData, type MatchEndedPayload } from '../types';
 
 export function PostGameWindow() {
+  const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
   const [payload, setPayload] = useState<MatchEndedPayload>({
     myChampion: 'Renekton',
     enemyChampion: 'Sett',
@@ -14,15 +17,25 @@ export function PostGameWindow() {
 
   useEffect(() => {
     document.body.className = 'window-postgame';
-    let unlisten: (() => void) | undefined;
+    let unlistenMatch: (() => void) | undefined;
+    let unlistenData: (() => void) | undefined;
 
     void (async () => {
-      const last = await api.getLastMatchEnded();
-      if (last) {
-        setPayload(last);
+      try {
+        const [initialData, last] = await Promise.all([
+          api.getAppData(),
+          api.getLastMatchEnded(),
+        ]);
+        setData(initialData);
+        if (last) {
+          setPayload(last);
+        }
+      } catch {
+        // fallback defaults
       }
       inputRef.current?.focus();
-      unlisten = await api.listenMatchEnded((ev) => {
+      unlistenData = await api.listenDataUpdated(setData);
+      unlistenMatch = await api.listenMatchEnded((ev) => {
         setPayload(ev);
         setLine('');
         setTimeout(() => inputRef.current?.focus(), 40);
@@ -39,10 +52,21 @@ export function PostGameWindow() {
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      unlisten?.();
+      unlistenData?.();
+      unlistenMatch?.();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  const lang = resolveLanguage(data.settings.language);
+  const m = getMessages(lang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const myLabel = formatChampionName(payload.myChampion, lang, 'compact');
+  const enemyLabel = formatChampionName(payload.enemyChampion, lang, 'compact');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -65,17 +89,14 @@ export function PostGameWindow() {
     <form className="postgame-root" onSubmit={handleSubmit}>
       <div className="postgame-title" data-tauri-drag-region>
         <span>
-          {payload.myChampion} <span style={{ color: '#c8aa6e' }}>vs</span>{' '}
-          {payload.enemyChampion}
+          {myLabel} <span style={{ color: '#c8aa6e' }}>vs</span> {enemyLabel}
         </span>
         <span className="badge badge-gold">
-          {payload.isDemo ? 'Demo Post-Game' : '3s Quick Note'}
+          {payload.isDemo ? m.postgameBadgeDemo : m.postgameBadgeLive}
         </span>
       </div>
 
-      <div className="postgame-prompt">
-        vs {payload.enemyChampion}: One line you won&apos;t forget next time?
-      </div>
+      <div className="postgame-prompt">{fmt(m.postgamePrompt, { enemy: enemyLabel })}</div>
 
       <input
         ref={inputRef}
@@ -84,13 +105,13 @@ export function PostGameWindow() {
         value={line}
         disabled={saving}
         onChange={(e) => setLine(e.target.value)}
-        placeholder="e.g. Hold empowered W for Sett shield / Lv1は無理しない..."
+        placeholder={m.postgamePlaceholder}
         autoFocus
       />
 
       <div className="postgame-footer">
-        <span>Enter to save to top of matchup · Esc to skip</span>
-        <div className="row">
+        <span>{m.postgameFooterHint}</span>
+        <div className="row" style={{ gap: 6, flexShrink: 0 }}>
           <button
             type="button"
             className="btn btn-sm"
@@ -99,10 +120,10 @@ export function PostGameWindow() {
               void api.hidePostgamePopup();
             }}
           >
-            Esc
+            {m.postgameBtnSkip}
           </button>
           <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? m.postgameBtnSaving : m.postgameBtnSave}
           </button>
         </div>
       </div>

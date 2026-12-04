@@ -105,6 +105,32 @@ describe('resolveMatchupDisplay priority and filtering', () => {
     expect(resolved.hasPersonalContent).toBe(true);
     expect(resolved.personalNote?.quickNotes[0].text).toBe('Never W into his E!');
   });
+
+  it('matches Japanese CSV sheet enemy names against canonical Riot English matchups', () => {
+    const data = makeTestData();
+    data.sheets.push({
+      id: 'sheet-jp',
+      name: '日本語レネクトン対策',
+      author: 'JpOtp',
+      patch: '15.10',
+      sourceUrl: '',
+      myChampion: 'レネクトン',
+      importedAt: '1700000002',
+      entries: [
+        {
+          enemyChampion: 'セト',
+          myChampion: 'レネクトン',
+          difficulty: '互角',
+          notes: '強化Wをシールドまで温存',
+          extra: {},
+        },
+      ],
+    });
+
+    const resolved = resolveMatchupDisplay(data, 'Renekton', 'Sett');
+    expect(resolved.sheetReferences).toHaveLength(2);
+    expect(resolved.sheetReferences.some((r) => r.sheetId === 'sheet-jp')).toBe(true);
+  });
 });
 
 describe('JSON pack export & import', () => {
