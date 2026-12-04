@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanePin — Ultra-Lightweight Matchup Notes Overlay</title>
+<meta name="description" content="LanePin is a free, lightweight Windows overlay that shows your own matchup notes for League of Legends. No Overwolf, no login, 100% local. Uses only the official read-only Live Client Data API.">
+<meta property="og:title" content="LanePin — Ultra-Lightweight Matchup Notes Overlay">
+<meta property="og:description" content="Your own matchup notes, pinned on screen. No Overwolf, no login, 100% local.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0b0f17">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="LanePin home"><span class="pin" aria-hidden="true">📌</span>LanePin</a>
+    <nav class="links" aria-label="Main">
+      <a class="hide-sm" href="#features"><span data-lang-show="en">Features</span><span data-lang-show="ja">機能</span></a>
+      <a class="hide-sm" href="#screenshots"><span data-lang-show="en">Screenshots</span><span data-lang-show="ja">画面</span></a>
+      <a class="hide-sm" href="#download"><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-set-lang="ja" aria-pressed="false">JP</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <h1>LanePin — <span>Ultra-Lightweight</span> Matchup Notes Overlay</h1>
+      <p class="lead" data-lang-show="en">Your own matchup notes, quietly pinned on screen. Write a few lines before the game, read them during loading, add one line after the game. That's it — no account, no cloud, no game-file access.</p>
+      <p class="lead" data-lang-show="ja">自分で書いた対面メモを、画面の端にそっと表示するだけのツールです。試合前に数行書いておき、ロード中に読み返し、試合後に1行追記する。アカウントもクラウドも不要で、ゲームファイルには一切触れません。</p>
+      <ul class="badges" aria-label="Highlights">
+        <li>No Overwolf</li>
+        <li>0 FPS Drop (Native Rust/Tauri)</li>
+        <li>100% Local &amp; No Login</li>
+        <li>Riot Policy Compliant</li>
+      </ul>
+      <div class="cta">
+        <a class="btn primary" href="#download"><span data-lang-show="en">Get LanePin (Free)</span><span data-lang-show="ja">無料で入手</span></a>
+        <a class="btn ghost" href="https://github.com/wine-2/lanepin" rel="noopener"><span data-lang-show="en">View on GitHub</span><span data-lang-show="ja">GitHubを見る</span></a>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2><span data-lang-show="en">Four things, done well</span><span data-lang-show="ja">機能は4つだけ</span></h2>
+      <p class="sub" data-lang-show="en">LanePin is a static notes viewer. Everything it shows is text you (or a sheet author you chose) wrote before the game started.</p>
+      <p class="sub" data-lang-show="ja">LanePinは静的なメモビューアです。表示されるのは、試合開始前にあなた自身（またはあなたが選んだシートの著者）が書いたテキストだけです。</p>
+      <div class="grid">
+        <article class="card">
+          <div class="ico" aria-hidden="true">📌</div>
+          <h3><span data-lang-show="en">Pin / Peek modes</span><span data-lang-show="ja">Pin / Peek の2モード</span></h3>
+          <p data-lang-show="en">A slim, click-through transparent overlay. Pin keeps your notes visible; Peek shows them only while you hold a hotkey. Works best in Borderless mode and supports a second monitor.</p>
+          <p data-lang-show="ja">クリック透過のスリムな透明オーバーレイ。Pinは常時表示、Peekはホットキーを押している間だけ表示します。ボーダーレス推奨、2ndモニター表示にも対応。</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">📝</div>
+          <h3><span data-lang-show="en">Your 3-line notes + public sheet reader</span><span data-lang-show="ja">自分の3行メモ＋公開シートリーダー</span></h3>
+          <p data-lang-show="en">Keep up to three lines per champion matchup. Optionally load a public Google Sheet (CSV) or JSON pack that a one-trick author chose to share — always shown with the author's name and patch.</p>
+          <p data-lang-show="ja">対面ごとに最大3行のメモを保存。任意で、OTP著者が自ら公開しているGoogle Sheet（CSV）やJSONパックを読み込めます。著者名とパッチ表記を必ず表示します。</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">⏱️</div>
+          <h3><span data-lang-show="en">3-second, one-line journal</span><span data-lang-show="ja">試合後3秒・1行追記</span></h3>
+          <p data-lang-show="en">When the game ends, a small prompt lets you jot one line about what you learned. Saved to a local JSON file on your PC — never uploaded.</p>
+          <p data-lang-show="ja">試合が終わると小さな入力欄が出て、学んだことを1行だけ書き残せます。保存先はPC内のローカルJSONファイルのみで、アップロードはしません。</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">🔒</div>
+          <h3><span data-lang-show="en">Official read-only API only</span><span data-lang-show="ja">公式の読み取り専用APIのみ</span></h3>
+          <p data-lang-show="en">LanePin reads your own champion and lane opponent from Riot's official Live Client Data API on <code>127.0.0.1:2999</code> to open the right note. One click switches the matchup manually. No memory reading, no DirectX hooks, no game-file changes.</p>
+          <p data-lang-show="ja">Riot公式の Live Client Data API（<code>127.0.0.1:2999</code>）から自分と対面のチャンピオン名だけを読み取り、該当メモを開きます。1クリックで手動切替も可能。メモリ読み取り・DirectXフック・ゲームファイル改変は一切ありません。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap">
+      <h2><span data-lang-show="en">Screenshots</span><span data-lang-show="ja">スクリーンショット</span></h2>
+      <p class="sub" data-lang-show="en">Preview mockups. Real in-app screenshots coming soon.</p>
+      <p class="sub" data-lang-show="ja">プレビュー用のモックです。実機スクリーンショットは近日公開。</p>
+      <div class="shots">
+        <!-- Replace each .shot block with <img src="img/xxx.png" alt="..."> when real screenshots are ready -->
+        <figure class="shot" style="margin:0">
+          <div class="mock" aria-hidden="true">
+            <div class="t"><span>Ahri vs Zed</span><span>PIN</span></div>
+            <ol><li>Note line 1 (written before the game)</li><li>Note line 2</li><li>Note line 3</li></ol>
+          </div>
+          <figcaption class="label"><span data-lang-show="en">Overlay — Pin mode</span><span data-lang-show="ja">オーバーレイ — Pinモード</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <div class="mock sheet" aria-hidden="true">
+            <div class="t"><span>Public sheet</span><span>PEEK</span></div>
+            <table><tr><td>Matchup</td><td>Author's note</td></tr><tr><td>vs Zed</td><td>…</td></tr><tr><td>vs Yasuo</td><td>…</td></tr></table>
+            <div class="meta">by @author · Patch 26.x</div>
+          </div>
+          <figcaption class="label"><span data-lang-show="en">Public sheet reader</span><span data-lang-show="ja">公開シートリーダー</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <div class="mock popup" aria-hidden="true">
+            <div class="t"><span>Game over — one line?</span><span>3s</span></div>
+            <div class="input">What did I learn this game…</div>
+          </div>
+          <figcaption class="label"><span data-lang-show="en">Post-game one-line journal</span><span data-lang-show="ja">試合後の1行追記</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></h2>
+      <p class="sub" data-lang-show="en">Free. Windows 10/11. Signed package via the Microsoft Store.</p>
+      <p class="sub" data-lang-show="ja">無料。Windows 10/11対応。Microsoft Storeから署名済みパッケージで配布予定です。</p>
+      <div class="dl">
+        <a class="btn primary" aria-disabled="true" role="link"><span data-lang-show="en">Coming soon on Microsoft Store</span><span data-lang-show="ja">Microsoft Store で近日公開</span></a>
+        <a class="btn ghost" href="https://github.com/wine-2/lanepin" rel="noopener">GitHub</a>
+      </div>
+      <p class="note" data-lang-show="en">LanePin is free to use. There are no ads, no paid tiers, and no account.</p>
+      <p class="note" data-lang-show="ja">LanePinは無料で利用できます。広告・有料プラン・アカウント登録はありません。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms of Service</a>
+      <a href="https://github.com/wine-2/lanepin/issues" rel="noopener"><span data-lang-show="en">Contact (GitHub Issues)</span><span data-lang-show="ja">お問い合わせ（GitHub Issues）</span></a>
+    </div>
+    <p class="legal">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <p>© 2026 LanePin by wine-2 (independent developer).</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function apply(lang) {
+    if (lang !== 'en' && lang !== 'ja') lang = 'en';
+    root.lang = lang;
+    var btns = document.querySelectorAll('[data-set-lang]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-set-lang') === lang ? 'true' : 'false');
+    }
+  }
+  var initial = null;
+  var m = /[?&]lang=(en|ja)\b/.exec(location.search);
+  if (m) initial = m[1];
+  if (!initial) { try { initial = localStorage.getItem('lanepin-lang'); } catch (e) {} }
+  if (!initial && navigator.language && navigator.language.toLowerCase().indexOf('ja') === 0) initial = 'ja';
+  apply(initial || 'en');
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-set-lang]') : null;
+    if (!b) return;
+    var lang = b.getAttribute('data-set-lang');
+    apply(lang);
+    try { localStorage.setItem('lanepin-lang', lang); } catch (e2) {}
+  });
+})();
+</script>
+</body>
+</html>
