@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LanePin",
+  "version": "0.1.0",
+  "identifier": "com.lanepin.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "LanePin",
+        "url": "index.html",
+        "width": 980,
+        "height": 700,
+        "minWidth": 780,
+        "minHeight": 560,
+        "resizable": true,
+        "decorations": true,
+        "visible": true
+      },
+      {
+        "label": "overlay",
+        "title": "LanePin Overlay",
+        "url": "index.html?window=overlay",
+        "width": 340,
+        "height": 250,
+        "x": 24,
+        "y": 120,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "shadow": false,
+        "visible": false
+      },
+      {
+        "label": "postgame",
+        "title": "LanePin Quick Note",
+        "url": "index.html?window=postgame",
+        "width": 460,
+        "height": 170,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  }
+}
