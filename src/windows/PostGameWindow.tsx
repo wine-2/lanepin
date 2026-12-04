@@ -58,15 +58,15 @@ export function PostGameWindow() {
     };
   }, []);
 
-  const lang = resolveLanguage(data.settings.language);
+  const lang = resolveLanguage(data?.settings?.language);
   const m = getMessages(lang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const myLabel = formatChampionName(payload.myChampion, lang, 'compact');
-  const enemyLabel = formatChampionName(payload.enemyChampion, lang, 'compact');
+  const myLabel = formatChampionName(payload?.myChampion ?? '', lang, 'compact');
+  const enemyLabel = formatChampionName(payload?.enemyChampion ?? '', lang, 'compact');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

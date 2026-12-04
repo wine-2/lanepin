@@ -1168,3 +1168,79 @@ body.window-postgame {
     grid-template-columns: 224px minmax(0, 1fr);
   }
 }
+
+/* ==================== ERROR BOUNDARY FALLBACK ==================== */
+.error-boundary {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+}
+
+.error-boundary-compact {
+  min-height: 0;
+  padding: 10px;
+  background: rgba(12, 15, 20, 0.95);
+  border-radius: 10px;
+}
+
+.error-boundary-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.error-boundary-compact .error-boundary-card {
+  padding: 10px 12px;
+  gap: 6px;
+}
+
+.error-boundary-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.error-boundary-compact .error-boundary-title {
+  font-size: 12.5px;
+}
+
+.error-boundary-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.error-boundary-detail {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 11.5px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.error-boundary-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

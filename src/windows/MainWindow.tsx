@@ -77,7 +77,7 @@ export function MainWindow() {
   const [demoMy, setDemoMy] = useState('Renekton');
   const [demoEnemy, setDemoEnemy] = useState('Sett');
 
-  const lang = resolveLanguage(data.settings.language);
+  const lang = resolveLanguage(data.settings?.language);
   const m = getMessages(lang);
 
   useEffect(() => {
@@ -128,16 +128,20 @@ export function MainWindow() {
   }, []);
 
   // Sync editor fields whenever selected matchup or stored notes change
+  const notesMap = data?.notes && typeof data.notes === 'object' ? data.notes : {};
+  const sheetsList = Array.isArray(data?.sheets) ? data.sheets : [];
+  const liveEnemies = Array.isArray(matchState?.enemies) ? matchState.enemies : [];
   const canonicalMy = toCanonicalChampionName(myChamp);
   const canonicalEnemy = toCanonicalChampionName(enemyChamp);
   const currentKey = makeMatchupKey(canonicalMy, canonicalEnemy);
-  const existingNote = data.notes[currentKey] ?? null;
+  const existingNote = notesMap[currentKey] ?? null;
+  const existingQuickNotes = Array.isArray(existingNote?.quickNotes) ? existingNote.quickNotes : [];
 
   useEffect(() => {
     if (existingNote) {
-      setLv1_3(existingNote.lv1_3);
-      setKeyThreat(existingNote.keyThreat);
-      setWinCon(existingNote.winCon);
+      setLv1_3(existingNote.lv1_3 ?? '');
+      setKeyThreat(existingNote.keyThreat ?? '');
+      setWinCon(existingNote.winCon ?? '');
     } else {
       setLv1_3('');
       setKeyThreat('');
@@ -152,20 +156,22 @@ export function MainWindow() {
 
   const savedNotesList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return Object.values(data.notes)
+    return Object.values(notesMap)
+      .filter((n): n is MatchupNote => Boolean(n && typeof n === 'object'))
       .filter((n) => {
         if (!q) return true;
+        const quickNotes = Array.isArray(n.quickNotes) ? n.quickNotes : [];
         return (
-          championMatchesQuery(n.myChampion, searchQuery) ||
-          championMatchesQuery(n.enemyChampion, searchQuery) ||
-          n.lv1_3.toLowerCase().includes(q) ||
-          n.keyThreat.toLowerCase().includes(q) ||
-          n.winCon.toLowerCase().includes(q) ||
-          n.quickNotes.some((qn) => qn.text.toLowerCase().includes(q))
+          championMatchesQuery(n.myChampion ?? '', searchQuery) ||
+          championMatchesQuery(n.enemyChampion ?? '', searchQuery) ||
+          (n.lv1_3 ?? '').toLowerCase().includes(q) ||
+          (n.keyThreat ?? '').toLowerCase().includes(q) ||
+          (n.winCon ?? '').toLowerCase().includes(q) ||
+          quickNotes.some((qn) => (qn?.text ?? '').toLowerCase().includes(q))
         );
       })
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
-  }, [data.notes, searchQuery]);
+  }, [notesMap, searchQuery]);
 
   async function handleLanguageChange(nextLang: Language) {
     if (nextLang === lang && data.settings.language === nextLang) return;
@@ -192,10 +198,10 @@ export function MainWindow() {
     const note: MatchupNote = {
       myChampion: canonicalMy,
       enemyChampion: canonicalEnemy,
-      lv1_3: lv1_3.trim(),
-      keyThreat: keyThreat.trim(),
-      winCon: winCon.trim(),
-      quickNotes: existingNote?.quickNotes ?? [],
+      lv1_3: (lv1_3 ?? '').trim(),
+      keyThreat: (keyThreat ?? '').trim(),
+      winCon: (winCon ?? '').trim(),
+      quickNotes: existingQuickNotes,
       updatedAt: '',
     };
     const updated = await api.saveMatchupNote(note);
@@ -232,9 +238,12 @@ export function MainWindow() {
 
   async function handleRemoveQuickNote(index: number) {
     if (!existingNote) return;
-    const nextQuick = existingNote.quickNotes.filter((_, i) => i !== index);
+    const nextQuick = existingQuickNotes.filter((_, i) => i !== index);
     const updated = await api.saveMatchupNote({
       ...existingNote,
+      lv1_3: existingNote.lv1_3 ?? '',
+      keyThreat: existingNote.keyThreat ?? '',
+      winCon: existingNote.winCon ?? '',
       quickNotes: nextQuick,
     });
     setData(updated);
@@ -395,7 +404,7 @@ export function MainWindow() {
 
   // ==================== JSON PACK ====================
   function buildExportJson(): string {
-    return exportJsonPack(Object.values(data.notes), {
+    return exportJsonPack(Object.values(notesMap), {
       name: packName.trim() || m.defaultPackName,
       author: packAuthor,
       patch: packPatch,
@@ -403,7 +412,7 @@ export function MainWindow() {
   }
 
   function handleDownloadPack() {
-    const notes = Object.values(data.notes);
+    const notes = Object.values(notesMap);
     if (notes.length === 0) {
       toast.error(m.toastExportEmpty);
       return;
@@ -424,7 +433,7 @@ export function MainWindow() {
   }
 
   async function handleCopyPack() {
-    const notes = Object.values(data.notes);
+    const notes = Object.values(notesMap);
     if (notes.length === 0) {
       toast.error(m.toastExportEmpty);
       return;
@@ -648,14 +657,14 @@ export function MainWindow() {
             className={`tab-btn ${tab === 'matchups' ? 'active' : ''}`}
             onClick={() => setTab('matchups')}
           >
-            {fmt(m.tabMatchups, { count: Object.keys(data.notes).length })}
+            {fmt(m.tabMatchups, { count: Object.keys(notesMap).length })}
           </button>
           <button
             type="button"
             className={`tab-btn ${tab === 'sheets' ? 'active' : ''}`}
             onClick={() => setTab('sheets')}
           >
-            {fmt(m.tabSheets, { count: data.sheets.length })}
+            {fmt(m.tabSheets, { count: sheetsList.length })}
           </button>
           <button
             type="button"
@@ -703,7 +712,7 @@ export function MainWindow() {
         {tab === 'matchups' && (
           <div className="matchups-container">
             {/* Live Enemy 1-Click Lane Swap Bar */}
-            {matchState.enemies.length > 0 && (
+            {liveEnemies.length > 0 && (
               <div className="card card-compact">
                 <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
                   <div className="row-wrap">
@@ -712,7 +721,7 @@ export function MainWindow() {
                     </span>
                     <span className="muted">{m.laneSwapHint}</span>
                     <div className="enemy-pills">
-                      {matchState.enemies.map((e) => {
+                      {liveEnemies.map((e) => {
                         const canon = toCanonicalChampionName(e.championName);
                         return (
                           <button
@@ -760,24 +769,25 @@ export function MainWindow() {
                     <div className="empty-sidebar">{m.emptyNotesHint}</div>
                   ) : (
                     savedNotesList.map((n) => {
-                      const key = makeMatchupKey(n.myChampion, n.enemyChampion);
+                      const key = makeMatchupKey(n.myChampion ?? '', n.enemyChampion ?? '');
+                      const firstQuickText = Array.isArray(n.quickNotes) ? n.quickNotes[0]?.text : '';
                       return (
                         <button
                           key={key}
                           type="button"
                           className={`note-list-item ${key === currentKey ? 'active' : ''}`}
                           onClick={() => {
-                            setMyChamp(toCanonicalChampionName(n.myChampion));
-                            setEnemyChamp(toCanonicalChampionName(n.enemyChampion));
+                            setMyChamp(toCanonicalChampionName(n.myChampion ?? ''));
+                            setEnemyChamp(toCanonicalChampionName(n.enemyChampion ?? ''));
                           }}
                         >
                           <div className="note-list-title">
-                            {formatChampionName(n.myChampion, lang, 'compact')}{' '}
+                            {formatChampionName(n.myChampion ?? '', lang, 'compact')}{' '}
                             <span className="vs-accent">vs</span>{' '}
-                            {formatChampionName(n.enemyChampion, lang, 'compact')}
+                            {formatChampionName(n.enemyChampion ?? '', lang, 'compact')}
                           </div>
                           <div className="note-list-sub">
-                            {n.quickNotes[0]?.text ||
+                            {firstQuickText ||
                               n.lv1_3 ||
                               n.keyThreat ||
                               n.winCon ||
@@ -913,17 +923,17 @@ export function MainWindow() {
                       {m.btnAddQuickNote}
                     </button>
                   </form>
-                  {existingNote && existingNote.quickNotes.length > 0 ? (
+                  {existingNote && existingQuickNotes.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {existingNote.quickNotes.map((q, idx) => (
-                        <div key={`${q.createdAt}-${idx}`} className="quick-note-row">
+                      {existingQuickNotes.map((q, idx) => (
+                        <div key={`${q?.createdAt ?? ''}-${idx}`} className="quick-note-row">
                           <span>
                             {idx === 0 && (
                               <span className="badge badge-gold" style={{ marginRight: 6 }}>
                                 {m.badgeNewest}
                               </span>
                             )}
-                            {q.text}
+                            {q?.text ?? ''}
                           </span>
                           <button
                             type="button"
@@ -1162,12 +1172,12 @@ export function MainWindow() {
 
             <div className="card">
               <div className="card-title">
-                <span>{fmt(m.importedSheetsTitle, { count: data.sheets.length })}</span>
+                <span>{fmt(m.importedSheetsTitle, { count: sheetsList.length })}</span>
               </div>
-              {data.sheets.length === 0 ? (
+              {sheetsList.length === 0 ? (
                 <div className="muted">{m.emptyImportedSheets}</div>
               ) : (
-                data.sheets.map((s) => (
+                sheetsList.map((s) => (
                   <div key={s.id} className="sheet-ref-card">
                     <div className="row" style={{ justifyContent: 'space-between' }}>
                       <div className="sheet-ref-meta" style={{ marginBottom: 0 }}>
@@ -1182,7 +1192,9 @@ export function MainWindow() {
                           </span>
                         )}
                         <span className="muted">
-                          {fmt(m.matchupCountSuffix, { count: s.entries.length })}
+                          {fmt(m.matchupCountSuffix, {
+                            count: Array.isArray(s.entries) ? s.entries.length : 0,
+                          })}
                         </span>
                       </div>
                       <button
@@ -1212,7 +1224,7 @@ export function MainWindow() {
               <div className="card-title">
                 <span>{m.packExportTitle}</span>
                 <span className="badge badge-gold">
-                  {fmt(m.packNotesCount, { count: Object.keys(data.notes).length })}
+                  {fmt(m.packNotesCount, { count: Object.keys(notesMap).length })}
                 </span>
               </div>
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
