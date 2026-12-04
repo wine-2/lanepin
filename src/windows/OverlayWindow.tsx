@@ -40,22 +40,29 @@ export function OverlayWindow() {
     };
   }, []);
 
-  const lang = resolveLanguage(data.settings.language);
+  const settings = data?.settings ?? DEFAULT_APP_DATA.settings;
+  const lang = resolveLanguage(settings.language);
   const m = getMessages(lang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const myChamp = matchState.myChampion || 'Renekton';
-  const enemyChamp = matchState.selectedEnemy || matchState.matchedEnemy || 'Sett';
+  const myChamp = matchState?.myChampion || 'Renekton';
+  const enemyChamp = matchState?.selectedEnemy || matchState?.matchedEnemy || 'Sett';
   const myLabel = formatChampionName(myChamp, lang, 'compact');
   const enemyLabel = formatChampionName(enemyChamp, lang, 'compact');
+  const enemies = Array.isArray(matchState?.enemies) ? matchState.enemies : [];
 
   const resolved = resolveMatchupDisplay(data, myChamp, enemyChamp);
-  const { settings } = data;
+  const personalNote = resolved.personalNote;
+  const personalQuickNotes = Array.isArray(personalNote?.quickNotes) ? personalNote.quickNotes : [];
+  const firstQuickText = (personalQuickNotes[0]?.text ?? '').trim();
+  const lv1_3Text = (personalNote?.lv1_3 ?? '').trim();
+  const keyThreatText = (personalNote?.keyThreat ?? '').trim();
+  const winConText = (personalNote?.winCon ?? '').trim();
   const unlocked = !settings.locked;
-  const opacity = Math.min(1, Math.max(0.3, settings.opacity));
+  const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? 0.88));
 
   async function handleLockAndSave() {
     await api.saveOverlayBounds();
@@ -96,9 +103,9 @@ export function OverlayWindow() {
         </div>
       </div>
 
-      {unlocked && matchState.enemies.length > 0 && (
+      {unlocked && enemies.length > 0 && (
         <div className="enemy-pills">
-          {matchState.enemies.map((e) => (
+          {enemies.map((e) => (
             <button
               key={e.championName}
               type="button"
@@ -113,27 +120,25 @@ export function OverlayWindow() {
       )}
 
       {/* Tier 1: Personal Notes — ALWAYS TOP PRIORITY */}
-      {resolved.hasPersonalContent && resolved.personalNote ? (
+      {resolved.hasPersonalContent && personalNote ? (
         <div className="overlay-section">
-          {resolved.personalNote.quickNotes.length > 0 && (
-            <div className="overlay-quick">★ {resolved.personalNote.quickNotes[0].text}</div>
-          )}
-          {resolved.personalNote.lv1_3.trim() && (
+          {firstQuickText && <div className="overlay-quick">★ {firstQuickText}</div>}
+          {lv1_3Text && (
             <div className="overlay-line">
               <span className="overlay-label">{m.overlayLabelLv1_3}</span>
-              <span className="overlay-text">{resolved.personalNote.lv1_3}</span>
+              <span className="overlay-text">{lv1_3Text}</span>
             </div>
           )}
-          {resolved.personalNote.keyThreat.trim() && (
+          {keyThreatText && (
             <div className="overlay-line">
               <span className="overlay-label overlay-label-threat">{m.overlayLabelThreat}</span>
-              <span className="overlay-text">{resolved.personalNote.keyThreat}</span>
+              <span className="overlay-text">{keyThreatText}</span>
             </div>
           )}
-          {resolved.personalNote.winCon.trim() && (
+          {winConText && (
             <div className="overlay-line">
               <span className="overlay-label overlay-label-win">{m.overlayLabelWin}</span>
-              <span className="overlay-text">{resolved.personalNote.winCon}</span>
+              <span className="overlay-text">{winConText}</span>
             </div>
           )}
         </div>

@@ -259,6 +259,18 @@ export const api = {
     return invoke<void>('hide_postgame_popup');
   },
 
+  async logClientError(message: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      console.error('[LanePin ClientError]', message);
+      return;
+    }
+    try {
+      await invoke<void>('log_client_error', { message });
+    } catch {
+      // Never allow error reporting itself to throw or crash the UI
+    }
+  },
+
   async listenDataUpdated(cb: (data: AppData) => void): Promise<UnlistenFn> {
     if (!isTauriRuntime()) {
       const onCustom = (ev: Event) => {

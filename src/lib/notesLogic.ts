@@ -7,13 +7,18 @@ import type {
 } from '../types';
 import { makeMatchupKey, normalizeChampionName, toCanonicalChampionName } from './champions';
 
+function asSafeString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export function hasNoteContent(note: MatchupNote | null | undefined): boolean {
-  if (!note) return false;
+  if (!note || typeof note !== 'object') return false;
+  const quickNotes = Array.isArray(note.quickNotes) ? note.quickNotes : [];
   return (
-    note.lv1_3.trim().length > 0 ||
-    note.keyThreat.trim().length > 0 ||
-    note.winCon.trim().length > 0 ||
-    note.quickNotes.some((q) => q.text.trim().length > 0)
+    asSafeString(note.lv1_3).trim().length > 0 ||
+    asSafeString(note.keyThreat).trim().length > 0 ||
+    asSafeString(note.winCon).trim().length > 0 ||
+    quickNotes.some((q) => q && typeof q === 'object' && asSafeString(q.text).trim().length > 0)
   );
 }
 
@@ -23,46 +28,55 @@ export function hasNoteContent(note: MatchupNote | null | undefined): boolean {
  * - Tier 2 (Optional reference below): matching rows from imported public sheets with attribution.
  */
 export function resolveMatchupDisplay(
-  data: AppData,
+  data: AppData | null | undefined,
   myChampion: string,
   enemyChampion: string,
 ): ResolvedMatchupView {
-  const myNorm = normalizeChampionName(toCanonicalChampionName(myChampion));
-  const enemyNorm = normalizeChampionName(toCanonicalChampionName(enemyChampion));
+  const safeMy = asSafeString(myChampion);
+  const safeEnemy = asSafeString(enemyChampion);
+  const myNorm = normalizeChampionName(toCanonicalChampionName(safeMy));
+  const enemyNorm = normalizeChampionName(toCanonicalChampionName(safeEnemy));
 
-  const key = makeMatchupKey(myChampion, enemyChampion);
+  const notesMap = data && data.notes && typeof data.notes === 'object' ? data.notes : {};
+  const key = makeMatchupKey(safeMy, safeEnemy);
   const canonicalKey = makeMatchupKey(
-    toCanonicalChampionName(myChampion),
-    toCanonicalChampionName(enemyChampion),
+    toCanonicalChampionName(safeMy),
+    toCanonicalChampionName(safeEnemy),
   );
   const personalNote =
-    myNorm && enemyNorm ? (data.notes[key] ?? data.notes[canonicalKey] ?? null) : null;
+    myNorm && enemyNorm ? (notesMap[key] ?? notesMap[canonicalKey] ?? null) : null;
   const hasPersonalContent = hasNoteContent(personalNote);
 
+  const sheets = data && Array.isArray(data.sheets) ? data.sheets : [];
   const sheetReferences: SheetReferenceMatch[] = [];
   if (enemyNorm) {
-    for (const sheet of data.sheets) {
+    for (const sheet of sheets) {
+      if (!sheet || typeof sheet !== 'object') continue;
       const sheetMyNorm = sheet.myChampion
-        ? normalizeChampionName(toCanonicalChampionName(sheet.myChampion))
+        ? normalizeChampionName(toCanonicalChampionName(asSafeString(sheet.myChampion)))
         : '';
-      for (const entry of sheet.entries) {
-        const entryEnemyNorm = normalizeChampionName(toCanonicalChampionName(entry.enemyChampion));
+      const entries = Array.isArray(sheet.entries) ? sheet.entries : [];
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') continue;
+        const entryEnemyNorm = normalizeChampionName(
+          toCanonicalChampionName(asSafeString(entry.enemyChampion)),
+        );
         if (entryEnemyNorm !== enemyNorm) {
           continue;
         }
         const entryMyNorm = entry.myChampion
-          ? normalizeChampionName(toCanonicalChampionName(entry.myChampion))
+          ? normalizeChampionName(toCanonicalChampionName(asSafeString(entry.myChampion)))
           : sheetMyNorm;
         // If the sheet or entry specifies a champion, require it to match myChampion (when known)
         if (entryMyNorm && myNorm && entryMyNorm !== myNorm) {
           continue;
         }
         sheetReferences.push({
-          sheetId: sheet.id,
-          sheetName: sheet.name,
-          author: sheet.author,
-          patch: sheet.patch,
-          sourceUrl: sheet.sourceUrl,
+          sheetId: asSafeString(sheet.id),
+          sheetName: asSafeString(sheet.name),
+          author: asSafeString(sheet.author),
+          patch: asSafeString(sheet.patch),
+          sourceUrl: asSafeString(sheet.sourceUrl),
           entry,
         });
       }
@@ -70,8 +84,8 @@ export function resolveMatchupDisplay(
   }
 
   return {
-    myChampion,
-    enemyChampion,
+    myChampion: safeMy,
+    enemyChampion: safeEnemy,
     personalNote,
     hasPersonalContent,
     sheetReferences,
@@ -152,7 +166,12 @@ export function parseJsonPack(rawJson: string): {
     notes.push({
       myChampion,
       enemyChampion,
-      lv1_3: typeof rec.lv1_3 === 'string' ? rec.lv1_3 : '',
+      lv1_3:
+        typeof rec.lv1_3 === 'string'
+          ? rec.lv1_3
+          : typeof rec.lv13 === 'string'
+            ? rec.lv13
+            : '',
       keyThreat: typeof rec.keyThreat === 'string' ? rec.keyThreat : '',
       winCon: typeof rec.winCon === 'string' ? rec.winCon : '',
       quickNotes,

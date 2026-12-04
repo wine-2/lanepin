@@ -306,4 +306,40 @@ mod tests {
         let reloaded_en = LocalStore::open(dir.path()).expect("reopen 2");
         assert_eq!(reloaded_en.data().settings.language.as_deref(), Some("en"));
     }
+
+    #[test]
+    fn loads_legacy_lv13_notes_and_persists_with_lv1_3_key() {
+        let dir = tempdir().expect("tempdir");
+        let legacy_json = r#"{
+            "version": 1,
+            "notes": {
+                "renekton::sett": {
+                    "myChampion": "Renekton",
+                    "enemyChampion": "Sett",
+                    "lv13": "Legacy Lv1-3 plan",
+                    "keyThreat": "W true damage",
+                    "winCon": "Empowered W",
+                    "quickNotes": [],
+                    "updatedAt": "1700000000"
+                }
+            },
+            "sheets": [],
+            "settings": {}
+        }"#;
+        fs::write(dir.path().join(DATA_FILE_NAME), legacy_json).expect("write legacy json");
+
+        let store = LocalStore::open(dir.path()).expect("open legacy store");
+        let note = store
+            .data()
+            .notes
+            .get("renekton::sett")
+            .expect("legacy note exists");
+        assert_eq!(note.lv1_3, "Legacy Lv1-3 plan");
+
+        store.persist().expect("persist migrated json");
+        let persisted_raw =
+            fs::read_to_string(dir.path().join(DATA_FILE_NAME)).expect("read persisted json");
+        assert!(persisted_raw.contains("\"lv1_3\": \"Legacy Lv1-3 plan\""));
+        assert!(!persisted_raw.contains("\"lv13\""));
+    }
 }

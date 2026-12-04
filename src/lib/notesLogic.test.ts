@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type MatchupNote } from '../types';
-import { exportJsonPack, parseJsonPack, resolveMatchupDisplay } from './notesLogic';
+import { exportJsonPack, hasNoteContent, parseJsonPack, resolveMatchupDisplay } from './notesLogic';
 
 function makeTestData(): AppData {
   return {
@@ -166,5 +166,98 @@ describe('JSON pack export & import', () => {
     expect(() => parseJsonPack('{bad json')).toThrow(/Invalid JSON/i);
     expect(() => parseJsonPack('{}')).toThrow(/notes/i);
     expect(() => parseJsonPack('{"notes":[]}')).toThrow(/No valid matchup notes/i);
+  });
+
+  it('imports legacy JSON packs that used lv13 instead of lv1_3', () => {
+    const legacyJson = JSON.stringify({
+      format: 'lanepin-pack',
+      version: 1,
+      name: 'Legacy Pack',
+      notes: [
+        {
+          myChampion: 'Renekton',
+          enemyChampion: 'Sett',
+          lv13: 'Legacy level 1-3 note',
+          keyThreat: 'True damage W',
+          winCon: 'Empowered W',
+        },
+      ],
+    });
+    const parsed = parseJsonPack(legacyJson);
+    expect(parsed.notes).toHaveLength(1);
+    expect(parsed.notes[0].lv1_3).toBe('Legacy level 1-3 note');
+  });
+});
+
+describe('defensive handling of corrupted or partial notes', () => {
+  it('hasNoteContent does not throw when fields are missing or undefined', () => {
+    expect(hasNoteContent(null)).toBe(false);
+    expect(hasNoteContent(undefined)).toBe(false);
+    expect(hasNoteContent({} as unknown as MatchupNote)).toBe(false);
+    expect(
+      hasNoteContent({
+        myChampion: 'Renekton',
+        enemyChampion: 'Sett',
+        lv1_3: undefined,
+        keyThreat: undefined,
+        winCon: undefined,
+        quickNotes: undefined,
+      } as unknown as MatchupNote),
+    ).toBe(false);
+    expect(
+      hasNoteContent({
+        myChampion: 'Renekton',
+        enemyChampion: 'Sett',
+        lv1_3: undefined,
+        keyThreat: 'E stun',
+        winCon: undefined,
+        quickNotes: [null, { text: undefined }],
+      } as unknown as MatchupNote),
+    ).toBe(true);
+    expect(
+      hasNoteContent({
+        myChampion: 'Renekton',
+        enemyChampion: 'Sett',
+        lv1_3: undefined,
+        keyThreat: undefined,
+        winCon: undefined,
+        quickNotes: [{ text: 'Dodge W center', createdAt: '1' }],
+      } as unknown as MatchupNote),
+    ).toBe(true);
+  });
+
+  it('resolveMatchupDisplay does not throw on missing lv1_3, quickNotes, notes, or sheets', () => {
+    const corruptedData = {
+      ...structuredClone(DEFAULT_APP_DATA),
+      notes: {
+        'renekton::sett': {
+          myChampion: 'Renekton',
+          enemyChampion: 'Sett',
+          // Simulates the pre-fix bug where lv1_3 was missing (serialized as lv13)
+          lv13: 'old key',
+          keyThreat: 'W true damage',
+          winCon: undefined,
+          quickNotes: undefined,
+        },
+      },
+      sheets: [
+        {
+          id: 'broken-sheet',
+          name: 'Broken Sheet',
+          entries: undefined,
+        },
+      ],
+    } as unknown as AppData;
+
+    const resolved = resolveMatchupDisplay(corruptedData, 'Renekton', 'Sett');
+    expect(resolved.personalNote).not.toBeNull();
+    expect(resolved.hasPersonalContent).toBe(true);
+    expect(resolved.sheetReferences).toEqual([]);
+
+    // Also handles completely empty/corrupted AppData
+    const emptyResolved = resolveMatchupDisplay({} as unknown as AppData, 'Renekton', 'Sett');
+    expect(emptyResolved.personalNote).toBeNull();
+    expect(emptyResolved.hasPersonalContent).toBe(false);
+    expect(emptyResolved.sheetReferences).toEqual([]);
   });
 });

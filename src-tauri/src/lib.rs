@@ -1,5 +1,6 @@
 pub mod fetcher;
 pub mod live_client;
+pub mod logger;
 pub mod models;
 pub mod storage;
 
@@ -11,6 +12,7 @@ use crate::models::{
 };
 use crate::storage::LocalStore;
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -23,6 +25,7 @@ struct RegisteredShortcuts {
 }
 
 struct AppState {
+    app_data_dir: PathBuf,
     store: Mutex<LocalStore>,
     tracker: Mutex<LiveClientTracker>,
     last_match_ended: Mutex<Option<MatchEndedPayload>>,
@@ -545,6 +548,11 @@ fn hide_postgame_popup(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn log_client_error(state: tauri::State<'_, AppState>, message: String) -> Result<(), String> {
+    logger::append_log_entry(&state.app_data_dir, "CLIENT_ERROR", &message)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -578,10 +586,12 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .map_err(|e| format!("Failed to resolve app_data_dir: {}", e))?;
+            logger::install_panic_hook(app_data_dir.clone());
             let store = LocalStore::open(&app_data_dir)?;
             let initial_settings = store.data().settings.clone();
 
             app.manage(AppState {
+                app_data_dir,
                 store: Mutex::new(store),
                 tracker: Mutex::new(LiveClientTracker::new(2)),
                 last_match_ended: Mutex::new(None),
@@ -655,7 +665,32 @@ pub fn run() {
             fetch_csv_url,
             show_postgame_popup,
             hide_postgame_popup,
+            log_client_error,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LanePin application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FetchCsvResult;
+
+    #[test]
+    fn fetch_csv_result_serializes_expected_camel_case_keys() {
+        let res = FetchCsvResult {
+            normalized_url: "https://example.com/sheet.csv".to_string(),
+            csv_text: "a,b\n1,2".to_string(),
+        };
+        let val = serde_json::to_value(&res).expect("serialize FetchCsvResult");
+        let obj = val.as_object().expect("JSON object");
+        assert_eq!(obj.len(), 2);
+        assert_eq!(
+            obj.get("normalizedUrl").and_then(|v| v.as_str()),
+            Some("https://example.com/sheet.csv")
+        );
+        assert_eq!(
+            obj.get("csvText").and_then(|v| v.as_str()),
+            Some("a,b\n1,2")
+        );
+    }
 }
