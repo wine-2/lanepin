@@ -5,7 +5,7 @@ import type {
   ResolvedMatchupView,
   SheetReferenceMatch,
 } from '../types';
-import { makeMatchupKey, normalizeChampionName } from './champions';
+import { makeMatchupKey, normalizeChampionName, toCanonicalChampionName } from './champions';
 
 export function hasNoteContent(note: MatchupNote | null | undefined): boolean {
   if (!note) return false;
@@ -27,23 +27,31 @@ export function resolveMatchupDisplay(
   myChampion: string,
   enemyChampion: string,
 ): ResolvedMatchupView {
-  const myNorm = normalizeChampionName(myChampion);
-  const enemyNorm = normalizeChampionName(enemyChampion);
+  const myNorm = normalizeChampionName(toCanonicalChampionName(myChampion));
+  const enemyNorm = normalizeChampionName(toCanonicalChampionName(enemyChampion));
 
   const key = makeMatchupKey(myChampion, enemyChampion);
-  const personalNote = myNorm && enemyNorm ? (data.notes[key] ?? null) : null;
+  const canonicalKey = makeMatchupKey(
+    toCanonicalChampionName(myChampion),
+    toCanonicalChampionName(enemyChampion),
+  );
+  const personalNote =
+    myNorm && enemyNorm ? (data.notes[key] ?? data.notes[canonicalKey] ?? null) : null;
   const hasPersonalContent = hasNoteContent(personalNote);
 
   const sheetReferences: SheetReferenceMatch[] = [];
   if (enemyNorm) {
     for (const sheet of data.sheets) {
-      const sheetMyNorm = sheet.myChampion ? normalizeChampionName(sheet.myChampion) : '';
+      const sheetMyNorm = sheet.myChampion
+        ? normalizeChampionName(toCanonicalChampionName(sheet.myChampion))
+        : '';
       for (const entry of sheet.entries) {
-        if (normalizeChampionName(entry.enemyChampion) !== enemyNorm) {
+        const entryEnemyNorm = normalizeChampionName(toCanonicalChampionName(entry.enemyChampion));
+        if (entryEnemyNorm !== enemyNorm) {
           continue;
         }
         const entryMyNorm = entry.myChampion
-          ? normalizeChampionName(entry.myChampion)
+          ? normalizeChampionName(toCanonicalChampionName(entry.myChampion))
           : sheetMyNorm;
         // If the sheet or entry specifies a champion, require it to match myChampion (when known)
         if (entryMyNorm && myNorm && entryMyNorm !== myNorm) {

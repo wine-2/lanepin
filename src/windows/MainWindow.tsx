@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { COMMON_CHAMPIONS, makeMatchupKey } from '../lib/champions';
+import { Toaster, toast } from 'sonner';
+import { ChampionPicker } from '../components/ChampionPicker';
+import {
+  championMatchesQuery,
+  formatChampionName,
+  makeMatchupKey,
+  toCanonicalChampionName,
+} from '../lib/champions';
+import { fmt, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
 import { exportJsonPack, parseJsonPack, resolveMatchupDisplay } from '../lib/notesLogic';
 import {
   detectColumns,
@@ -14,6 +22,7 @@ import {
   DEFAULT_MATCH_STATE,
   type AppData,
   type ImportedSheet,
+  type Language,
   type MatchState,
   type MatchupNote,
   type OverlaySettings,
@@ -25,9 +34,9 @@ export function MainWindow() {
   const [tab, setTab] = useState<TabKey>('matchups');
   const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
   const [matchState, setMatchState] = useState<MatchState>(DEFAULT_MATCH_STATE);
-  const [toast, setToast] = useState<string | null>(null);
+  const [quickStartOpen, setQuickStartOpen] = useState(true);
 
-  // Matchup editor state
+  // Matchup editor state (always stored as canonical Riot English names)
   const [myChamp, setMyChamp] = useState('Renekton');
   const [enemyChamp, setEnemyChamp] = useState('Sett');
   const [lv1_3, setLv1_3] = useState('');
@@ -54,7 +63,7 @@ export function MainWindow() {
   const [sheetDefaultChamp, setSheetDefaultChamp] = useState('');
 
   // JSON pack state
-  const [packName, setPackName] = useState('My LanePin Pack');
+  const [packName, setPackName] = useState('');
   const [packAuthor, setPackAuthor] = useState('');
   const [packPatch, setPackPatch] = useState('');
   const [importPackText, setImportPackText] = useState('');
@@ -64,19 +73,16 @@ export function MainWindow() {
   const [settingsDraft, setSettingsDraft] = useState<OverlaySettings>(DEFAULT_APP_DATA.settings);
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
-  // Demo mode inputs
+  // Demo mode inputs (canonical Riot English names)
   const [demoMy, setDemoMy] = useState('Renekton');
   const [demoEnemy, setDemoEnemy] = useState('Sett');
 
-  function showToast(msg: string) {
-    setToast(msg);
-  }
+  const lang = resolveLanguage(data.settings.language);
+  const m = getMessages(lang);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(t);
-  }, [toast]);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     document.body.className = 'window-main';
@@ -92,10 +98,15 @@ export function MainWindow() {
         setData(initialData);
         setSettingsDraft(initialData.settings);
         setMatchState(initialMatch);
-        if (initialMatch.myChampion) setMyChamp(initialMatch.myChampion);
-        if (initialMatch.selectedEnemy) setEnemyChamp(initialMatch.selectedEnemy);
+        if (initialMatch.myChampion) {
+          setMyChamp(toCanonicalChampionName(initialMatch.myChampion));
+        }
+        if (initialMatch.selectedEnemy) {
+          setEnemyChamp(toCanonicalChampionName(initialMatch.selectedEnemy));
+        }
       } catch (err) {
-        showToast(`Failed to load data: ${String(err)}`);
+        const fallbackLang = resolveLanguage(null);
+        toast.error(fmt(getMessages(fallbackLang).toastLoadFailed, { error: String(err) }));
       }
       unlistenData = await api.listenDataUpdated((updated) => {
         setData(updated);
@@ -104,8 +115,8 @@ export function MainWindow() {
       unlistenMatch = await api.listenMatchState((updated) => {
         setMatchState(updated);
         if (updated.status === 'in_game') {
-          if (updated.myChampion) setMyChamp(updated.myChampion);
-          if (updated.selectedEnemy) setEnemyChamp(updated.selectedEnemy);
+          if (updated.myChampion) setMyChamp(toCanonicalChampionName(updated.myChampion));
+          if (updated.selectedEnemy) setEnemyChamp(toCanonicalChampionName(updated.selectedEnemy));
         }
       });
     })();
@@ -117,7 +128,9 @@ export function MainWindow() {
   }, []);
 
   // Sync editor fields whenever selected matchup or stored notes change
-  const currentKey = makeMatchupKey(myChamp, enemyChamp);
+  const canonicalMy = toCanonicalChampionName(myChamp);
+  const canonicalEnemy = toCanonicalChampionName(enemyChamp);
+  const currentKey = makeMatchupKey(canonicalMy, canonicalEnemy);
   const existingNote = data.notes[currentKey] ?? null;
 
   useEffect(() => {
@@ -133,8 +146,8 @@ export function MainWindow() {
   }, [currentKey, existingNote?.updatedAt]);
 
   const resolved = useMemo(
-    () => resolveMatchupDisplay(data, myChamp, enemyChamp),
-    [data, myChamp, enemyChamp],
+    () => resolveMatchupDisplay(data, canonicalMy, canonicalEnemy),
+    [data, canonicalMy, canonicalEnemy],
   );
 
   const savedNotesList = useMemo(() => {
@@ -143,25 +156,42 @@ export function MainWindow() {
       .filter((n) => {
         if (!q) return true;
         return (
-          n.myChampion.toLowerCase().includes(q) ||
-          n.enemyChampion.toLowerCase().includes(q) ||
+          championMatchesQuery(n.myChampion, searchQuery) ||
+          championMatchesQuery(n.enemyChampion, searchQuery) ||
           n.lv1_3.toLowerCase().includes(q) ||
           n.keyThreat.toLowerCase().includes(q) ||
-          n.winCon.toLowerCase().includes(q)
+          n.winCon.toLowerCase().includes(q) ||
+          n.quickNotes.some((qn) => qn.text.toLowerCase().includes(q))
         );
       })
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
   }, [data.notes, searchQuery]);
 
+  async function handleLanguageChange(nextLang: Language) {
+    if (nextLang === lang && data.settings.language === nextLang) return;
+    const nextSettings: OverlaySettings = {
+      ...data.settings,
+      language: nextLang,
+    };
+    try {
+      const updated = await api.updateSettings(nextSettings);
+      setData(updated);
+      setSettingsDraft((prev) => ({ ...prev, language: updated.settings.language }));
+      toast.info(getMessages(nextLang).toastLanguageChanged);
+    } catch (err) {
+      toast.error(localizeKnownError(err, nextLang));
+    }
+  }
+
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
-    if (!myChamp.trim() || !enemyChamp.trim()) {
-      showToast('Enter both My Champion and Enemy Champion.');
+    if (!canonicalMy || !canonicalEnemy) {
+      toast.error(m.toastNeedBothChamps);
       return;
     }
     const note: MatchupNote = {
-      myChampion: myChamp.trim(),
-      enemyChampion: enemyChamp.trim(),
+      myChampion: canonicalMy,
+      enemyChampion: canonicalEnemy,
       lv1_3: lv1_3.trim(),
       keyThreat: keyThreat.trim(),
       winCon: winCon.trim(),
@@ -170,24 +200,34 @@ export function MainWindow() {
     };
     const updated = await api.saveMatchupNote(note);
     setData(updated);
-    showToast(`Saved ${note.myChampion} vs ${note.enemyChampion}`);
+    toast.success(
+      fmt(m.toastNoteSaved, {
+        my: formatChampionName(note.myChampion, lang, 'compact'),
+        enemy: formatChampionName(note.enemyChampion, lang, 'compact'),
+      }),
+    );
   }
 
   async function handleDeleteNote() {
     if (!existingNote) return;
     const updated = await api.deleteMatchupNote(existingNote.myChampion, existingNote.enemyChampion);
     setData(updated);
-    showToast(`Deleted ${existingNote.myChampion} vs ${existingNote.enemyChampion}`);
+    toast.info(
+      fmt(m.toastNoteDeleted, {
+        my: formatChampionName(existingNote.myChampion, lang, 'compact'),
+        enemy: formatChampionName(existingNote.enemyChampion, lang, 'compact'),
+      }),
+    );
   }
 
   async function handleAddQuickNote(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = newQuickLine.trim();
     if (!trimmed) return;
-    const updated = await api.appendQuickNote(myChamp, enemyChamp, trimmed);
+    const updated = await api.appendQuickNote(canonicalMy, canonicalEnemy, trimmed);
     setData(updated);
     setNewQuickLine('');
-    showToast('Added quick note to top');
+    toast.success(m.toastQuickNoteAdded);
   }
 
   async function handleRemoveQuickNote(index: number) {
@@ -201,30 +241,51 @@ export function MainWindow() {
   }
 
   async function handleSelectLiveEnemy(enemyName: string) {
-    setEnemyChamp(enemyName);
+    const canon = toCanonicalChampionName(enemyName);
+    setEnemyChamp(canon);
     if (matchState.status === 'in_game') {
-      const updated = await api.selectEnemy(enemyName);
+      const updated = await api.selectEnemy(canon);
       setMatchState(updated);
-      showToast(`Switched lane opponent to ${enemyName}`);
+      toast.info(
+        fmt(m.toastSwitchedOpponent, {
+          enemy: formatChampionName(canon, lang, 'compact'),
+        }),
+      );
     }
   }
 
   async function handleStartDemo(my = demoMy, enemy = demoEnemy) {
-    const state = await api.startDemoMatch(my, enemy);
+    const canonMy = toCanonicalChampionName(my) || 'Renekton';
+    const canonEnemy = toCanonicalChampionName(enemy) || 'Sett';
+    const state = await api.startDemoMatch(canonMy, canonEnemy);
     setMatchState(state);
-    if (state.myChampion) setMyChamp(state.myChampion);
-    if (state.selectedEnemy) setEnemyChamp(state.selectedEnemy);
-    showToast(`Demo Match started: ${state.myChampion} vs ${state.selectedEnemy}`);
+    if (state.myChampion) setMyChamp(toCanonicalChampionName(state.myChampion));
+    if (state.selectedEnemy) setEnemyChamp(toCanonicalChampionName(state.selectedEnemy));
+    toast.success(
+      fmt(m.toastDemoStarted, {
+        my: formatChampionName(state.myChampion || canonMy, lang, 'compact'),
+        enemy: formatChampionName(state.selectedEnemy || canonEnemy, lang, 'compact'),
+      }),
+    );
   }
 
   async function handleEndDemo() {
     const ended = await api.endDemoMatch();
     if (ended) {
       setMatchState((prev) => ({ ...prev, status: 'post_game', isDemo: false }));
-      showToast(`Demo ended — Quick Note popup opened for vs ${ended.enemyChampion}`);
+      toast.info(
+        fmt(m.toastDemoEnded, {
+          enemy: formatChampionName(ended.enemyChampion, lang, 'compact'),
+        }),
+      );
     } else {
-      await api.showPostgamePopup(myChamp, enemyChamp, true);
-      showToast(`Opened Quick Note popup for ${myChamp} vs ${enemyChamp}`);
+      await api.showPostgamePopup(canonicalMy, canonicalEnemy, true);
+      toast.info(
+        fmt(m.toastPopupOpened, {
+          my: formatChampionName(canonicalMy, lang, 'compact'),
+          enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
+        }),
+      );
     }
   }
 
@@ -233,7 +294,16 @@ export function MainWindow() {
     const updated = await api.setOverlayLocked(nextLocked);
     setData(updated);
     setSettingsDraft(updated.settings);
-    showToast(nextLocked ? 'Overlay locked (click-through ON)' : 'Overlay unlocked — drag to position');
+    if (nextLocked) {
+      toast.success(m.toastOverlayLocked);
+    } else {
+      toast.info(m.toastOverlayUnlocked);
+    }
+  }
+
+  async function handlePeekTrigger() {
+    await api.triggerOverlayPeek();
+    toast.info(m.toastOverlayPeeked);
   }
 
   async function handleDismissOnboarding() {
@@ -249,7 +319,7 @@ export function MainWindow() {
   function loadCsvIntoPreview(text: string) {
     const rows = parseCsv(text);
     if (rows.length < 2) {
-      setCsvError('CSV must contain a header row and at least one matchup row.');
+      setCsvError(m.errCsvNeedRows);
       setParsedRows([]);
       return;
     }
@@ -264,7 +334,7 @@ export function MainWindow() {
     try {
       normalized = normalizeGoogleSheetUrl(sheetUrl);
     } catch (err) {
-      setCsvError(err instanceof Error ? err.message : String(err));
+      setCsvError(localizeKnownError(err, lang));
       return;
     }
     setFetchingCsv(true);
@@ -272,9 +342,9 @@ export function MainWindow() {
       const res = await api.fetchCsvUrl(normalized);
       setRawCsv(res.csvText);
       loadCsvIntoPreview(res.csvText);
-      showToast('Fetched public CSV successfully');
+      toast.success(m.toastCsvFetched);
     } catch (err) {
-      setCsvError(err instanceof Error ? err.message : String(err));
+      setCsvError(localizeKnownError(err, lang));
     } finally {
       setFetchingCsv(false);
     }
@@ -282,21 +352,26 @@ export function MainWindow() {
 
   async function handleSaveSheet() {
     if (parsedRows.length < 2) {
-      setCsvError('Fetch or parse CSV data before saving.');
+      setCsvError(m.errCsvFetchBeforeSave);
       return;
     }
-    const entries = mapCsvToSheetEntries(parsedRows, mapping, sheetDefaultChamp);
+    const defaultCanon = sheetDefaultChamp ? toCanonicalChampionName(sheetDefaultChamp) : '';
+    const entries = mapCsvToSheetEntries(parsedRows, mapping, defaultCanon).map((entry) => ({
+      ...entry,
+      enemyChampion: toCanonicalChampionName(entry.enemyChampion),
+      myChampion: entry.myChampion ? toCanonicalChampionName(entry.myChampion) : null,
+    }));
     if (entries.length === 0) {
-      setCsvError('No valid matchup rows found with the selected column mapping.');
+      setCsvError(m.errCsvNoValidRows);
       return;
     }
     const sheet: ImportedSheet = {
       id: `sheet-${Date.now()}`,
-      name: sheetName.trim() || 'Public Matchup Sheet',
-      author: sheetAuthor.trim() || 'Community Author',
-      patch: sheetPatch.trim() || 'Unknown',
+      name: sheetName.trim() || m.defaultSheetName,
+      author: sheetAuthor.trim() || m.defaultSheetAuthor,
+      patch: sheetPatch.trim() || m.defaultPatchUnknown,
       sourceUrl: sheetUrl.trim(),
-      myChampion: sheetDefaultChamp.trim() || null,
+      myChampion: defaultCanon || null,
       importedAt: String(Math.floor(Date.now() / 1000)),
       entries,
     };
@@ -308,19 +383,20 @@ export function MainWindow() {
     setSheetAuthor('');
     setSheetPatch('');
     setSheetUrl('');
-    showToast(`Imported ${entries.length} matchups from "${sheet.name}"`);
+    setSheetDefaultChamp('');
+    toast.success(fmt(m.toastSheetImported, { count: entries.length, name: sheet.name }));
   }
 
   async function handleDeleteSheet(sheetId: string) {
     const updated = await api.deleteImportedSheet(sheetId);
     setData(updated);
-    showToast('Removed imported sheet');
+    toast.info(m.toastSheetRemoved);
   }
 
   // ==================== JSON PACK ====================
   function buildExportJson(): string {
     return exportJsonPack(Object.values(data.notes), {
-      name: packName,
+      name: packName.trim() || m.defaultPackName,
       author: packAuthor,
       patch: packPatch,
     });
@@ -329,7 +405,7 @@ export function MainWindow() {
   function handleDownloadPack() {
     const notes = Object.values(data.notes);
     if (notes.length === 0) {
-      showToast('Save at least one matchup note before exporting.');
+      toast.error(m.toastExportEmpty);
       return;
     }
     const json = buildExportJson();
@@ -337,32 +413,46 @@ export function MainWindow() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(packName || 'lanepin-pack').toLowerCase().replace(/[^a-z0-9-_]+/g, '-')}.json`;
+    const slug = (packName.trim() || 'lanepin-pack')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    a.download = `${slug || 'lanepin-pack'}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Exported ${notes.length} notes as JSON pack`);
+    toast.success(fmt(m.toastExportDownloaded, { count: notes.length }));
   }
 
   async function handleCopyPack() {
     const notes = Object.values(data.notes);
     if (notes.length === 0) {
-      showToast('Save at least one matchup note before copying.');
+      toast.error(m.toastExportEmpty);
       return;
     }
     await navigator.clipboard.writeText(buildExportJson());
-    showToast(`Copied ${notes.length} notes JSON to clipboard`);
+    toast.success(fmt(m.toastExportCopied, { count: notes.length }));
   }
 
   async function handleImportPack() {
     setPackError(null);
     try {
       const parsed = parseJsonPack(importPackText);
-      const updated = await api.importJsonPack(parsed.notes);
+      const normalizedNotes = parsed.notes.map((n) => ({
+        ...n,
+        myChampion: toCanonicalChampionName(n.myChampion),
+        enemyChampion: toCanonicalChampionName(n.enemyChampion),
+      }));
+      const updated = await api.importJsonPack(normalizedNotes);
       setData(updated);
       setImportPackText('');
-      showToast(`Imported ${parsed.notes.length} notes from "${parsed.meta.name}"`);
+      toast.success(
+        fmt(m.toastPackImported, {
+          count: normalizedNotes.length,
+          name: parsed.meta.name,
+        }),
+      );
     } catch (err) {
-      setPackError(err instanceof Error ? err.message : String(err));
+      setPackError(localizeKnownError(err, lang));
     }
   }
 
@@ -382,30 +472,41 @@ export function MainWindow() {
   async function handleSaveSettings(nextSettings: OverlaySettings) {
     setSettingsError(null);
     try {
-      const updated = await api.updateSettings(nextSettings);
+      const updated = await api.updateSettings({
+        ...nextSettings,
+        language: data.settings.language ?? lang,
+      });
       setData(updated);
       setSettingsDraft(updated.settings);
-      showToast('Overlay settings saved');
+      toast.success(m.toastSettingsSaved);
     } catch (err) {
-      setSettingsError(err instanceof Error ? err.message : String(err));
+      setSettingsError(localizeKnownError(err, lang));
     }
   }
 
+  const isDemoActive = matchState.status === 'in_game' && matchState.isDemo;
+  const statusMyLabel = formatChampionName(matchState.myChampion || '', lang, 'compact');
+  const statusEnemyLabel = formatChampionName(matchState.selectedEnemy || '', lang, 'compact');
+
   return (
     <div className="app-shell">
-      <datalist id="lol-champions">
-        {COMMON_CHAMPIONS.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
+      <Toaster
+        position="bottom-right"
+        theme="dark"
+        offset={16}
+        toastOptions={{
+          duration: 2600,
+          className: 'lanepin-toast',
+        }}
+      />
 
       {/* Top Navigation & Status Bar */}
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark">LP</div>
-          <div>
+          <div className="brand-copy">
             <div className="brand-title">LanePin</div>
-            <div className="brand-sub">No Overwolf · 0 FPS drop · Local-first · No login</div>
+            <div className="brand-sub">{m.brandSubtitle}</div>
           </div>
         </div>
 
@@ -422,100 +523,209 @@ export function MainWindow() {
             <span className="status-dot" />
             {matchState.status === 'in_game'
               ? matchState.isDemo
-                ? `Demo: ${matchState.myChampion} vs ${matchState.selectedEnemy}`
-                : `In Game: ${matchState.myChampion} vs ${matchState.selectedEnemy}`
-              : 'Idle · Listening 127.0.0.1:2999'}
+                ? fmt(m.statusDemo, { my: statusMyLabel, enemy: statusEnemyLabel })
+                : fmt(m.statusInGame, { my: statusMyLabel, enemy: statusEnemyLabel })
+              : m.statusIdle}
           </span>
 
-          {matchState.status === 'in_game' && matchState.isDemo ? (
-            <button className="btn btn-primary" onClick={handleEndDemo}>
-              End Demo (1-Line Popup)
-            </button>
-          ) : (
-            <button className="btn btn-cyan" onClick={() => handleStartDemo('Renekton', 'Sett')}>
-              Demo Match
+          {!quickStartOpen && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setQuickStartOpen(true)}
+            >
+              {m.quickStartShow}
             </button>
           )}
 
-          <button className="btn" onClick={() => void api.triggerOverlayPeek()}>
-            Peek ({data.settings.peekShortcut})
-          </button>
-
-          <button className="btn" onClick={handleToggleLock}>
-            {data.settings.locked ? 'Unlock Overlay' : 'Lock Overlay'}
-          </button>
+          {/* One-Click JP / EN Language Switcher Pill */}
+          <div className="lang-pill" role="group" aria-label={m.langSwitchAria}>
+            <button
+              type="button"
+              className={`lang-pill-btn ${lang === 'ja' ? 'active' : ''}`}
+              onClick={() => void handleLanguageChange('ja')}
+              aria-pressed={lang === 'ja'}
+            >
+              {m.langJaLabel}
+            </button>
+            <button
+              type="button"
+              className={`lang-pill-btn ${lang === 'en' ? 'active' : ''}`}
+              onClick={() => void handleLanguageChange('en')}
+              aria-pressed={lang === 'en'}
+            >
+              {m.langEnLabel}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* First-Run Borderless & Riot Compliance Onboarding Banner */}
+      {/* Slim 30-Second Quick Try Bar (Zero-Confusion First-Run Flow + Always-Handy Overlay Controls) */}
+      {quickStartOpen && (
+        <section className="quickstart-bar" aria-label={m.quickStartBadge}>
+          <div className="quickstart-steps">
+            <span className="badge badge-gold quickstart-badge">{m.quickStartBadge}</span>
+
+            <div className="quickstart-step">
+              {isDemoActive ? (
+                <span className="quickstart-done">✓ {m.quickStartStep1Done}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-cyan"
+                  onClick={() => void handleStartDemo(myChamp, enemyChamp)}
+                >
+                  {m.quickStartStep1Title}
+                </button>
+              )}
+            </div>
+
+            <span className="quickstart-arrow" aria-hidden="true">
+              →
+            </span>
+
+            <div className="quickstart-step">
+              <button
+                type="button"
+                className="btn btn-sm"
+                title={data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
+                onClick={() => void handleToggleLock()}
+              >
+                {data.settings.locked
+                  ? fmt(m.quickStartStep2Lock, { shortcut: data.settings.lockShortcut })
+                  : `${m.btnLockOverlay} (${data.settings.lockShortcut})`}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => void handlePeekTrigger()}>
+                {fmt(m.quickStartStep2Peek, { shortcut: data.settings.peekShortcut })}
+              </button>
+            </div>
+
+            <span className="quickstart-arrow" aria-hidden="true">
+              →
+            </span>
+
+            <div className="quickstart-step">
+              <button
+                type="button"
+                className={`btn btn-sm ${isDemoActive ? 'btn-primary' : ''}`}
+                onClick={() => void handleEndDemo()}
+              >
+                {isDemoActive ? m.btnDemoEnd : m.quickStartStep3Title}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="quickstart-close"
+            onClick={() => setQuickStartOpen(false)}
+            title={m.quickStartHide}
+            aria-label={m.quickStartHide}
+          >
+            ×
+          </button>
+        </section>
+      )}
+
+      {/* First-Run Borderless & Riot Compliance Tip Banner */}
       {!data.settings.onboardingDismissed && (
         <div className="banner">
-          <div>
-            <strong>Display Tip:</strong> Set League of Legends Video Mode to{' '}
-            <strong>Borderless</strong> (or place overlay on a 2nd monitor) — Windows hides
-            independent transparent windows over exclusive Fullscreen. LanePin only reads Riot&apos;s
-            official local Live Client Data API (no hooks, no timers).
+          <div className="banner-text">
+            <strong>{m.bannerTipLabel}</strong> {m.bannerTipBodyBefore}{' '}
+            <strong>{m.bannerTipBorderless}</strong> {m.bannerTipBodyAfter}
           </div>
-          <button className="btn btn-sm" onClick={handleDismissOnboarding}>
-            Got it
+          <button type="button" className="btn btn-sm" onClick={() => void handleDismissOnboarding()}>
+            {m.bannerGotIt}
           </button>
         </div>
       )}
 
-      {/* Tabs */}
+      {/* Navigation Tabs */}
       <nav className="tabs">
-        <button
-          className={`tab-btn ${tab === 'matchups' ? 'active' : ''}`}
-          onClick={() => setTab('matchups')}
-        >
-          Matchups ({Object.keys(data.notes).length})
-        </button>
-        <button
-          className={`tab-btn ${tab === 'sheets' ? 'active' : ''}`}
-          onClick={() => setTab('sheets')}
-        >
-          Public Sheets ({data.sheets.length})
-        </button>
-        <button
-          className={`tab-btn ${tab === 'pack' ? 'active' : ''}`}
-          onClick={() => setTab('pack')}
-        >
-          JSON Pack
-        </button>
-        <button
-          className={`tab-btn ${tab === 'settings' ? 'active' : ''}`}
-          onClick={() => setTab('settings')}
-        >
-          Overlay &amp; Settings
-        </button>
+        <div className="tabs-left">
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'matchups' ? 'active' : ''}`}
+            onClick={() => setTab('matchups')}
+          >
+            {fmt(m.tabMatchups, { count: Object.keys(data.notes).length })}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'sheets' ? 'active' : ''}`}
+            onClick={() => setTab('sheets')}
+          >
+            {fmt(m.tabSheets, { count: data.sheets.length })}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'pack' ? 'active' : ''}`}
+            onClick={() => setTab('pack')}
+          >
+            {m.tabPack}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'settings' ? 'active' : ''}`}
+            onClick={() => setTab('settings')}
+          >
+            {m.tabSettings}
+          </button>
+        </div>
+
+        {!quickStartOpen && (
+          <div className="tabs-actions">
+            {isDemoActive ? (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleEndDemo()}>
+                {m.btnDemoEnd}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-cyan"
+                onClick={() => void handleStartDemo(myChamp, enemyChamp)}
+              >
+                {m.btnDemoStart}
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={() => void handlePeekTrigger()}>
+              {fmt(m.btnPeek, { shortcut: data.settings.peekShortcut })}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => void handleToggleLock()}>
+              {data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
+            </button>
+          </div>
+        )}
       </nav>
 
-      {/* Content */}
-      <main className="main-content">
+      {/* Main Content */}
+      <main className={`main-content ${tab === 'matchups' ? 'main-content-split' : ''}`}>
         {tab === 'matchups' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="matchups-container">
             {/* Live Enemy 1-Click Lane Swap Bar */}
             {matchState.enemies.length > 0 && (
-              <div className="card" style={{ padding: '10px 14px' }}>
+              <div className="card card-compact">
                 <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
                   <div className="row-wrap">
                     <span className="badge badge-gold">
-                      {matchState.isDemo ? 'Demo Enemies' : 'Live Enemies'}
+                      {matchState.isDemo ? m.badgeDemoEnemies : m.badgeLiveEnemies}
                     </span>
-                    <span className="muted">Lane swap? 1-click switch opponent:</span>
+                    <span className="muted">{m.laneSwapHint}</span>
                     <div className="enemy-pills">
-                      {matchState.enemies.map((e) => (
-                        <button
-                          key={e.championName}
-                          className={`enemy-pill ${
-                            e.championName === enemyChamp ? 'selected' : ''
-                          }`}
-                          onClick={() => void handleSelectLiveEnemy(e.championName)}
-                        >
-                          {e.position ? `${e.position} · ` : ''}
-                          {e.championName}
-                        </button>
-                      ))}
+                      {matchState.enemies.map((e) => {
+                        const canon = toCanonicalChampionName(e.championName);
+                        return (
+                          <button
+                            key={e.championName}
+                            type="button"
+                            className={`enemy-pill ${canon === canonicalEnemy ? 'selected' : ''}`}
+                            onClick={() => void handleSelectLiveEnemy(canon)}
+                          >
+                            {e.position ? `${e.position} · ` : ''}
+                            {formatChampionName(canon, lang, 'compact')}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -524,10 +734,11 @@ export function MainWindow() {
 
             <div className="matchup-layout">
               {/* Left Sidebar: Saved Notes */}
-              <aside className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <aside className="card sidebar-card">
                 <div className="card-title">
-                  <span>Saved Notes</span>
+                  <span>{m.savedNotesTitle}</span>
                   <button
+                    type="button"
                     className="btn btn-sm"
                     onClick={() => {
                       setLv1_3('');
@@ -535,38 +746,42 @@ export function MainWindow() {
                       setWinCon('');
                     }}
                   >
-                    Clear
+                    {m.btnClearFields}
                   </button>
                 </div>
                 <input
                   className="input"
-                  placeholder="Search champ or note..."
+                  placeholder={m.searchNotesPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 <div className="sidebar-list">
                   {savedNotesList.length === 0 ? (
-                    <div className="muted" style={{ padding: '8px 2px' }}>
-                      No matchup notes yet. Pick champions on the right to create your first 3-line
-                      note.
-                    </div>
+                    <div className="empty-sidebar">{m.emptyNotesHint}</div>
                   ) : (
                     savedNotesList.map((n) => {
                       const key = makeMatchupKey(n.myChampion, n.enemyChampion);
                       return (
                         <button
                           key={key}
+                          type="button"
                           className={`note-list-item ${key === currentKey ? 'active' : ''}`}
                           onClick={() => {
-                            setMyChamp(n.myChampion);
-                            setEnemyChamp(n.enemyChampion);
+                            setMyChamp(toCanonicalChampionName(n.myChampion));
+                            setEnemyChamp(toCanonicalChampionName(n.enemyChampion));
                           }}
                         >
                           <div className="note-list-title">
-                            {n.myChampion} vs {n.enemyChampion}
+                            {formatChampionName(n.myChampion, lang, 'compact')}{' '}
+                            <span className="vs-accent">vs</span>{' '}
+                            {formatChampionName(n.enemyChampion, lang, 'compact')}
                           </div>
                           <div className="note-list-sub">
-                            {n.quickNotes[0]?.text || n.lv1_3 || n.keyThreat || n.winCon || 'Empty'}
+                            {n.quickNotes[0]?.text ||
+                              n.lv1_3 ||
+                              n.keyThreat ||
+                              n.winCon ||
+                              m.emptyNoteSub}
                           </div>
                         </button>
                       );
@@ -576,78 +791,93 @@ export function MainWindow() {
               </aside>
 
               {/* Right Editor: 2-Tier Matchup View */}
-              <section style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
-                {/* Matchup Selector */}
-                <div className="card">
-                  <div className="grid-2">
+              <section className="editor-column">
+                {/* Matchup Selector with cmdk ChampionPicker */}
+                <div className="card selector-card">
+                  <div className="matchup-picker-row">
                     <div className="field" style={{ marginBottom: 0 }}>
-                      <label>My Champion</label>
-                      <input
-                        className="input"
-                        list="lol-champions"
+                      <label>{m.myChampionLabel}</label>
+                      <ChampionPicker
                         value={myChamp}
-                        onChange={(e) => setMyChamp(e.target.value)}
-                        placeholder="e.g. Renekton"
+                        onChange={setMyChamp}
+                        lang={lang}
+                        ariaLabel={m.myChampionLabel}
                       />
                     </div>
+
+                    <button
+                      type="button"
+                      className="btn swap-btn"
+                      title={m.swapChampionsTitle}
+                      aria-label={m.swapChampionsTitle}
+                      onClick={() => {
+                        setMyChamp(enemyChamp);
+                        setEnemyChamp(myChamp);
+                      }}
+                    >
+                      ⇄
+                    </button>
+
                     <div className="field" style={{ marginBottom: 0 }}>
-                      <label>Enemy Champion</label>
-                      <input
-                        className="input"
-                        list="lol-champions"
+                      <label>{m.enemyChampionLabel}</label>
+                      <ChampionPicker
                         value={enemyChamp}
-                        onChange={(e) => setEnemyChamp(e.target.value)}
-                        placeholder="e.g. Sett"
+                        onChange={setEnemyChamp}
+                        lang={lang}
+                        ariaLabel={m.enemyChampionLabel}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* TIER 1: Personal 3-Line Notes + Quick Notes (Always Top Priority) */}
+                {/* TIER 1: Personal 3-Line Notes (Always Top Priority) */}
                 <form className="card" onSubmit={handleSaveNote}>
                   <div className="card-title">
-                    <span>Tier 1 · My 3-Line Note (Always Top Priority)</span>
+                    <span className="title-with-dot">
+                      <span className="dot-gold" />
+                      {m.tier1Title}
+                    </span>
                     <div className="row">
                       {existingNote && (
                         <button
                           type="button"
                           className="btn btn-sm btn-danger"
-                          onClick={handleDeleteNote}
+                          onClick={() => void handleDeleteNote()}
                         >
-                          Delete
+                          {m.btnDelete}
                         </button>
                       )}
                       <button type="submit" className="btn btn-sm btn-primary">
-                        Save Note
+                        {m.btnSaveNote}
                       </button>
                     </div>
                   </div>
 
                   <div className="field">
-                    <label>Lv 1–3 Plan (1 line)</label>
+                    <label>{m.labelLv1_3}</label>
                     <input
-                      className="input"
+                      className="input input-accent-gold"
                       value={lv1_3}
                       onChange={(e) => setLv1_3(e.target.value)}
-                      placeholder="e.g. Concede Lv1 push, short trade at Lv3 with 50 fury"
+                      placeholder={m.placeholderLv1_3}
                     />
                   </div>
                   <div className="field">
-                    <label>Key Threat / Lose Condition (1 line)</label>
+                    <label>{m.labelKeyThreat}</label>
                     <input
-                      className="input"
+                      className="input input-accent-threat"
                       value={keyThreat}
                       onChange={(e) => setKeyThreat(e.target.value)}
-                      placeholder="e.g. E stun into full-grit W true damage"
+                      placeholder={m.placeholderKeyThreat}
                     />
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label>Win Condition / Gameplan (1 line)</label>
+                    <label>{m.labelWinCon}</label>
                     <input
-                      className="input"
+                      className="input input-accent-win"
                       value={winCon}
                       onChange={(e) => setWinCon(e.target.value)}
-                      placeholder="e.g. Hold empowered W to break Sett shield, E2 out"
+                      placeholder={m.placeholderWinCon}
                     />
                   </div>
                 </form>
@@ -655,13 +885,21 @@ export function MainWindow() {
                 {/* Post-Game Quick Notes (Newest First) */}
                 <div className="card">
                   <div className="card-title">
-                    <span>Post-Game Quick Notes (Newest shown first on overlay)</span>
+                    <span>{m.quickNotesTitle}</span>
                     <button
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => void api.showPostgamePopup(myChamp, enemyChamp, true)}
+                      onClick={() => {
+                        void api.showPostgamePopup(canonicalMy, canonicalEnemy, true);
+                        toast.info(
+                          fmt(m.toastPopupOpened, {
+                            my: formatChampionName(canonicalMy, lang, 'compact'),
+                            enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
+                          }),
+                        );
+                      }}
                     >
-                      Test 3s Popup
+                      {m.btnTestPopup}
                     </button>
                   </div>
                   <form className="row" onSubmit={handleAddQuickNote} style={{ marginBottom: 8 }}>
@@ -669,10 +907,10 @@ export function MainWindow() {
                       className="input"
                       value={newQuickLine}
                       onChange={(e) => setNewQuickLine(e.target.value)}
-                      placeholder="Add a 1-line lesson learned..."
+                      placeholder={m.quickNotePlaceholder}
                     />
-                    <button type="submit" className="btn btn-primary">
-                      Add
+                    <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }}>
+                      {m.btnAddQuickNote}
                     </button>
                   </form>
                   {existingNote && existingNote.quickNotes.length > 0 ? (
@@ -682,12 +920,13 @@ export function MainWindow() {
                           <span>
                             {idx === 0 && (
                               <span className="badge badge-gold" style={{ marginRight: 6 }}>
-                                TOP
+                                {m.badgeNewest}
                               </span>
                             )}
                             {q.text}
                           </span>
                           <button
+                            type="button"
                             className="btn btn-sm"
                             onClick={() => void handleRemoveQuickNote(idx)}
                           >
@@ -697,23 +936,22 @@ export function MainWindow() {
                       ))}
                     </div>
                   ) : (
-                    <div className="muted">
-                      No post-game quick notes yet. After a match ends, a tiny 1-line popup lets you
-                      jot one reminder in 3 seconds.
-                    </div>
+                    <div className="muted">{m.emptyQuickNotesHint}</div>
                   )}
                 </div>
 
                 {/* TIER 2: Public Sheet References (Read-Only Attribution) */}
                 <div className="card">
                   <div className="card-title">
-                    <span>Tier 2 · Imported Public Sheet Reference</span>
-                    <span className="badge">Read-Only Reference</span>
+                    <span>{m.tier2Title}</span>
+                    <span className="badge">{m.badgeReadOnly}</span>
                   </div>
                   {resolved.sheetReferences.length === 0 ? (
                     <div className="muted">
-                      No matching rows in your imported public sheets for {myChamp} vs {enemyChamp}.
-                      Import a Google Sheet URL in the <strong>Public Sheets</strong> tab.
+                      {fmt(m.emptySheetRefHint, {
+                        my: formatChampionName(canonicalMy, lang, 'compact'),
+                        enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
+                      })}
                     </div>
                   ) : (
                     resolved.sheetReferences.map((ref) => (
@@ -723,14 +961,16 @@ export function MainWindow() {
                       >
                         <div className="sheet-ref-meta">
                           <span className="badge badge-cyan">{ref.sheetName}</span>
-                          <span>By {ref.author}</span>
-                          {ref.patch && <span className="badge">Patch {ref.patch}</span>}
+                          <span>{fmt(m.sheetMetaBy, { author: ref.author })}</span>
+                          {ref.patch && (
+                            <span className="badge">{fmt(m.sheetMetaPatch, { patch: ref.patch })}</span>
+                          )}
                           {ref.entry.difficulty && (
                             <span className="badge badge-gold">{ref.entry.difficulty}</span>
                           )}
                           {ref.sourceUrl && (
                             <span className="muted" style={{ wordBreak: 'break-all' }}>
-                              Source: {ref.sourceUrl}
+                              {fmt(m.sheetMetaSource, { url: ref.sourceUrl })}
                             </span>
                           )}
                         </div>
@@ -749,14 +989,11 @@ export function MainWindow() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="card">
               <div className="card-title">
-                <span>Import Public Google Sheet (CSV URL)</span>
-                <span className="badge badge-cyan">Strict HTTPS TLS</span>
+                <span>{m.sheetImportTitle}</span>
+                <span className="badge badge-cyan">{m.badgeStrictHttps}</span>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
-                LanePin never bundles third-party OTP sheets. Paste any public Google Sheets share
-                URL (e.g. <code>https://docs.google.com/spreadsheets/d/.../edit</code>) or direct
-                CSV link — LanePin converts it to CSV automatically and records author/patch
-                attribution locally.
+              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                {m.sheetImportDesc}
               </p>
 
               <div className="row" style={{ marginBottom: 10 }}>
@@ -764,33 +1001,36 @@ export function MainWindow() {
                   className="input"
                   value={sheetUrl}
                   onChange={(e) => setSheetUrl(e.target.value)}
-                  placeholder="https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit#gid=0"
+                  placeholder={m.sheetUrlPlaceholder}
                 />
                 <button
+                  type="button"
                   className="btn btn-primary"
+                  style={{ flexShrink: 0 }}
                   disabled={fetchingCsv || !sheetUrl.trim()}
                   onClick={() => void handleFetchSheetUrl()}
                 >
-                  {fetchingCsv ? 'Fetching...' : 'Fetch CSV'}
+                  {fetchingCsv ? m.btnFetching : m.btnFetchCsv}
                 </button>
               </div>
 
               <div className="field">
-                <label>Or Paste CSV Directly (UTF-8 English / Japanese supported)</label>
+                <label>{m.labelPasteCsv}</label>
                 <textarea
                   className="textarea"
                   value={rawCsv}
                   onChange={(e) => setRawCsv(e.target.value)}
-                  placeholder={'Champion,Difficulty,Notes\nSett,Skill,"Hold empowered W for his shield"'}
+                  placeholder={m.placeholderPasteCsv}
                 />
               </div>
               <div className="row">
                 <button
+                  type="button"
                   className="btn"
                   disabled={!rawCsv.trim()}
                   onClick={() => loadCsvIntoPreview(rawCsv)}
                 >
-                  Parse CSV &amp; Map Columns
+                  {m.btnParseCsv}
                 </button>
               </div>
               {csvError && <div className="error-text">{csvError}</div>}
@@ -798,12 +1038,12 @@ export function MainWindow() {
               {parsedRows.length > 1 && (
                 <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                   <div className="card-title">
-                    <span>Column Mapping &amp; Attribution ({parsedRows.length - 1} rows detected)</span>
+                    <span>{fmt(m.mappingTitle, { count: parsedRows.length - 1 })}</span>
                   </div>
 
                   <div className="grid-2">
                     <div className="field">
-                      <label>Enemy Champion Column</label>
+                      <label>{m.labelEnemyCol}</label>
                       <select
                         className="select"
                         value={mapping.enemyCol}
@@ -813,13 +1053,13 @@ export function MainWindow() {
                       >
                         {parsedRows[0].map((h, i) => (
                           <option key={i} value={i}>
-                            #{i + 1}: {h || '(unnamed)'}
+                            #{i + 1}: {h || m.optionUnnamedCol}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div className="field">
-                      <label>Notes Column</label>
+                      <label>{m.labelNotesCol}</label>
                       <select
                         className="select"
                         value={mapping.notesCol}
@@ -829,13 +1069,13 @@ export function MainWindow() {
                       >
                         {parsedRows[0].map((h, i) => (
                           <option key={i} value={i}>
-                            #{i + 1}: {h || '(unnamed)'}
+                            #{i + 1}: {h || m.optionUnnamedCol}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div className="field">
-                      <label>Difficulty Column (Optional)</label>
+                      <label>{m.labelDifficultyCol}</label>
                       <select
                         className="select"
                         value={mapping.difficultyCol ?? -1}
@@ -844,16 +1084,16 @@ export function MainWindow() {
                           setMapping({ ...mapping, difficultyCol: v < 0 ? null : v });
                         }}
                       >
-                        <option value={-1}>None</option>
+                        <option value={-1}>{m.optionNone}</option>
                         {parsedRows[0].map((h, i) => (
                           <option key={i} value={i}>
-                            #{i + 1}: {h || '(unnamed)'}
+                            #{i + 1}: {h || m.optionUnnamedCol}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div className="field">
-                      <label>My Champion Column (Optional)</label>
+                      <label>{m.labelMyChampCol}</label>
                       <select
                         className="select"
                         value={mapping.myChampionCol ?? -1}
@@ -862,10 +1102,10 @@ export function MainWindow() {
                           setMapping({ ...mapping, myChampionCol: v < 0 ? null : v });
                         }}
                       >
-                        <option value={-1}>Use Default OTP Champion Below</option>
+                        <option value={-1}>{m.optionUseDefaultChamp}</option>
                         {parsedRows[0].map((h, i) => (
                           <option key={i} value={i}>
-                            #{i + 1}: {h || '(unnamed)'}
+                            #{i + 1}: {h || m.optionUnnamedCol}
                           </option>
                         ))}
                       </select>
@@ -874,46 +1114,47 @@ export function MainWindow() {
 
                   <div className="grid-2">
                     <div className="field">
-                      <label>Sheet Title</label>
+                      <label>{m.labelSheetTitle}</label>
                       <input
                         className="input"
                         value={sheetName}
                         onChange={(e) => setSheetName(e.target.value)}
-                        placeholder="e.g. Renekton Matchup Guide"
+                        placeholder={m.placeholderSheetTitle}
                       />
                     </div>
                     <div className="field">
-                      <label>Author (Attribution)</label>
+                      <label>{m.labelSheetAuthor}</label>
                       <input
                         className="input"
                         value={sheetAuthor}
                         onChange={(e) => setSheetAuthor(e.target.value)}
-                        placeholder="e.g. CreatorName"
+                        placeholder={m.placeholderSheetAuthor}
                       />
                     </div>
                     <div className="field">
-                      <label>Patch</label>
+                      <label>{m.labelPatch}</label>
                       <input
                         className="input"
                         value={sheetPatch}
                         onChange={(e) => setSheetPatch(e.target.value)}
-                        placeholder="e.g. 15.10"
+                        placeholder={m.placeholderPatch}
                       />
                     </div>
                     <div className="field">
-                      <label>Default OTP Champion (Optional)</label>
-                      <input
-                        className="input"
-                        list="lol-champions"
+                      <label>{m.labelDefaultOtpChamp}</label>
+                      <ChampionPicker
                         value={sheetDefaultChamp}
-                        onChange={(e) => setSheetDefaultChamp(e.target.value)}
-                        placeholder="e.g. Renekton (leave blank for all champs)"
+                        onChange={setSheetDefaultChamp}
+                        lang={lang}
+                        allowEmpty
+                        placeholder={m.placeholderDefaultOtpChamp}
+                        ariaLabel={m.labelDefaultOtpChamp}
                       />
                     </div>
                   </div>
 
-                  <button className="btn btn-primary" onClick={() => void handleSaveSheet()}>
-                    Save Public Sheet Locally
+                  <button type="button" className="btn btn-primary" onClick={() => void handleSaveSheet()}>
+                    {m.btnSaveSheet}
                   </button>
                 </div>
               )}
@@ -921,31 +1162,40 @@ export function MainWindow() {
 
             <div className="card">
               <div className="card-title">
-                <span>Imported Public Sheets ({data.sheets.length})</span>
+                <span>{fmt(m.importedSheetsTitle, { count: data.sheets.length })}</span>
               </div>
               {data.sheets.length === 0 ? (
-                <div className="muted">No public sheets imported yet.</div>
+                <div className="muted">{m.emptyImportedSheets}</div>
               ) : (
                 data.sheets.map((s) => (
                   <div key={s.id} className="sheet-ref-card">
                     <div className="row" style={{ justifyContent: 'space-between' }}>
                       <div className="sheet-ref-meta" style={{ marginBottom: 0 }}>
                         <strong>{s.name}</strong>
-                        <span className="badge">By {s.author}</span>
-                        <span className="badge badge-gold">Patch {s.patch}</span>
-                        {s.myChampion && <span className="badge badge-cyan">{s.myChampion}</span>}
-                        <span className="muted">{s.entries.length} matchups</span>
+                        <span className="badge">{fmt(m.sheetMetaBy, { author: s.author })}</span>
+                        <span className="badge badge-gold">
+                          {fmt(m.sheetMetaPatch, { patch: s.patch })}
+                        </span>
+                        {s.myChampion && (
+                          <span className="badge badge-cyan">
+                            {formatChampionName(s.myChampion, lang, 'compact')}
+                          </span>
+                        )}
+                        <span className="muted">
+                          {fmt(m.matchupCountSuffix, { count: s.entries.length })}
+                        </span>
                       </div>
                       <button
+                        type="button"
                         className="btn btn-sm btn-danger"
                         onClick={() => void handleDeleteSheet(s.id)}
                       >
-                        Remove
+                        {m.btnRemove}
                       </button>
                     </div>
                     {s.sourceUrl && (
                       <div className="muted" style={{ marginTop: 4, wordBreak: 'break-all' }}>
-                        Source: {s.sourceUrl}
+                        {fmt(m.sheetMetaSource, { url: s.sourceUrl })}
                       </div>
                     )}
                   </div>
@@ -960,66 +1210,69 @@ export function MainWindow() {
           <div className="grid-2">
             <div className="card">
               <div className="card-title">
-                <span>Export My Notes (JSON Pack)</span>
-                <span className="badge badge-gold">{Object.keys(data.notes).length} notes</span>
+                <span>{m.packExportTitle}</span>
+                <span className="badge badge-gold">
+                  {fmt(m.packNotesCount, { count: Object.keys(data.notes).length })}
+                </span>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
-                Share your personal matchup notes on Reddit or Discord as a lightweight UTF-8 JSON
-                pack.
+              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                {m.packExportDesc}
               </p>
               <div className="field">
-                <label>Pack Name</label>
+                <label>{m.labelPackName}</label>
                 <input
                   className="input"
                   value={packName}
                   onChange={(e) => setPackName(e.target.value)}
+                  placeholder={m.defaultPackName}
                 />
               </div>
               <div className="field">
-                <label>Author</label>
+                <label>{m.labelPackAuthor}</label>
                 <input
                   className="input"
                   value={packAuthor}
                   onChange={(e) => setPackAuthor(e.target.value)}
-                  placeholder="Your handle"
+                  placeholder={m.placeholderPackAuthor}
                 />
               </div>
               <div className="field">
-                <label>Patch</label>
+                <label>{m.labelPatch}</label>
                 <input
                   className="input"
                   value={packPatch}
                   onChange={(e) => setPackPatch(e.target.value)}
-                  placeholder="e.g. 15.10"
+                  placeholder={m.placeholderPatch}
                 />
               </div>
               <div className="row">
-                <button className="btn btn-primary" onClick={handleDownloadPack}>
-                  Download .json
+                <button type="button" className="btn btn-primary" onClick={handleDownloadPack}>
+                  {m.btnDownloadJson}
                 </button>
-                <button className="btn" onClick={() => void handleCopyPack()}>
-                  Copy JSON
+                <button type="button" className="btn" onClick={() => void handleCopyPack()}>
+                  {m.btnCopyJson}
                 </button>
               </div>
             </div>
 
             <div className="card">
               <div className="card-title">
-                <span>Import JSON Pack</span>
+                <span>{m.packImportTitle}</span>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
-                Load a friend&apos;s LanePin JSON pack and merge it into your local matchup notes.
+              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                {m.packImportDesc}
               </p>
               <div className="field">
-                <label>Load from .json File</label>
+                <label>{m.labelLoadJsonFile}</label>
                 <input
                   type="file"
+                  className="file-input"
                   accept=".json,application/json"
                   onChange={handlePackFileChange}
                 />
               </div>
               <div className="field">
-                <label>Or Paste JSON Pack</label>
+                <label>{m.labelPasteJson}</label>
                 <textarea
                   className="textarea"
                   value={importPackText}
@@ -1029,11 +1282,12 @@ export function MainWindow() {
               </div>
               {packError && <div className="error-text">{packError}</div>}
               <button
+                type="button"
                 className="btn btn-primary"
                 disabled={!importPackText.trim()}
                 onClick={() => void handleImportPack()}
               >
-                Import &amp; Merge Notes
+                {m.btnImportMerge}
               </button>
             </div>
           </div>
@@ -1044,37 +1298,35 @@ export function MainWindow() {
           <div className="grid-2">
             <div className="card">
               <div className="card-title">
-                <span>Overlay Display Mode &amp; Hotkeys</span>
+                <span>{m.settingsModeTitle}</span>
               </div>
 
               <div className="field">
-                <label>Overlay Mode</label>
-                <div className="row">
+                <label>{m.labelOverlayMode}</label>
+                <div className="row-wrap">
                   <button
                     type="button"
                     className={`btn ${settingsDraft.mode === 'pin' ? 'btn-primary' : ''}`}
                     onClick={() => setSettingsDraft({ ...settingsDraft, mode: 'pin' })}
                   >
-                    Pin Mode (Always Pinned)
+                    {m.btnModePin}
                   </button>
                   <button
                     type="button"
                     className={`btn ${settingsDraft.mode === 'peek' ? 'btn-primary' : ''}`}
                     onClick={() => setSettingsDraft({ ...settingsDraft, mode: 'peek' })}
                   >
-                    Peek Mode (2s Glance)
+                    {m.btnModePeek}
                   </button>
                 </div>
-                <span className="muted">
-                  {settingsDraft.mode === 'pin'
-                    ? 'Stays pinned in-game, ultra-minimal and click-through.'
-                    : 'Hidden by default. Press your Peek hotkey to glance at your notes.'}
+                <span className="muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
+                  {settingsDraft.mode === 'pin' ? m.modePinDesc : m.modePeekDesc}
                 </span>
               </div>
 
               {settingsDraft.mode === 'peek' && (
                 <div className="field">
-                  <label>Peek Auto-Hide Duration</label>
+                  <label>{m.labelPeekDuration}</label>
                   <select
                     className="select"
                     value={settingsDraft.peekDurationMs}
@@ -1085,18 +1337,21 @@ export function MainWindow() {
                       })
                     }
                   >
-                    <option value={2000}>2.0 seconds</option>
-                    <option value={2500}>2.5 seconds (Recommended)</option>
-                    <option value={3500}>3.5 seconds</option>
-                    <option value={0}>Manual toggle only (press hotkey again to hide)</option>
+                    <option value={2000}>{m.peekOpt2000}</option>
+                    <option value={2500}>{m.peekOpt2500}</option>
+                    <option value={3500}>{m.peekOpt3500}</option>
+                    <option value={0}>{m.peekOptManual}</option>
                   </select>
                 </div>
               )}
 
               <div className="field">
-                <label>Background Opacity ({Math.round(settingsDraft.opacity * 100)}%)</label>
+                <label>
+                  {fmt(m.labelOpacity, { percent: Math.round(settingsDraft.opacity * 100) })}
+                </label>
                 <input
                   type="range"
+                  className="range-input"
                   min={0.3}
                   max={1}
                   step={0.02}
@@ -1109,7 +1364,7 @@ export function MainWindow() {
 
               <div className="grid-2">
                 <div className="field">
-                  <label>Peek / Toggle Hotkey</label>
+                  <label>{m.labelPeekHotkey}</label>
                   <input
                     className="input"
                     value={settingsDraft.peekShortcut}
@@ -1120,7 +1375,7 @@ export function MainWindow() {
                   />
                 </div>
                 <div className="field">
-                  <label>Lock / Move Hotkey</label>
+                  <label>{m.labelLockHotkey}</label>
                   <input
                     className="input"
                     value={settingsDraft.lockShortcut}
@@ -1136,24 +1391,43 @@ export function MainWindow() {
 
               <div className="row-wrap" style={{ marginTop: 8 }}>
                 <button
+                  type="button"
                   className="btn btn-primary"
                   onClick={() => void handleSaveSettings(settingsDraft)}
                 >
-                  Apply Settings
+                  {m.btnApplySettings}
                 </button>
-                <button className="btn" onClick={() => void api.setOverlayVisible(true)}>
-                  Show Overlay
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void api.setOverlayVisible(true);
+                    toast.info(m.toastOverlayShown);
+                  }}
+                >
+                  {m.btnShowOverlay}
                 </button>
-                <button className="btn" onClick={() => void api.setOverlayVisible(false)}>
-                  Hide Overlay
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void api.setOverlayVisible(false);
+                    toast.info(m.toastOverlayHidden);
+                  }}
+                >
+                  {m.btnHideOverlay}
                 </button>
-                <button className="btn" onClick={handleToggleLock}>
-                  {data.settings.locked ? 'Unlock to Move' : 'Lock & Save Position'}
+                <button type="button" className="btn" onClick={() => void handleToggleLock()}>
+                  {data.settings.locked ? m.btnUnlockToMove : m.btnLockAndSave}
                 </button>
               </div>
-              <div className="muted" style={{ marginTop: 8 }}>
-                Saved overlay bounds: ({data.settings.x}, {data.settings.y}) ·{' '}
-                {data.settings.width}×{data.settings.height}px
+              <div className="muted" style={{ marginTop: 10 }}>
+                {fmt(m.savedBoundsLabel, {
+                  x: data.settings.x,
+                  y: data.settings.y,
+                  width: data.settings.width,
+                  height: data.settings.height,
+                })}
               </div>
             </div>
 
@@ -1161,42 +1435,46 @@ export function MainWindow() {
               {/* Demo Mode Studio */}
               <div className="card">
                 <div className="card-title">
-                  <span>Demo Mode (Test Without Launching LoL)</span>
-                  <span className="badge badge-cyan">1-Click Test</span>
+                  <span>{m.demoCardTitle}</span>
+                  <span className="badge badge-cyan">{m.badgeOneClickTest}</span>
                 </div>
-                <p className="muted" style={{ marginTop: 0 }}>
-                  Simulate an active League of Legends match to test overlay transparency, Pin/Peek
-                  hotkeys, click-through lock, enemy lane swap, and the 3-second post-game popup.
+                <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                  {m.demoCardDesc}
                 </p>
                 <div className="grid-2">
                   <div className="field">
-                    <label>Demo My Champion</label>
-                    <input
-                      className="input"
-                      list="lol-champions"
+                    <label>{m.labelDemoMyChamp}</label>
+                    <ChampionPicker
                       value={demoMy}
-                      onChange={(e) => setDemoMy(e.target.value)}
+                      onChange={setDemoMy}
+                      lang={lang}
+                      ariaLabel={m.labelDemoMyChamp}
                     />
                   </div>
                   <div className="field">
-                    <label>Demo Enemy Champion</label>
-                    <input
-                      className="input"
-                      list="lol-champions"
+                    <label>{m.labelDemoEnemyChamp}</label>
+                    <ChampionPicker
                       value={demoEnemy}
-                      onChange={(e) => setDemoEnemy(e.target.value)}
+                      onChange={setDemoEnemy}
+                      lang={lang}
+                      ariaLabel={m.labelDemoEnemyChamp}
                     />
                   </div>
                 </div>
                 <div className="row-wrap">
                   <button
+                    type="button"
                     className="btn btn-cyan"
                     onClick={() => void handleStartDemo(demoMy, demoEnemy)}
                   >
-                    Start Demo Match
+                    {m.btnStartDemoFull}
                   </button>
-                  <button className="btn btn-primary" onClick={() => void handleEndDemo()}>
-                    End Demo (Trigger 1-Line Popup)
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handleEndDemo()}
+                  >
+                    {m.btnEndDemoFull}
                   </button>
                 </div>
               </div>
@@ -1204,25 +1482,20 @@ export function MainWindow() {
               {/* Riot Compliance & Borderless Card */}
               <div className="card">
                 <div className="card-title">
-                  <span>Riot Games Compliance &amp; Display Guide</span>
+                  <span>{m.complianceTitle}</span>
                 </div>
-                <ul className="muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+                <ul className="compliance-list">
                   <li>
-                    <strong>Borderless Recommended:</strong> Set LoL Video Mode to Borderless (or
-                    put the overlay on your 2nd monitor).
+                    <strong>{m.complianceBorderlessTitle}</strong> {m.complianceBorderlessBody}
                   </li>
                   <li>
-                    <strong>Zero Injection:</strong> Uses OS-level transparent window only (no
-                    DirectX/OpenGL hooks, no memory reading, 0 FPS drop).
+                    <strong>{m.complianceZeroHookTitle}</strong> {m.complianceZeroHookBody}
                   </li>
                   <li>
-                    <strong>Official Read-Only Local API:</strong> Polls only{' '}
-                    <code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>. No LCU API, no
-                    cloud API key.
+                    <strong>{m.complianceApiTitle}</strong> {m.complianceApiBody}
                   </li>
                   <li>
-                    <strong>Fair Play:</strong> No enemy ult/summoner timers, no dynamic in-game
-                    coaching. Pure static personal notes &amp; user-imported sheets.
+                    <strong>{m.complianceFairPlayTitle}</strong> {m.complianceFairPlayBody}
                   </li>
                 </ul>
               </div>
@@ -1230,8 +1503,6 @@ export function MainWindow() {
           </div>
         )}
       </main>
-
-      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }

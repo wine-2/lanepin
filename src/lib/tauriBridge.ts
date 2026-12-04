@@ -14,6 +14,9 @@ import {
 import { makeMatchupKey } from './champions';
 
 const LOCAL_PREVIEW_KEY = 'lanepin_browser_preview_data';
+const LOCAL_MATCH_KEY = 'lanepin_browser_preview_match';
+const LOCAL_DATA_EVENT = 'lanepin:preview-data-updated';
+const LOCAL_MATCH_EVENT = 'lanepin:preview-match-updated';
 
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -22,7 +25,17 @@ export function isTauriRuntime(): boolean {
 function loadBrowserFallback(): AppData {
   try {
     const raw = localStorage.getItem(LOCAL_PREVIEW_KEY);
-    if (raw) return JSON.parse(raw) as AppData;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<AppData>;
+      return {
+        ...structuredClone(DEFAULT_APP_DATA),
+        ...parsed,
+        settings: {
+          ...DEFAULT_APP_DATA.settings,
+          ...(parsed.settings ?? {}),
+        },
+      };
+    }
   } catch {
     // ignore
   }
@@ -32,10 +45,31 @@ function loadBrowserFallback(): AppData {
 function saveBrowserFallback(data: AppData): AppData {
   try {
     localStorage.setItem(LOCAL_PREVIEW_KEY, JSON.stringify(data));
+    window.dispatchEvent(new CustomEvent<AppData>(LOCAL_DATA_EVENT, { detail: data }));
   } catch {
     // ignore
   }
   return data;
+}
+
+function loadBrowserMatchFallback(): MatchState {
+  try {
+    const raw = localStorage.getItem(LOCAL_MATCH_KEY);
+    if (raw) return JSON.parse(raw) as MatchState;
+  } catch {
+    // ignore
+  }
+  return structuredClone(DEFAULT_MATCH_STATE);
+}
+
+function saveBrowserMatchFallback(state: MatchState): MatchState {
+  try {
+    localStorage.setItem(LOCAL_MATCH_KEY, JSON.stringify(state));
+    window.dispatchEvent(new CustomEvent<MatchState>(LOCAL_MATCH_EVENT, { detail: state }));
+  } catch {
+    // ignore
+  }
+  return state;
 }
 
 export const api = {
@@ -132,7 +166,7 @@ export const api = {
   },
 
   async getMatchState(): Promise<MatchState> {
-    if (!isTauriRuntime()) return structuredClone(DEFAULT_MATCH_STATE);
+    if (!isTauriRuntime()) return loadBrowserMatchFallback();
     return invoke<MatchState>('get_match_state');
   },
 
@@ -143,7 +177,8 @@ export const api = {
 
   async selectEnemy(enemyChampion: string): Promise<MatchState> {
     if (!isTauriRuntime()) {
-      return { ...DEFAULT_MATCH_STATE, selectedEnemy: enemyChampion };
+      const prev = loadBrowserMatchFallback();
+      return saveBrowserMatchFallback({ ...prev, selectedEnemy: enemyChampion });
     }
     return invoke<MatchState>('select_enemy', { enemyChampion });
   },
@@ -152,7 +187,7 @@ export const api = {
     if (!isTauriRuntime()) {
       const my = myChampion || 'Renekton';
       const en = enemyChampion || 'Sett';
-      return {
+      return saveBrowserMatchFallback({
         status: 'in_game',
         isDemo: true,
         myChampion: my,
@@ -167,14 +202,18 @@ export const api = {
         matchedEnemy: en,
         selectedEnemy: en,
         gameTime: 185,
-      };
+      });
     }
     return invoke<MatchState>('start_demo_match', { myChampion, enemyChampion });
   },
 
   async endDemoMatch(): Promise<MatchEndedPayload | null> {
     if (!isTauriRuntime()) {
-      return { myChampion: 'Renekton', enemyChampion: 'Sett', isDemo: true };
+      const prev = loadBrowserMatchFallback();
+      const my = prev.myChampion || 'Renekton';
+      const en = prev.selectedEnemy || prev.matchedEnemy || 'Sett';
+      saveBrowserMatchFallback({ ...prev, status: 'post_game', isDemo: false });
+      return { myChampion: my, enemyChampion: en, isDemo: true };
     }
     return invoke<MatchEndedPayload | null>('end_demo_match');
   },
@@ -221,12 +260,44 @@ export const api = {
   },
 
   async listenDataUpdated(cb: (data: AppData) => void): Promise<UnlistenFn> {
-    if (!isTauriRuntime()) return () => {};
+    if (!isTauriRuntime()) {
+      const onCustom = (ev: Event) => {
+        const detail = (ev as CustomEvent<AppData>).detail;
+        if (detail) cb(detail);
+      };
+      const onStorage = (ev: StorageEvent) => {
+        if (ev.key === LOCAL_PREVIEW_KEY) {
+          cb(loadBrowserFallback());
+        }
+      };
+      window.addEventListener(LOCAL_DATA_EVENT, onCustom);
+      window.addEventListener('storage', onStorage);
+      return () => {
+        window.removeEventListener(LOCAL_DATA_EVENT, onCustom);
+        window.removeEventListener('storage', onStorage);
+      };
+    }
     return listen<AppData>('data-updated', (ev) => cb(ev.payload));
   },
 
   async listenMatchState(cb: (state: MatchState) => void): Promise<UnlistenFn> {
-    if (!isTauriRuntime()) return () => {};
+    if (!isTauriRuntime()) {
+      const onCustom = (ev: Event) => {
+        const detail = (ev as CustomEvent<MatchState>).detail;
+        if (detail) cb(detail);
+      };
+      const onStorage = (ev: StorageEvent) => {
+        if (ev.key === LOCAL_MATCH_KEY) {
+          cb(loadBrowserMatchFallback());
+        }
+      };
+      window.addEventListener(LOCAL_MATCH_EVENT, onCustom);
+      window.addEventListener('storage', onStorage);
+      return () => {
+        window.removeEventListener(LOCAL_MATCH_EVENT, onCustom);
+        window.removeEventListener('storage', onStorage);
+      };
+    }
     return listen<MatchState>('match-state-updated', (ev) => cb(ev.payload));
   },
 

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { formatChampionName } from '../lib/champions';
+import { fmt, getMessages, resolveLanguage } from '../lib/i18n';
 import { resolveMatchupDisplay } from '../lib/notesLogic';
 import { api } from '../lib/tauriBridge';
 import {
@@ -38,8 +40,18 @@ export function OverlayWindow() {
     };
   }, []);
 
+  const lang = resolveLanguage(data.settings.language);
+  const m = getMessages(lang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const myChamp = matchState.myChampion || 'Renekton';
   const enemyChamp = matchState.selectedEnemy || matchState.matchedEnemy || 'Sett';
+  const myLabel = formatChampionName(myChamp, lang, 'compact');
+  const enemyLabel = formatChampionName(enemyChamp, lang, 'compact');
+
   const resolved = resolveMatchupDisplay(data, myChamp, enemyChamp);
   const { settings } = data;
   const unlocked = !settings.locked;
@@ -47,7 +59,8 @@ export function OverlayWindow() {
 
   async function handleLockAndSave() {
     await api.saveOverlayBounds();
-    await api.setOverlayLocked(true);
+    const updated = await api.setOverlayLocked(true);
+    setData(updated);
   }
 
   async function handleSwapEnemy(enemyName: string) {
@@ -63,21 +76,23 @@ export function OverlayWindow() {
       {unlocked && (
         <div className="overlay-unlock-bar" data-tauri-drag-region>
           <span data-tauri-drag-region>
-            Drag to move · Press {settings.lockShortcut} to Lock
+            {fmt(m.overlayDragHint, { shortcut: settings.lockShortcut })}
           </span>
-          <button className="btn btn-sm btn-primary" onClick={handleLockAndSave}>
-            Lock
+          <button type="button" className="btn btn-sm btn-primary" onClick={handleLockAndSave}>
+            {m.overlayBtnLock}
           </button>
         </div>
       )}
 
       <div className="overlay-header" data-tauri-drag-region={unlocked ? '' : undefined}>
         <div className="overlay-matchup" data-tauri-drag-region={unlocked ? '' : undefined}>
-          {myChamp} <span>vs</span> {enemyChamp}
+          {myLabel} <span>vs</span> {enemyLabel}
         </div>
-        <div className="row" style={{ gap: 4 }}>
-          {matchState.isDemo && <span className="badge badge-cyan">DEMO</span>}
-          <span className="badge badge-gold">{settings.mode.toUpperCase()}</span>
+        <div className="row" style={{ gap: 4, flexShrink: 0 }}>
+          {matchState.isDemo && <span className="badge badge-cyan">{m.overlayBadgeDemo}</span>}
+          <span className="badge badge-gold">
+            {settings.mode === 'pin' ? m.overlayModePin : m.overlayModePeek}
+          </span>
         </div>
       </div>
 
@@ -86,11 +101,12 @@ export function OverlayWindow() {
           {matchState.enemies.map((e) => (
             <button
               key={e.championName}
+              type="button"
               className={`enemy-pill ${e.championName === enemyChamp ? 'selected' : ''}`}
               style={{ padding: '2px 7px', fontSize: 10.5 }}
               onClick={() => handleSwapEnemy(e.championName)}
             >
-              {e.championName}
+              {formatChampionName(e.championName, lang, 'compact')}
             </button>
           ))}
         </div>
@@ -104,26 +120,26 @@ export function OverlayWindow() {
           )}
           {resolved.personalNote.lv1_3.trim() && (
             <div className="overlay-line">
-              <span className="overlay-label">Lv1–3</span>
-              {resolved.personalNote.lv1_3}
+              <span className="overlay-label">{m.overlayLabelLv1_3}</span>
+              <span className="overlay-text">{resolved.personalNote.lv1_3}</span>
             </div>
           )}
           {resolved.personalNote.keyThreat.trim() && (
             <div className="overlay-line">
-              <span className="overlay-label">Threat</span>
-              {resolved.personalNote.keyThreat}
+              <span className="overlay-label overlay-label-threat">{m.overlayLabelThreat}</span>
+              <span className="overlay-text">{resolved.personalNote.keyThreat}</span>
             </div>
           )}
           {resolved.personalNote.winCon.trim() && (
             <div className="overlay-line">
-              <span className="overlay-label">Win</span>
-              {resolved.personalNote.winCon}
+              <span className="overlay-label overlay-label-win">{m.overlayLabelWin}</span>
+              <span className="overlay-text">{resolved.personalNote.winCon}</span>
             </div>
           )}
         </div>
       ) : (
-        <div className="overlay-ref" style={{ color: '#94a3b8' }}>
-          No personal note for {myChamp} vs {enemyChamp} yet.
+        <div className="overlay-empty">
+          {fmt(m.overlayNoPersonalNote, { my: myLabel, enemy: enemyLabel })}
         </div>
       )}
 
@@ -135,11 +151,11 @@ export function OverlayWindow() {
             {resolved.sheetReferences.slice(0, 1).map((ref) => (
               <div key={`${ref.sheetId}-${ref.entry.enemyChampion}`} className="overlay-ref">
                 <div className="overlay-ref-head">
-                  REF: {ref.author || ref.sheetName}
-                  {ref.patch ? ` · Patch ${ref.patch}` : ''}
+                  {m.overlayRefPrefix} {ref.author || ref.sheetName}
+                  {ref.patch ? ` · ${fmt(m.sheetMetaPatch, { patch: ref.patch })}` : ''}
                   {ref.entry.difficulty ? ` · ${ref.entry.difficulty}` : ''}
                 </div>
-                <div>{ref.entry.notes}</div>
+                <div className="overlay-ref-body">{ref.entry.notes}</div>
               </div>
             ))}
           </div>

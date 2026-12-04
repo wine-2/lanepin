@@ -174,6 +174,11 @@ impl LocalStore {
         settings.opacity = settings.opacity.clamp(0.3, 1.0);
         settings.width = settings.width.clamp(220, 900);
         settings.height = settings.height.clamp(120, 700);
+        settings.language = match settings.language.as_deref().map(str::trim) {
+            Some("ja") => Some("ja".to_string()),
+            Some("en") => Some("en".to_string()),
+            _ => None,
+        };
         self.data.settings = settings;
         self.persist()?;
         Ok(self.data.clone())
@@ -246,5 +251,59 @@ mod tests {
         assert_eq!(note.enemy_champion, "Irelia");
         assert_eq!(note.quick_notes.len(), 1);
         assert_eq!(note.quick_notes[0].text, "Respect level 1 passive stacks");
+    }
+
+    #[test]
+    fn loads_legacy_settings_json_without_language_field() {
+        let dir = tempdir().expect("tempdir");
+        let legacy_json = r#"{
+            "version": 1,
+            "notes": {},
+            "sheets": [],
+            "settings": {
+                "mode": "pin",
+                "opacity": 0.9,
+                "locked": true,
+                "x": 40,
+                "y": 140,
+                "width": 360,
+                "height": 260,
+                "peekShortcut": "Alt+M",
+                "lockShortcut": "Alt+L",
+                "peekDurationMs": 2500,
+                "onboardingDismissed": true
+            }
+        }"#;
+        fs::write(dir.path().join(DATA_FILE_NAME), legacy_json).expect("write legacy json");
+
+        let store = LocalStore::open(dir.path()).expect("open legacy store");
+        assert_eq!(store.data().settings.language, None);
+        assert_eq!(store.data().settings.opacity, 0.9);
+        assert_eq!(store.data().settings.x, 40);
+        assert!(store.data().settings.onboarding_dismissed);
+    }
+
+    #[test]
+    fn persists_and_reloads_language_setting() {
+        let dir = tempdir().expect("tempdir");
+        {
+            let mut store = LocalStore::open(dir.path()).expect("open");
+            let mut settings = store.data().settings.clone();
+            settings.language = Some("ja".to_string());
+            store.update_settings(settings).expect("save ja");
+        }
+
+        let reloaded = LocalStore::open(dir.path()).expect("reopen");
+        assert_eq!(reloaded.data().settings.language.as_deref(), Some("ja"));
+
+        {
+            let mut store = LocalStore::open(dir.path()).expect("open 2");
+            let mut settings = store.data().settings.clone();
+            settings.language = Some("en".to_string());
+            store.update_settings(settings).expect("save en");
+        }
+
+        let reloaded_en = LocalStore::open(dir.path()).expect("reopen 2");
+        assert_eq!(reloaded_en.data().settings.language.as_deref(), Some("en"));
     }
 }
