@@ -1,0 +1,237 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import {
+  DEFAULT_APP_DATA,
+  DEFAULT_MATCH_STATE,
+  type AppData,
+  type FetchCsvResult,
+  type ImportedSheet,
+  type MatchEndedPayload,
+  type MatchState,
+  type MatchupNote,
+  type OverlaySettings,
+} from '../types';
+import { makeMatchupKey } from './champions';
+
+const LOCAL_PREVIEW_KEY = 'lanepin_browser_preview_data';
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+function loadBrowserFallback(): AppData {
+  try {
+    const raw = localStorage.getItem(LOCAL_PREVIEW_KEY);
+    if (raw) return JSON.parse(raw) as AppData;
+  } catch {
+    // ignore
+  }
+  return structuredClone(DEFAULT_APP_DATA);
+}
+
+function saveBrowserFallback(data: AppData): AppData {
+  try {
+    localStorage.setItem(LOCAL_PREVIEW_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+  return data;
+}
+
+export const api = {
+  async getAppData(): Promise<AppData> {
+    if (!isTauriRuntime()) return loadBrowserFallback();
+    return invoke<AppData>('get_app_data');
+  },
+
+  async saveMatchupNote(note: MatchupNote): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      data.notes[makeMatchupKey(note.myChampion, note.enemyChampion)] = {
+        ...note,
+        updatedAt: String(Math.floor(Date.now() / 1000)),
+      };
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('save_matchup_note', { note });
+  },
+
+  async deleteMatchupNote(myChampion: string, enemyChampion: string): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      delete data.notes[makeMatchupKey(myChampion, enemyChampion)];
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('delete_matchup_note', { myChampion, enemyChampion });
+  },
+
+  async appendQuickNote(
+    myChampion: string,
+    enemyChampion: string,
+    text: string,
+  ): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      const key = makeMatchupKey(myChampion, enemyChampion);
+      const ts = String(Math.floor(Date.now() / 1000));
+      const existing = data.notes[key] ?? {
+        myChampion,
+        enemyChampion,
+        lv1_3: '',
+        keyThreat: '',
+        winCon: '',
+        quickNotes: [],
+        updatedAt: ts,
+      };
+      existing.quickNotes = [{ text: text.trim(), createdAt: ts }, ...existing.quickNotes];
+      existing.updatedAt = ts;
+      data.notes[key] = existing;
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('append_quick_note', { myChampion, enemyChampion, text });
+  },
+
+  async saveImportedSheet(sheet: ImportedSheet): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      const idx = data.sheets.findIndex((s) => s.id === sheet.id);
+      if (idx >= 0) data.sheets[idx] = sheet;
+      else data.sheets.push(sheet);
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('save_imported_sheet', { sheet });
+  },
+
+  async deleteImportedSheet(sheetId: string): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      data.sheets = data.sheets.filter((s) => s.id !== sheetId);
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('delete_imported_sheet', { sheetId });
+  },
+
+  async importJsonPack(notes: MatchupNote[]): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      for (const note of notes) {
+        data.notes[makeMatchupKey(note.myChampion, note.enemyChampion)] = note;
+      }
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('import_json_pack', { notes });
+  },
+
+  async updateSettings(settings: OverlaySettings): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      data.settings = settings;
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('update_settings', { settings });
+  },
+
+  async getMatchState(): Promise<MatchState> {
+    if (!isTauriRuntime()) return structuredClone(DEFAULT_MATCH_STATE);
+    return invoke<MatchState>('get_match_state');
+  },
+
+  async getLastMatchEnded(): Promise<MatchEndedPayload | null> {
+    if (!isTauriRuntime()) return null;
+    return invoke<MatchEndedPayload | null>('get_last_match_ended');
+  },
+
+  async selectEnemy(enemyChampion: string): Promise<MatchState> {
+    if (!isTauriRuntime()) {
+      return { ...DEFAULT_MATCH_STATE, selectedEnemy: enemyChampion };
+    }
+    return invoke<MatchState>('select_enemy', { enemyChampion });
+  },
+
+  async startDemoMatch(myChampion?: string, enemyChampion?: string): Promise<MatchState> {
+    if (!isTauriRuntime()) {
+      const my = myChampion || 'Renekton';
+      const en = enemyChampion || 'Sett';
+      return {
+        status: 'in_game',
+        isDemo: true,
+        myChampion: my,
+        myPosition: 'TOP',
+        enemies: [
+          { championName: en, position: 'TOP', summonerName: 'DemoTop', team: 'CHAOS', isActivePlayer: false },
+          { championName: 'Lee Sin', position: 'JUNGLE', summonerName: 'DemoJg', team: 'CHAOS', isActivePlayer: false },
+          { championName: 'Orianna', position: 'MIDDLE', summonerName: 'DemoMid', team: 'CHAOS', isActivePlayer: false },
+          { championName: 'Jinx', position: 'BOTTOM', summonerName: 'DemoBot', team: 'CHAOS', isActivePlayer: false },
+          { championName: 'Thresh', position: 'UTILITY', summonerName: 'DemoSup', team: 'CHAOS', isActivePlayer: false },
+        ],
+        matchedEnemy: en,
+        selectedEnemy: en,
+        gameTime: 185,
+      };
+    }
+    return invoke<MatchState>('start_demo_match', { myChampion, enemyChampion });
+  },
+
+  async endDemoMatch(): Promise<MatchEndedPayload | null> {
+    if (!isTauriRuntime()) {
+      return { myChampion: 'Renekton', enemyChampion: 'Sett', isDemo: true };
+    }
+    return invoke<MatchEndedPayload | null>('end_demo_match');
+  },
+
+  async setOverlayLocked(locked: boolean): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      data.settings.locked = locked;
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('set_overlay_locked', { locked });
+  },
+
+  async setOverlayVisible(visible: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>('set_overlay_visible', { visible });
+  },
+
+  async triggerOverlayPeek(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>('trigger_overlay_peek');
+  },
+
+  async saveOverlayBounds(): Promise<AppData> {
+    if (!isTauriRuntime()) return loadBrowserFallback();
+    return invoke<AppData>('save_overlay_bounds');
+  },
+
+  async fetchCsvUrl(url: string): Promise<FetchCsvResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Remote CSV fetch runs via Rust TLS backend inside LanePin desktop app.');
+    }
+    return invoke<FetchCsvResult>('fetch_csv_url', { url });
+  },
+
+  async showPostgamePopup(myChampion: string, enemyChampion: string, isDemo = true): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>('show_postgame_popup', { myChampion, enemyChampion, isDemo });
+  },
+
+  async hidePostgamePopup(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>('hide_postgame_popup');
+  },
+
+  async listenDataUpdated(cb: (data: AppData) => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<AppData>('data-updated', (ev) => cb(ev.payload));
+  },
+
+  async listenMatchState(cb: (state: MatchState) => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<MatchState>('match-state-updated', (ev) => cb(ev.payload));
+  },
+
+  async listenMatchEnded(cb: (payload: MatchEndedPayload) => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<MatchEndedPayload>('match-ended', (ev) => cb(ev.payload));
+  },
+};
