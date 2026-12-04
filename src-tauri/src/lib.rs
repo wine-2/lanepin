@@ -556,13 +556,14 @@ pub fn run() {
                     }
                     let (is_peek, is_lock) = {
                         let state = app.state::<AppState>();
-                        match state.shortcuts.lock() {
+                        let res = match state.shortcuts.lock() {
                             Ok(guard) => (
                                 guard.peek.as_ref() == Some(shortcut),
                                 guard.lock.as_ref() == Some(shortcut),
                             ),
                             Err(_) => (false, false),
-                        }
+                        };
+                        res
                     };
                     if is_peek {
                         handle_peek_action(app);
