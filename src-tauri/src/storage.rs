@@ -1,4 +1,6 @@
-use crate::models::{AppData, ImportedSheet, MatchupNote, OverlaySettings, QuickNoteEntry};
+use crate::models::{
+    AppData, ChampionMemo, ImportedSheet, MatchupNote, OverlaySettings, QuickNoteEntry,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -117,6 +119,7 @@ impl LocalStore {
         let note = self.data.notes.entry(key).or_insert_with(|| MatchupNote {
             my_champion: my_champion.trim().to_string(),
             enemy_champion: enemy_champion.trim().to_string(),
+            body: String::new(),
             lv1_3: String::new(),
             key_threat: String::new(),
             win_con: String::new(),
@@ -126,6 +129,44 @@ impl LocalStore {
         // Latest post-game quick note always goes to the top (index 0).
         note.quick_notes.insert(0, entry);
         note.updated_at = ts;
+        self.persist()?;
+        Ok(self.data.clone())
+    }
+
+    pub fn upsert_self_note(&mut self, mut memo: ChampionMemo) -> Result<AppData, String> {
+        let key = normalize_champion_name(&memo.champion);
+        if key.is_empty() {
+            return Err("Champion name is required".to_string());
+        }
+        memo.champion = memo.champion.trim().to_string();
+        memo.updated_at = now_iso_timestamp();
+        self.data.self_notes.insert(key, memo);
+        self.persist()?;
+        Ok(self.data.clone())
+    }
+
+    pub fn delete_self_note(&mut self, champion: &str) -> Result<AppData, String> {
+        let key = normalize_champion_name(champion);
+        self.data.self_notes.remove(&key);
+        self.persist()?;
+        Ok(self.data.clone())
+    }
+
+    pub fn upsert_enemy_note(&mut self, mut memo: ChampionMemo) -> Result<AppData, String> {
+        let key = normalize_champion_name(&memo.champion);
+        if key.is_empty() {
+            return Err("Champion name is required".to_string());
+        }
+        memo.champion = memo.champion.trim().to_string();
+        memo.updated_at = now_iso_timestamp();
+        self.data.enemy_notes.insert(key, memo);
+        self.persist()?;
+        Ok(self.data.clone())
+    }
+
+    pub fn delete_enemy_note(&mut self, champion: &str) -> Result<AppData, String> {
+        let key = normalize_champion_name(champion);
+        self.data.enemy_notes.remove(&key);
         self.persist()?;
         Ok(self.data.clone())
     }
@@ -153,6 +194,15 @@ impl LocalStore {
     }
 
     pub fn import_notes_merge(&mut self, notes: Vec<MatchupNote>) -> Result<AppData, String> {
+        self.import_pack_merge(notes, Vec::new(), Vec::new())
+    }
+
+    pub fn import_pack_merge(
+        &mut self,
+        notes: Vec<MatchupNote>,
+        self_notes: Vec<ChampionMemo>,
+        enemy_notes: Vec<ChampionMemo>,
+    ) -> Result<AppData, String> {
         let ts = now_iso_timestamp();
         for mut note in notes {
             if normalize_champion_name(&note.my_champion).is_empty()
@@ -166,6 +216,28 @@ impl LocalStore {
             }
             self.data.notes.insert(key, note);
         }
+        for mut memo in self_notes {
+            let key = normalize_champion_name(&memo.champion);
+            if key.is_empty() {
+                continue;
+            }
+            memo.champion = memo.champion.trim().to_string();
+            if memo.updated_at.is_empty() {
+                memo.updated_at = ts.clone();
+            }
+            self.data.self_notes.insert(key, memo);
+        }
+        for mut memo in enemy_notes {
+            let key = normalize_champion_name(&memo.champion);
+            if key.is_empty() {
+                continue;
+            }
+            memo.champion = memo.champion.trim().to_string();
+            if memo.updated_at.is_empty() {
+                memo.updated_at = ts.clone();
+            }
+            self.data.enemy_notes.insert(key, memo);
+        }
         self.persist()?;
         Ok(self.data.clone())
     }
@@ -174,6 +246,17 @@ impl LocalStore {
         settings.opacity = settings.opacity.clamp(0.3, 1.0);
         settings.width = settings.width.clamp(220, 900);
         settings.height = settings.height.clamp(120, 700);
+        settings.font_size = settings.font_size.clamp(11, 16);
+        settings.preset = match settings.preset.trim() {
+            "recommended" | "minimal" | "study" | "custom" => settings.preset.trim().to_string(),
+            _ => "custom".to_string(),
+        };
+        settings.overlay_layout = match settings.overlay_layout.trim() {
+            "compact_stack" | "matchup_only" | "all_stack" | "tabs" => {
+                settings.overlay_layout.trim().to_string()
+            }
+            _ => "compact_stack".to_string(),
+        };
         settings.language = match settings.language.as_deref().map(str::trim) {
             Some("ja") => Some("ja".to_string()),
             Some("en") => Some("en".to_string()),
@@ -212,6 +295,7 @@ mod tests {
                 .upsert_note(MatchupNote {
                     my_champion: "Renekton".into(),
                     enemy_champion: "Sett".into(),
+                    body: "・Lv1〜3：我慢\n・勝ち筋：強化W".into(),
                     lv1_3: "Lv1は無理せずLv3の強化Wでシールドを割る".into(),
                     key_threat: "EスタンからのフルチャージW真ダメージ".into(),
                     win_con: "ショートトレード後E2で離脱".into(),
@@ -281,6 +365,55 @@ mod tests {
         assert_eq!(store.data().settings.opacity, 0.9);
         assert_eq!(store.data().settings.x, 40);
         assert!(store.data().settings.onboarding_dismissed);
+        assert_eq!(store.data().settings.preset, "recommended");
+        assert_eq!(store.data().settings.overlay_layout, "compact_stack");
+        assert_eq!(store.data().settings.font_size, 12);
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "Alt+N");
+    }
+
+    #[test]
+    fn persists_and_deletes_self_and_enemy_champion_memos() {
+        let dir = tempdir().expect("tempdir");
+        {
+            let mut store = LocalStore::open(dir.path()).expect("open");
+            store
+                .upsert_self_note(ChampionMemo {
+                    champion: "Renekton".into(),
+                    body: "怒り50を常に意識する".into(),
+                    updated_at: String::new(),
+                })
+                .expect("upsert self");
+            store
+                .upsert_enemy_note(ChampionMemo {
+                    champion: "K'Sante".into(),
+                    body: "Wの構え中はCC無効に注意".into(),
+                    updated_at: String::new(),
+                })
+                .expect("upsert enemy");
+        }
+
+        let mut reloaded = LocalStore::open(dir.path()).expect("reopen");
+        assert_eq!(
+            reloaded
+                .data()
+                .self_notes
+                .get("renekton")
+                .map(|m| m.body.as_str()),
+            Some("怒り50を常に意識する")
+        );
+        assert_eq!(
+            reloaded
+                .data()
+                .enemy_notes
+                .get("ksante")
+                .map(|m| m.body.as_str()),
+            Some("Wの構え中はCC無効に注意")
+        );
+
+        reloaded.delete_self_note("Renekton").expect("delete self");
+        reloaded.delete_enemy_note("K'Sante").expect("delete enemy");
+        assert!(reloaded.data().self_notes.is_empty());
+        assert!(reloaded.data().enemy_notes.is_empty());
     }
 
     #[test]

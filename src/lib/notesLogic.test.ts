@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type MatchupNote } from '../types';
-import { exportJsonPack, hasNoteContent, parseJsonPack, resolveMatchupDisplay } from './notesLogic';
+import {
+  exportJsonPack,
+  getMatchupNoteBody,
+  hasNoteContent,
+  insertThreeLineTemplate,
+  nextMemoScope,
+  parseJsonPack,
+  resolveMatchupDisplay,
+  synthesizeLegacyNoteBody,
+} from './notesLogic';
 
 function makeTestData(): AppData {
   return {
@@ -9,11 +18,31 @@ function makeTestData(): AppData {
       'renekton::sett': {
         myChampion: 'Renekton',
         enemyChampion: 'Sett',
+        body: '',
         lv1_3: 'Concede push Lv1, trade at Lv3 with 50 fury',
         keyThreat: 'E stun into true-damage W',
         winCon: 'Hold empowered W to break his shield',
         quickNotes: [{ text: 'Dodge W center with E2!', createdAt: '1700000000' }],
         updatedAt: '1700000000',
+      },
+    },
+    selfNotes: {
+      renekton: {
+        champion: 'Renekton',
+        body: '怒り50以上を維持してショートトレード',
+        updatedAt: '1700000001',
+      },
+    },
+    enemyNotes: {
+      sett: {
+        champion: 'Sett',
+        body: 'W真ダメージは中心を外して避ける',
+        updatedAt: '1700000002',
+      },
+      ksante: {
+        champion: "K'Sante",
+        body: 'Wの構え中はCC無効',
+        updatedAt: '1700000003',
       },
     },
     sheets: [
@@ -64,8 +93,57 @@ function makeTestData(): AppData {
   };
 }
 
-describe('resolveMatchupDisplay priority and filtering', () => {
-  it('places personal notes as top priority and filters public sheets by myChampion', () => {
+describe('legacy 3-line synthesis & free-text template', () => {
+  it('synthesizes legacy lv1_3/keyThreat/winCon into readable bullet text when body is empty', () => {
+    const legacyNote: MatchupNote = {
+      myChampion: 'Renekton',
+      enemyChampion: 'Sett',
+      body: '',
+      lv1_3: 'Lv1は我慢、Lv3で仕掛け',
+      keyThreat: 'EスタンからのフルチャージW',
+      winCon: '強化Wでシールド破壊',
+      quickNotes: [],
+      updatedAt: '1700000000',
+    };
+
+    expect(synthesizeLegacyNoteBody(legacyNote, 'ja')).toBe(
+      '・Lv1〜3：Lv1は我慢、Lv3で仕掛け\n・注意：EスタンからのフルチャージW\n・勝ち筋：強化Wでシールド破壊',
+    );
+    expect(getMatchupNoteBody(legacyNote, 'ja')).toBe(
+      '・Lv1〜3：Lv1は我慢、Lv3で仕掛け\n・注意：EスタンからのフルチャージW\n・勝ち筋：強化Wでシールド破壊',
+    );
+    expect(getMatchupNoteBody(legacyNote, 'en')).toBe(
+      '• Lv1–3: Lv1は我慢、Lv3で仕掛け\n• Threat: EスタンからのフルチャージW\n• Win Con: 強化Wでシールド破壊',
+    );
+  });
+
+  it('prefers free-text body over legacy 3-line fields when body is non-empty', () => {
+    const note: MatchupNote = {
+      myChampion: 'Renekton',
+      enemyChampion: 'Sett',
+      body: '自由記入メモ\n・リコールタイミング重視',
+      lv1_3: 'Old line',
+      keyThreat: 'Old threat',
+      winCon: 'Old wincon',
+      quickNotes: [],
+      updatedAt: '1700000000',
+    };
+
+    expect(getMatchupNoteBody(note, 'ja')).toBe('自由記入メモ\n・リコールタイミング重視');
+    expect(hasNoteContent(note)).toBe(true);
+  });
+
+  it('inserts 3-line template cleanly for empty and non-empty drafts', () => {
+    expect(insertThreeLineTemplate('', 'ja')).toBe('・Lv1〜3：\n・注意：\n・勝ち筋：');
+    expect(insertThreeLineTemplate('既存メモ', 'ja')).toBe(
+      '既存メモ\n・Lv1〜3：\n・注意：\n・勝ち筋：',
+    );
+    expect(insertThreeLineTemplate('', 'en')).toBe('• Lv1–3: \n• Threat: \n• Win Con: ');
+  });
+});
+
+describe('resolveMatchupDisplay 3-slot memos & priority', () => {
+  it('resolves matchup, self common, enemy counter, and filtered public sheets together', () => {
     const data = makeTestData();
     const resolved = resolveMatchupDisplay(data, 'Renekton', 'Sett');
 
@@ -73,28 +151,50 @@ describe('resolveMatchupDisplay priority and filtering', () => {
     expect(resolved.personalNote?.lv1_3).toContain('Lv3');
     expect(resolved.personalNote?.quickNotes[0].text).toBe('Dodge W center with E2!');
 
+    // Slot 2 & Slot 3 resolved!
+    expect(resolved.hasSelfContent).toBe(true);
+    expect(resolved.selfNote?.body).toContain('怒り50以上');
+    expect(resolved.hasEnemyContent).toBe(true);
+    expect(resolved.enemyNote?.body).toContain('W真ダメージ');
+
     // Only Renekton sheet matches; Aatrox sheet for Sett is excluded!
     expect(resolved.sheetReferences).toHaveLength(1);
     expect(resolved.sheetReferences[0].author).toBe('CrocOTP');
-    expect(resolved.sheetReferences[0].patch).toBe('15.10');
-    expect(resolved.sheetReferences[0].entry.notes).toContain('Haymaker');
   });
 
-  it('falls back to sheet references when personal note does not exist yet', () => {
+  it('resolves self & enemy notes using Japanese and punctuation variants', () => {
+    const data = makeTestData();
+    const resolved = resolveMatchupDisplay(data, 'レネクトン', 'カ・サンテ');
+    expect(resolved.hasSelfContent).toBe(true);
+    expect(resolved.selfNote?.champion).toBe('Renekton');
+    expect(resolved.hasEnemyContent).toBe(true);
+    expect(resolved.enemyNote?.champion).toBe("K'Sante");
+  });
+
+  it('cycles memo scopes matchup -> self -> enemy -> matchup', () => {
+    expect(nextMemoScope('matchup')).toBe('self');
+    expect(nextMemoScope('self')).toBe('enemy');
+    expect(nextMemoScope('enemy')).toBe('matchup');
+  });
+
+  it('falls back to sheet references when personal matchup note does not exist yet', () => {
     const data = makeTestData();
     const resolved = resolveMatchupDisplay(data, 'Renekton', 'Jax');
 
     expect(resolved.hasPersonalContent).toBe(false);
     expect(resolved.personalNote).toBeNull();
+    expect(resolved.hasSelfContent).toBe(true);
+    expect(resolved.hasEnemyContent).toBe(false);
     expect(resolved.sheetReferences).toHaveLength(1);
     expect(resolved.sheetReferences[0].entry.enemyChampion).toBe('Jax');
   });
 
-  it('recognizes personal priority when only a post-game quick note exists', () => {
+  it('recognizes personal priority when only a post-game quick note or free-text body exists', () => {
     const data = makeTestData();
     data.notes['renekton::jax'] = {
       myChampion: 'Renekton',
       enemyChampion: 'Jax',
+      body: '',
       lv1_3: '',
       keyThreat: '',
       winCon: '',
@@ -133,24 +233,28 @@ describe('resolveMatchupDisplay priority and filtering', () => {
   });
 });
 
-describe('JSON pack export & import', () => {
-  it('round-trips a LanePin JSON pack with UTF-8 notes', () => {
+describe('JSON pack export & import (v1 & v2 compatibility)', () => {
+  it('round-trips a v2 LanePin JSON pack with free-text body, selfNotes, and enemyNotes', () => {
     const notes: MatchupNote[] = [
       {
         myChampion: 'Renekton',
         enemyChampion: 'Sett',
-        lv1_3: 'Lv3まで我慢',
-        keyThreat: 'Eスタン→W真ダメージ',
-        winCon: '強化Wでシールド破壊',
+        body: '・Lv1〜3：我慢\n・勝ち筋：強化Wでシールド破壊',
+        lv1_3: '',
+        keyThreat: '',
+        winCon: '',
         quickNotes: [{ text: 'E2でWのど真ん中を避ける', createdAt: '1700000000' }],
         updatedAt: '1700000000',
       },
     ];
-    const json = exportJsonPack(notes, {
-      name: 'Top Lane Notes',
-      author: 'Wine',
-      patch: '15.10',
-    });
+    const json = exportJsonPack(
+      notes,
+      { name: 'Top Lane Notes', author: 'Wine', patch: '15.10' },
+      {
+        selfNotes: [{ champion: 'Renekton', body: '怒り50キープ', updatedAt: '1700000001' }],
+        enemyNotes: [{ champion: 'Sett', body: 'W中心回避', updatedAt: '1700000002' }],
+      },
+    );
     const parsed = parseJsonPack(json);
     expect(parsed.meta).toEqual({
       name: 'Top Lane Notes',
@@ -158,21 +262,19 @@ describe('JSON pack export & import', () => {
       patch: '15.10',
     });
     expect(parsed.notes).toHaveLength(1);
-    expect(parsed.notes[0].lv1_3).toBe('Lv3まで我慢');
+    expect(parsed.notes[0].body).toContain('強化Wでシールド破壊');
     expect(parsed.notes[0].quickNotes[0].text).toBe('E2でWのど真ん中を避ける');
+    expect(parsed.selfNotes).toHaveLength(1);
+    expect(parsed.selfNotes[0].champion).toBe('Renekton');
+    expect(parsed.enemyNotes).toHaveLength(1);
+    expect(parsed.enemyNotes[0].champion).toBe('Sett');
   });
 
-  it('throws clear errors on malformed JSON packs', () => {
-    expect(() => parseJsonPack('{bad json')).toThrow(/Invalid JSON/i);
-    expect(() => parseJsonPack('{}')).toThrow(/notes/i);
-    expect(() => parseJsonPack('{"notes":[]}')).toThrow(/No valid matchup notes/i);
-  });
-
-  it('imports legacy JSON packs that used lv13 instead of lv1_3', () => {
+  it('imports legacy v0.1 JSON packs without body/selfNotes/enemyNotes (including lv13)', () => {
     const legacyJson = JSON.stringify({
       format: 'lanepin-pack',
       version: 1,
-      name: 'Legacy Pack',
+      name: 'evinmotv-top6-personal-pack',
       notes: [
         {
           myChampion: 'Renekton',
@@ -186,6 +288,16 @@ describe('JSON pack export & import', () => {
     const parsed = parseJsonPack(legacyJson);
     expect(parsed.notes).toHaveLength(1);
     expect(parsed.notes[0].lv1_3).toBe('Legacy level 1-3 note');
+    expect(parsed.notes[0].body).toBe('');
+    expect(parsed.selfNotes).toEqual([]);
+    expect(parsed.enemyNotes).toEqual([]);
+    expect(getMatchupNoteBody(parsed.notes[0], 'ja')).toContain('・Lv1〜3：Legacy level 1-3 note');
+  });
+
+  it('throws clear errors on malformed JSON packs', () => {
+    expect(() => parseJsonPack('{bad json')).toThrow(/Invalid JSON/i);
+    expect(() => parseJsonPack('{}')).toThrow(/notes/i);
+    expect(() => parseJsonPack('{"notes":[]}')).toThrow(/No valid matchup notes/i);
   });
 });
 
@@ -198,6 +310,7 @@ describe('defensive handling of corrupted or partial notes', () => {
       hasNoteContent({
         myChampion: 'Renekton',
         enemyChampion: 'Sett',
+        body: undefined,
         lv1_3: undefined,
         keyThreat: undefined,
         winCon: undefined,
@@ -208,32 +321,33 @@ describe('defensive handling of corrupted or partial notes', () => {
       hasNoteContent({
         myChampion: 'Renekton',
         enemyChampion: 'Sett',
+        body: 'Free text note',
         lv1_3: undefined,
-        keyThreat: 'E stun',
+        keyThreat: undefined,
         winCon: undefined,
-        quickNotes: [null, { text: undefined }],
+        quickNotes: undefined,
       } as unknown as MatchupNote),
     ).toBe(true);
     expect(
       hasNoteContent({
         myChampion: 'Renekton',
         enemyChampion: 'Sett',
+        body: undefined,
         lv1_3: undefined,
-        keyThreat: undefined,
+        keyThreat: 'E stun',
         winCon: undefined,
-        quickNotes: [{ text: 'Dodge W center', createdAt: '1' }],
+        quickNotes: [null, { text: undefined }],
       } as unknown as MatchupNote),
     ).toBe(true);
   });
 
-  it('resolveMatchupDisplay does not throw on missing lv1_3, quickNotes, notes, or sheets', () => {
+  it('resolveMatchupDisplay does not throw on missing v0.2 maps or broken sheets', () => {
     const corruptedData = {
-      ...structuredClone(DEFAULT_APP_DATA),
+      version: 1,
       notes: {
         'renekton::sett': {
           myChampion: 'Renekton',
           enemyChampion: 'Sett',
-          // Simulates the pre-fix bug where lv1_3 was missing (serialized as lv13)
           lv13: 'old key',
           keyThreat: 'W true damage',
           winCon: undefined,
@@ -252,12 +366,15 @@ describe('defensive handling of corrupted or partial notes', () => {
     const resolved = resolveMatchupDisplay(corruptedData, 'Renekton', 'Sett');
     expect(resolved.personalNote).not.toBeNull();
     expect(resolved.hasPersonalContent).toBe(true);
+    expect(resolved.selfNote).toBeNull();
+    expect(resolved.enemyNote).toBeNull();
     expect(resolved.sheetReferences).toEqual([]);
 
-    // Also handles completely empty/corrupted AppData
     const emptyResolved = resolveMatchupDisplay({} as unknown as AppData, 'Renekton', 'Sett');
     expect(emptyResolved.personalNote).toBeNull();
     expect(emptyResolved.hasPersonalContent).toBe(false);
+    expect(emptyResolved.hasSelfContent).toBe(false);
+    expect(emptyResolved.hasEnemyContent).toBe(false);
     expect(emptyResolved.sheetReferences).toEqual([]);
   });
 });

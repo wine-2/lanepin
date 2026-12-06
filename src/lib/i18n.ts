@@ -47,7 +47,14 @@ export interface Messages {
   quickStartHide: string;
   quickStartShow: string;
 
-  // Onboarding / Borderless Tip
+  // Onboarding / Welcome 15s Setup
+  welcomeBadge: string;
+  welcomeTitle: string;
+  welcomeStep1Title: string;
+  welcomeStep2Title: string;
+  welcomeStep2Body: string;
+  welcomeBtnStart: string;
+  btnReopenWelcome: string;
   bannerTipLabel: string;
   bannerTipBodyBefore: string;
   bannerTipBorderless: string;
@@ -71,6 +78,27 @@ export interface Messages {
   searchNotesPlaceholder: string;
   emptyNotesHint: string;
   emptyNoteSub: string;
+  sidebarFilterAll: string;
+  sidebarFilterSelf: string;
+  sidebarFilterEnemy: string;
+  emptySelfNotesHint: string;
+  emptyEnemyNotesHint: string;
+
+  // 3-Slot Scope & Free-Text Editor
+  scopeMatchup: string;
+  scopeSelf: string;
+  scopeEnemy: string;
+  scopeMatchupFull: string;
+  scopeSelfFull: string;
+  scopeEnemyFull: string;
+  btnInsertTemplate: string;
+  matchupBodyPlaceholder: string;
+  selfMemoTitle: string;
+  selfMemoDesc: string;
+  selfMemoPlaceholder: string;
+  enemyMemoTitle: string;
+  enemyMemoDesc: string;
+  enemyMemoPlaceholder: string;
 
   // Champion Picker
   myChampionLabel: string;
@@ -147,6 +175,7 @@ export interface Messages {
   // JSON Pack Tab
   packExportTitle: string;
   packNotesCount: string;
+  packAllNotesCount: string;
   packExportDesc: string;
   labelPackName: string;
   defaultPackName: string;
@@ -160,13 +189,28 @@ export interface Messages {
   labelPasteJson: string;
   btnImportMerge: string;
 
-  // Settings Tab
+  // Presets & Settings Tab
+  presetsSectionTitle: string;
+  presetRecommendedTitle: string;
+  presetRecommendedDesc: string;
+  presetMinimalTitle: string;
+  presetMinimalDesc: string;
+  presetStudyTitle: string;
+  presetStudyDesc: string;
+  presetBadgeSelected: string;
+  presetBadgeRecommended: string;
   settingsModeTitle: string;
   labelOverlayMode: string;
   btnModePin: string;
   btnModePeek: string;
   modePinDesc: string;
   modePeekDesc: string;
+  labelOverlayLayout: string;
+  layoutCompactStack: string;
+  layoutMatchupOnly: string;
+  layoutAllStack: string;
+  layoutTabs: string;
+  labelFontSize: string;
   labelPeekDuration: string;
   peekOpt2000: string;
   peekOpt2500: string;
@@ -175,12 +219,19 @@ export interface Messages {
   labelOpacity: string;
   labelPeekHotkey: string;
   labelLockHotkey: string;
+  labelCycleScopeHotkey: string;
   btnApplySettings: string;
   btnShowOverlay: string;
   btnHideOverlay: string;
   btnUnlockToMove: string;
   btnLockAndSave: string;
   savedBoundsLabel: string;
+
+  // About & Legal Disclaimer Card
+  aboutCardTitle: string;
+  aboutVersionLabel: string;
+  aboutLocalOnlyNote: string;
+  aboutRiotDisclaimerHeading: string;
 
   // Demo Studio Card
   demoCardTitle: string;
@@ -205,6 +256,8 @@ export interface Messages {
   // Overlay Window
   overlayDragHint: string;
   overlayBtnLock: string;
+  overlayBtnSaveLock: string;
+  overlaySaveLockHint: string;
   overlayBadgeDemo: string;
   overlayModePin: string;
   overlayModePeek: string;
@@ -212,7 +265,16 @@ export interface Messages {
   overlayLabelThreat: string;
   overlayLabelWin: string;
   overlayNoPersonalNote: string;
+  overlayEmptyQuickHint: string;
   overlayRefPrefix: string;
+  overlaySectionMatchup: string;
+  overlaySectionSelf: string;
+  overlaySectionEnemy: string;
+  overlayCycleHint: string;
+  overlayInlinePlaceholder: string;
+  overlayScopeMatchupShort: string;
+  overlayScopeSelfShort: string;
+  overlayScopeEnemyShort: string;
 
   // Post-Game 3s Popup
   postgameBadgeDemo: string;
@@ -229,6 +291,11 @@ export interface Messages {
   toastNeedBothChamps: string;
   toastNoteSaved: string;
   toastNoteDeleted: string;
+  toastSelfMemoSaved: string;
+  toastSelfMemoDeleted: string;
+  toastEnemyMemoSaved: string;
+  toastEnemyMemoDeleted: string;
+  toastPresetApplied: string;
   toastQuickNoteAdded: string;
   toastSwitchedOpponent: string;
   toastDemoStarted: string;
@@ -269,8 +336,8 @@ export const MESSAGES: Record<Language, Messages> = {
     btnDemoStart: 'LoLなしでテスト表示 (デモ開始)',
     btnDemoEnd: 'デモ終了 (試合後メモ体験)',
     btnPeek: '一瞬だけ表示 ({shortcut})',
-    btnUnlockOverlay: '位置・サイズを動かす (ロック解除)',
-    btnLockOverlay: '位置を固定 (ロック)',
+    btnUnlockOverlay: 'POP編集・移動 (ロック解除)',
+    btnLockOverlay: 'POP固定 (ロック)',
     langJaLabel: '日本語',
     langEnLabel: 'EN',
     langSwitchAria: '表示言語を切り替え',
@@ -286,6 +353,15 @@ export const MESSAGES: Record<Language, Messages> = {
     quickStartStep3Action: '1行メモを開く',
     quickStartHide: '閉じる',
     quickStartShow: '30秒ガイドを表示',
+
+    welcomeBadge: '初回15秒かんたん設定',
+    welcomeTitle: 'LanePin v0.2 へようこそ！',
+    welcomeStep1Title: '① 表示プリセットを選ぶ（いつでも変更できます）',
+    welcomeStep2Title: '② LoLビデオ設定を「ボーダーレス（枠なし）」にする',
+    welcomeStep2Body:
+      'LoLの設定 → ビデオ → ウィンドウモードを「ボーダーレス」にすると、試合画面の上にクリック透過メモが表示されます。',
+    welcomeBtnStart: 'この設定ではじめる',
+    btnReopenWelcome: '初回ガイドをもう一度開く',
 
     bannerTipLabel: '表示のコツ:',
     bannerTipBodyBefore: 'LoLのビデオ設定は',
@@ -306,8 +382,33 @@ export const MESSAGES: Record<Language, Messages> = {
     savedNotesTitle: '保存済みメモ',
     btnClearFields: '入力クリア',
     searchNotesPlaceholder: 'チャンプ・メモ検索 (ひらがなOK)',
-    emptyNotesHint: 'まだメモがありません。右でチャンプを選んで最初の3行メモを作りましょう。',
+    emptyNotesHint: 'まだ対面メモがありません。右でチャンプを選んで自由にメモを書きましょう。',
     emptyNoteSub: '（未記入）',
+    sidebarFilterAll: '対面',
+    sidebarFilterSelf: '自分',
+    sidebarFilterEnemy: '敵対策',
+    emptySelfNotesHint: '自分チャンプ共通メモはまだありません。右の「自分共通」タブで追加できます。',
+    emptyEnemyNotesHint: '敵対策共通メモはまだありません。右の「敵対策共通」タブで追加できます。',
+
+    scopeMatchup: '対面',
+    scopeSelf: '自分共通',
+    scopeEnemy: '敵対策共通',
+    scopeMatchupFull: '対面 ({my} vs {enemy})',
+    scopeSelfFull: '自分共通 ({champ})',
+    scopeEnemyFull: '敵対策共通 (vs {champ})',
+    btnInsertTemplate: '+ 3行テンプレ挿入',
+    matchupBodyPlaceholder:
+      '自由にメモを書けます（迷ったら上の「+ 3行テンプレ挿入」をクリック）\n例:\n・Lv1〜3：プッシュを譲りLv3フューリー50からショートトレード\n・注意：Eスタンからの最大チャージW確定ダメージ\n・勝ち筋：強化Wをシールド破壊まで温存→E2離脱',
+    selfMemoTitle: '自分チャンプ共通メモ（{champ}）',
+    selfMemoDesc:
+      '{champ} を使う全試合で共通して意識すること（怒り・マナ管理、基本コンボ、パワースパイク、自分の癖など）',
+    selfMemoPlaceholder:
+      '例:\n・フューリー50以上をキープしてからトレード\n・Lv6直前のウェーブ管理を意識\n・集団戦はフラッシュWでキャリーを狙う',
+    enemyMemoTitle: '敵チャンプ対策共通メモ（vs {champ}）',
+    enemyMemoDesc:
+      '自分がどのチャンプを使っていても共通の vs {champ} 対策（危険スキル、ガンク合わせ、アイテム対策など）',
+    enemyMemoPlaceholder:
+      '例:\n・Wの確定ダメージはど真ん中を横に避ける\n・Lv1のブッシュ待ち伏せに警戒\n・フラッシュインの射程を常に意識',
 
     myChampionLabel: '自分のチャンプ',
     enemyChampionLabel: '相手のチャンプ',
@@ -318,7 +419,7 @@ export const MESSAGES: Record<Language, Messages> = {
     pickerClear: '指定なしにする',
     pickerHint: 'ひらがな・カタカナ・英語どれでも検索OK',
 
-    tier1Title: '自分の3行メモ（オーバーレイ最優先表示）',
+    tier1Title: '自分のメモ（オーバーレイ最優先表示）',
     btnDelete: '削除',
     btnSaveNote: 'メモを保存',
     labelLv1_3: 'Lv1〜3の動き（1行）',
@@ -381,8 +482,9 @@ export const MESSAGES: Record<Language, Messages> = {
 
     packExportTitle: '自分のメモを書き出す (JSONパック)',
     packNotesCount: '{count}件のメモ',
+    packAllNotesCount: '対面 {matchup} · 自分 {self} · 敵対策 {enemy}',
     packExportDesc:
-      '自分の対面メモを軽量なUTF-8 JSONファイルとして書き出し、DiscordやSNSで仲間と共有できます。',
+      '自分の対面メモ・チャンプ共通メモを軽量なUTF-8 JSONファイルとして書き出し、DiscordやSNSで仲間と共有できます。',
     labelPackName: 'パック名',
     defaultPackName: 'マイ LanePin メモパック',
     labelPackAuthor: '作成者名',
@@ -396,26 +498,47 @@ export const MESSAGES: Record<Language, Messages> = {
     labelPasteJson: 'またはJSONテキストを貼り付け',
     btnImportMerge: '取り込んでマージ',
 
-    settingsModeTitle: 'オーバーレイ表示モード・ショートカット',
+    presetsSectionTitle: '迷わないおすすめ3プリセット（1クリック適用）',
+    presetRecommendedTitle: 'おすすめ（バランス型）',
+    presetRecommendedDesc: '常時表示(Pin) · 対面＋自分チャンプ表示 · 12px · 透過88% · 幅360px',
+    presetMinimalTitle: '超ミニマル（邪魔ゼロ）',
+    presetMinimalDesc: '一瞬表示(Peek / Alt+M) · 対面のみ · 11px · 透過82% · 幅300px',
+    presetStudyTitle: 'ガッツリ研究（全表示）',
+    presetStudyDesc: '常時表示(Pin) · 対面＋自分＋敵対策＋公開シート全表示 · 13px · 透過92% · 幅420px',
+    presetBadgeSelected: '適用中',
+    presetBadgeRecommended: '迷ったらこれ',
+    settingsModeTitle: '詳細カスタム設定・ショートカット',
     labelOverlayMode: '表示モード',
     btnModePin: '常時表示 (Pin)',
     btnModePeek: '一瞬だけ表示 (Peek)',
     modePinDesc: '試合中は常に最前面に表示され、マウス操作はすべて裏のゲームに透過します。',
     modePeekDesc: '普段は非表示。ショートカットキーを押した時だけ一瞬メモを確認できます。',
+    labelOverlayLayout: '表示レイアウト',
+    layoutCompactStack: '対面＋自分チャンプ（おすすめ・縦並び）',
+    layoutMatchupOnly: '対面メモのみ（超ミニマル）',
+    layoutAllStack: '全表示（対面＋自分＋敵対策＋公開シート）',
+    layoutTabs: 'タブ切替（{shortcut} でロック中も循環切替）',
+    labelFontSize: '文字サイズ（{size}px）',
     labelPeekDuration: '一瞬表示の自動非表示時間',
     peekOpt2000: '2.0 秒',
     peekOpt2500: '2.5 秒（おすすめ）',
     peekOpt3500: '3.5 秒',
     peekOptManual: '手動切替のみ（もう一度押して閉じる）',
     labelOpacity: '背景の不透明度（{percent}%）',
-    labelPeekHotkey: '表示切替ショートカット',
-    labelLockHotkey: '位置ロック切替ショートカット',
-    btnApplySettings: '設定を保存',
+    labelPeekHotkey: '表示切替 (Peek)',
+    labelLockHotkey: 'ロック解除・POP編集',
+    labelCycleScopeHotkey: '枠切替 (タブモード)',
+    btnApplySettings: 'カスタム設定を保存',
     btnShowOverlay: 'オーバーレイ表示',
     btnHideOverlay: 'オーバーレイ非表示',
-    btnUnlockToMove: '位置・サイズを動かす (ロック解除)',
+    btnUnlockToMove: 'POP編集・移動 (ロック解除)',
     btnLockAndSave: '位置を固定して保存 (ロック)',
     savedBoundsLabel: '保存済みの位置・サイズ: ({x}, {y}) · {width}×{height}px',
+
+    aboutCardTitle: 'このアプリについて / About',
+    aboutVersionLabel: 'バージョン',
+    aboutLocalOnlyNote: '完全ローカル保存 · アカウント不要 · 広告なし · 無料',
+    aboutRiotDisclaimerHeading: 'Riot Games Legal Notice',
 
     demoCardTitle: 'デモモード（LoLを起動せずに動作確認）',
     badgeOneClickTest: '1クリック体験',
@@ -440,8 +563,10 @@ export const MESSAGES: Record<Language, Messages> = {
     complianceFairPlayBody:
       '敵ウルト/サモナースペル計測やリアルタイム判断指示は一切なし。自分の静的メモと参照シートのみ表示します。',
 
-    overlayDragHint: 'ドラッグで移動・{shortcut} で固定',
+    overlayDragHint: 'ドラッグ移動 · その場編集 · {shortcut} で保存＆ロック',
     overlayBtnLock: '固定',
+    overlayBtnSaveLock: '保存してロック',
+    overlaySaveLockHint: 'Ctrl+Enter / {shortcut}',
     overlayBadgeDemo: 'デモ',
     overlayModePin: '常時表示',
     overlayModePeek: '一瞬表示',
@@ -449,7 +574,16 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayLabelThreat: '警戒',
     overlayLabelWin: '勝ち筋',
     overlayNoPersonalNote: '{my} vs {enemy} のメモはまだありません。メイン画面で追加できます。',
+    overlayEmptyQuickHint: 'メモ未登録（{shortcut} でその場記入）',
     overlayRefPrefix: '参考:',
+    overlaySectionMatchup: '対面メモ',
+    overlaySectionSelf: '自分共通 · {champ}',
+    overlaySectionEnemy: '敵対策 · vs {champ}',
+    overlayCycleHint: '{shortcut} で切替',
+    overlayInlinePlaceholder: 'その場で自由にメモ記入（Ctrl+Enter / {shortcut} で自動保存＆ロック）',
+    overlayScopeMatchupShort: '対面',
+    overlayScopeSelfShort: '自分 ({champ})',
+    overlayScopeEnemyShort: '敵対策 ({champ})',
 
     postgameBadgeDemo: 'デモ試合後メモ',
     postgameBadgeLive: '3秒1行メモ',
@@ -462,8 +596,13 @@ export const MESSAGES: Record<Language, Messages> = {
 
     toastLoadFailed: 'データの読み込みに失敗しました: {error}',
     toastNeedBothChamps: '自分と相手のチャンプを両方選択してください。',
-    toastNoteSaved: 'メモを保存しました（{my} vs {enemy}）',
-    toastNoteDeleted: 'メモを削除しました（{my} vs {enemy}）',
+    toastNoteSaved: '対面メモを保存しました（{my} vs {enemy}）',
+    toastNoteDeleted: '対面メモを削除しました（{my} vs {enemy}）',
+    toastSelfMemoSaved: '自分チャンプ共通メモを保存しました（{champ}）',
+    toastSelfMemoDeleted: '自分チャンプ共通メモを削除しました（{champ}）',
+    toastEnemyMemoSaved: '敵対策共通メモを保存しました（vs {champ}）',
+    toastEnemyMemoDeleted: '敵対策共通メモを削除しました（vs {champ}）',
+    toastPresetApplied: 'プリセット「{name}」を適用しました',
     toastQuickNoteAdded: '1行メモを最上段に追加しました',
     toastSwitchedOpponent: '対面相手を {enemy} に切り替えました',
     toastDemoStarted: 'デモ試合を開始しました（{my} vs {enemy}）',
@@ -503,8 +642,8 @@ export const MESSAGES: Record<Language, Messages> = {
     btnDemoStart: 'Demo Match',
     btnDemoEnd: 'End Demo (1-Line Popup)',
     btnPeek: 'Peek ({shortcut})',
-    btnUnlockOverlay: 'Unlock Overlay',
-    btnLockOverlay: 'Lock Overlay',
+    btnUnlockOverlay: 'Edit / Move POP',
+    btnLockOverlay: 'Lock POP',
     langJaLabel: '日本語',
     langEnLabel: 'EN',
     langSwitchAria: 'Switch display language',
@@ -520,6 +659,15 @@ export const MESSAGES: Record<Language, Messages> = {
     quickStartStep3Action: 'Test Popup',
     quickStartHide: 'Hide',
     quickStartShow: 'Show 30s Guide',
+
+    welcomeBadge: '15-Sec Quick Setup',
+    welcomeTitle: 'Welcome to LanePin v0.2',
+    welcomeStep1Title: '1. Choose your overlay preset (changeable anytime)',
+    welcomeStep2Title: '2. Set LoL Video Mode to Borderless',
+    welcomeStep2Body:
+      'In LoL Settings → Video → Window Mode, select Borderless so the click-through overlay renders above the game.',
+    welcomeBtnStart: 'Get Started',
+    btnReopenWelcome: 'Open Quick Setup Guide',
 
     bannerTipLabel: 'Display Tip:',
     bannerTipBodyBefore: 'Set League of Legends Video Mode to',
@@ -541,8 +689,35 @@ export const MESSAGES: Record<Language, Messages> = {
     btnClearFields: 'Clear',
     searchNotesPlaceholder: 'Search champ or note...',
     emptyNotesHint:
-      'No matchup notes yet. Pick champions on the right to create your first 3-line note.',
+      'No matchup notes yet. Pick champions on the right to write your first free-form note.',
     emptyNoteSub: 'Empty',
+    sidebarFilterAll: 'Matchup',
+    sidebarFilterSelf: 'Self',
+    sidebarFilterEnemy: 'Enemy',
+    emptySelfNotesHint:
+      'No champion fundamentals notes yet. Switch to the "My Champ" tab on the right to add one.',
+    emptyEnemyNotesHint:
+      'No universal enemy counter notes yet. Switch to the "vs Enemy" tab on the right to add one.',
+
+    scopeMatchup: 'Matchup',
+    scopeSelf: 'My Champ',
+    scopeEnemy: 'vs Enemy',
+    scopeMatchupFull: 'Matchup ({my} vs {enemy})',
+    scopeSelfFull: 'My Champ ({champ})',
+    scopeEnemyFull: 'vs Enemy ({champ})',
+    btnInsertTemplate: '+ 3-Line Template',
+    matchupBodyPlaceholder:
+      'Write freely (or click "+ 3-Line Template" above)\ne.g.\n• Lv1–3: Concede Lv1 push, trade at Lv3 with 50 fury\n• Threat: E stun into full-grit W true damage\n• Win Con: Hold empowered W to break shield, E2 out',
+    selfMemoTitle: 'My Champion Common Memo ({champ})',
+    selfMemoDesc:
+      'Reminders for every game on {champ} (fury/mana management, combos, power spikes, personal habits).',
+    selfMemoPlaceholder:
+      'e.g.\n• Keep 50+ fury before short trades\n• Look for Lv6 wave crash & all-in\n• Save Flash+W for backline carry in fights',
+    enemyMemoTitle: 'Universal Enemy Counter Memo (vs {champ})',
+    enemyMemoDesc:
+      'Counter reminders against {champ} regardless of who you play (key threats, dodge patterns, items).',
+    enemyMemoPlaceholder:
+      'e.g.\n• Sidestep center of W true damage\n• Respect Lv1 bush cheese\n• Track flash engage range around objectives',
 
     myChampionLabel: 'My Champion',
     enemyChampionLabel: 'Enemy Champion',
@@ -553,7 +728,7 @@ export const MESSAGES: Record<Language, Messages> = {
     pickerClear: 'Clear selection',
     pickerHint: 'Search in English or Japanese',
 
-    tier1Title: 'Tier 1 · My 3-Line Note (Always Top Priority)',
+    tier1Title: 'Tier 1 · Personal Notes (Always Top Priority)',
     btnDelete: 'Delete',
     btnSaveNote: 'Save Note',
     labelLv1_3: 'Lv 1–3 Plan (1 line)',
@@ -616,8 +791,9 @@ export const MESSAGES: Record<Language, Messages> = {
 
     packExportTitle: 'Export My Notes (JSON Pack)',
     packNotesCount: '{count} notes',
+    packAllNotesCount: '{matchup} matchup · {self} self · {enemy} enemy',
     packExportDesc:
-      'Share your personal matchup notes on Reddit or Discord as a lightweight UTF-8 JSON pack.',
+      'Share your matchup and champion notes on Reddit or Discord as a lightweight UTF-8 JSON pack.',
     labelPackName: 'Pack Name',
     defaultPackName: 'My LanePin Pack',
     labelPackAuthor: 'Author',
@@ -631,26 +807,47 @@ export const MESSAGES: Record<Language, Messages> = {
     labelPasteJson: 'Or Paste JSON Pack',
     btnImportMerge: 'Import & Merge Notes',
 
-    settingsModeTitle: 'Overlay Display Mode & Hotkeys',
+    presetsSectionTitle: '3 Curated Presets (1-Click Apply)',
+    presetRecommendedTitle: 'Recommended (Balanced)',
+    presetRecommendedDesc: 'Pin mode · Matchup + My Champ · 12px · 88% opacity · 360px wide',
+    presetMinimalTitle: 'Ultra Minimal (Zero Distraction)',
+    presetMinimalDesc: 'Peek mode (Alt+M) · Matchup only · 11px · 82% opacity · 300px wide',
+    presetStudyTitle: 'Deep Study (Show All)',
+    presetStudyDesc: 'Pin mode · Matchup + Self + Enemy + Public Sheets · 13px · 92% · 420px wide',
+    presetBadgeSelected: 'Active',
+    presetBadgeRecommended: 'Recommended',
+    settingsModeTitle: 'Custom Overlay Settings & Hotkeys',
     labelOverlayMode: 'Overlay Mode',
     btnModePin: 'Pin Mode (Always Pinned)',
     btnModePeek: 'Peek Mode (2s Glance)',
     modePinDesc: 'Stays pinned in-game, ultra-minimal and click-through.',
     modePeekDesc: 'Hidden by default. Press your Peek hotkey to glance at your notes.',
+    labelOverlayLayout: 'Overlay Layout',
+    layoutCompactStack: 'Compact Stack (Matchup + My Champ)',
+    layoutMatchupOnly: 'Matchup Only (Ultra Minimal)',
+    layoutAllStack: 'All Stack (Matchup + Self + Enemy + Sheets)',
+    layoutTabs: 'Tabs Mode (Press {shortcut} even when locked)',
+    labelFontSize: 'Overlay Font Size ({size}px)',
     labelPeekDuration: 'Peek Auto-Hide Duration',
     peekOpt2000: '2.0 seconds',
     peekOpt2500: '2.5 seconds (Recommended)',
     peekOpt3500: '3.5 seconds',
     peekOptManual: 'Manual toggle only (press hotkey again to hide)',
     labelOpacity: 'Background Opacity ({percent}%)',
-    labelPeekHotkey: 'Peek / Toggle Hotkey',
-    labelLockHotkey: 'Lock / Move Hotkey',
-    btnApplySettings: 'Apply Settings',
+    labelPeekHotkey: 'Peek / Toggle',
+    labelLockHotkey: 'Unlock / Edit',
+    labelCycleScopeHotkey: 'Cycle Tab',
+    btnApplySettings: 'Save Custom Settings',
     btnShowOverlay: 'Show Overlay',
     btnHideOverlay: 'Hide Overlay',
-    btnUnlockToMove: 'Unlock to Move',
+    btnUnlockToMove: 'Unlock & Edit POP',
     btnLockAndSave: 'Lock & Save Position',
     savedBoundsLabel: 'Saved overlay bounds: ({x}, {y}) · {width}×{height}px',
+
+    aboutCardTitle: 'About LanePin',
+    aboutVersionLabel: 'Version',
+    aboutLocalOnlyNote: '100% local storage · No account · No ads · Free',
+    aboutRiotDisclaimerHeading: 'Riot Games Legal Notice',
 
     demoCardTitle: 'Demo Mode (Test Without Launching LoL)',
     badgeOneClickTest: '1-Click Test',
@@ -675,8 +872,10 @@ export const MESSAGES: Record<Language, Messages> = {
     complianceFairPlayBody:
       'No enemy ult/summoner timers, no dynamic in-game coaching. Pure static personal notes & user-imported sheets.',
 
-    overlayDragHint: 'Drag to move · Press {shortcut} to Lock',
+    overlayDragHint: 'Drag · Edit inline · {shortcut} to Save & Lock',
     overlayBtnLock: 'Lock',
+    overlayBtnSaveLock: 'Save & Lock',
+    overlaySaveLockHint: 'Ctrl+Enter / {shortcut}',
     overlayBadgeDemo: 'DEMO',
     overlayModePin: 'PIN',
     overlayModePeek: 'PEEK',
@@ -684,7 +883,16 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayLabelThreat: 'Threat',
     overlayLabelWin: 'Win',
     overlayNoPersonalNote: 'No personal note for {my} vs {enemy} yet.',
+    overlayEmptyQuickHint: 'No note yet ({shortcut} to jot here)',
     overlayRefPrefix: 'REF:',
+    overlaySectionMatchup: 'MATCHUP',
+    overlaySectionSelf: 'MY CHAMP · {champ}',
+    overlaySectionEnemy: 'VS {champ}',
+    overlayCycleHint: '{shortcut} cycle',
+    overlayInlinePlaceholder: 'Jot notes right here (Ctrl+Enter or {shortcut} auto-saves & locks)',
+    overlayScopeMatchupShort: 'Matchup',
+    overlayScopeSelfShort: 'Self ({champ})',
+    overlayScopeEnemyShort: 'vs {champ}',
 
     postgameBadgeDemo: 'Demo Post-Game',
     postgameBadgeLive: '3s Quick Note',
@@ -697,8 +905,13 @@ export const MESSAGES: Record<Language, Messages> = {
 
     toastLoadFailed: 'Failed to load data: {error}',
     toastNeedBothChamps: 'Please select both My Champion and Enemy Champion.',
-    toastNoteSaved: 'Saved note ({my} vs {enemy})',
-    toastNoteDeleted: 'Deleted note ({my} vs {enemy})',
+    toastNoteSaved: 'Saved matchup note ({my} vs {enemy})',
+    toastNoteDeleted: 'Deleted matchup note ({my} vs {enemy})',
+    toastSelfMemoSaved: 'Saved common memo ({champ})',
+    toastSelfMemoDeleted: 'Deleted common memo ({champ})',
+    toastEnemyMemoSaved: 'Saved enemy counter memo (vs {champ})',
+    toastEnemyMemoDeleted: 'Deleted enemy counter memo (vs {champ})',
+    toastPresetApplied: 'Applied preset "{name}"',
     toastQuickNoteAdded: 'Added quick note to top',
     toastSwitchedOpponent: 'Switched lane opponent to {enemy}',
     toastDemoStarted: 'Demo Match started ({my} vs {enemy})',

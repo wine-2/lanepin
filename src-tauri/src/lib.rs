@@ -7,8 +7,8 @@ pub mod storage;
 use crate::fetcher::fetch_remote_csv;
 use crate::live_client::{build_local_live_client, fetch_live_game_data, LiveClientTracker};
 use crate::models::{
-    AppData, GameStatus, ImportedSheet, MatchEndedPayload, MatchState, MatchupNote, OverlayMode,
-    OverlaySettings,
+    AppData, ChampionMemo, GameStatus, ImportedSheet, MatchEndedPayload, MatchState, MatchupNote,
+    OverlayMode, OverlaySettings,
 };
 use crate::storage::LocalStore;
 use serde::Serialize;
@@ -22,6 +22,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 struct RegisteredShortcuts {
     peek: Option<Shortcut>,
     lock: Option<Shortcut>,
+    cycle_scope: Option<Shortcut>,
 }
 
 struct AppState {
@@ -109,6 +110,7 @@ fn register_configured_shortcuts(app: &AppHandle, settings: &OverlaySettings) ->
 
     let mut parsed_peek: Option<Shortcut> = None;
     let mut parsed_lock: Option<Shortcut> = None;
+    let mut parsed_cycle: Option<Shortcut> = None;
 
     if !settings.peek_shortcut.trim().is_empty() {
         let sc: Shortcut = settings
@@ -139,10 +141,34 @@ fn register_configured_shortcuts(app: &AppHandle, settings: &OverlaySettings) ->
         }
     }
 
+    if !settings.cycle_scope_shortcut.trim().is_empty() {
+        let sc: Shortcut = settings
+            .cycle_scope_shortcut
+            .trim()
+            .parse()
+            .map_err(|e| {
+                format!(
+                    "Invalid cycle scope shortcut '{}': {:?}",
+                    settings.cycle_scope_shortcut, e
+                )
+            })?;
+        // Only register if distinct from peek and lock shortcuts
+        if parsed_peek.as_ref() != Some(&sc) && parsed_lock.as_ref() != Some(&sc) {
+            gs.register(sc).map_err(|e| {
+                format!(
+                    "Failed to register cycle scope shortcut '{}': {}",
+                    settings.cycle_scope_shortcut, e
+                )
+            })?;
+            parsed_cycle = Some(sc);
+        }
+    }
+
     let state = app.state::<AppState>();
     if let Ok(mut guard) = state.shortcuts.lock() {
         guard.peek = parsed_peek;
         guard.lock = parsed_lock;
+        guard.cycle_scope = parsed_cycle;
     }
 
     Ok(())
@@ -224,10 +250,15 @@ fn handle_toggle_lock_action(app: &AppHandle) {
             if !data.settings.locked {
                 let _ = win.set_always_on_top(true);
                 let _ = win.show();
+                let _ = win.set_focus();
             }
         }
         emit_data_updated(app, &data);
     }
+}
+
+fn handle_cycle_scope_action(app: &AppHandle) {
+    let _ = app.emit("overlay-cycle-scope", ());
 }
 
 #[tauri::command]
@@ -282,6 +313,62 @@ fn append_quick_note(
 }
 
 #[tauri::command]
+fn save_self_note(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    memo: ChampionMemo,
+) -> Result<AppData, String> {
+    let data = {
+        let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        store.upsert_self_note(memo)?
+    };
+    emit_data_updated(&app, &data);
+    Ok(data)
+}
+
+#[tauri::command]
+fn delete_self_note(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    champion: String,
+) -> Result<AppData, String> {
+    let data = {
+        let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        store.delete_self_note(&champion)?
+    };
+    emit_data_updated(&app, &data);
+    Ok(data)
+}
+
+#[tauri::command]
+fn save_enemy_note(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    memo: ChampionMemo,
+) -> Result<AppData, String> {
+    let data = {
+        let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        store.upsert_enemy_note(memo)?
+    };
+    emit_data_updated(&app, &data);
+    Ok(data)
+}
+
+#[tauri::command]
+fn delete_enemy_note(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    champion: String,
+) -> Result<AppData, String> {
+    let data = {
+        let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        store.delete_enemy_note(&champion)?
+    };
+    emit_data_updated(&app, &data);
+    Ok(data)
+}
+
+#[tauri::command]
 fn save_imported_sheet(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
@@ -314,10 +401,16 @@ fn import_json_pack(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     notes: Vec<MatchupNote>,
+    self_notes: Option<Vec<ChampionMemo>>,
+    enemy_notes: Option<Vec<ChampionMemo>>,
 ) -> Result<AppData, String> {
     let data = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
-        store.import_notes_merge(notes)?
+        store.import_pack_merge(
+            notes,
+            self_notes.unwrap_or_default(),
+            enemy_notes.unwrap_or_default(),
+        )?
     };
     emit_data_updated(&app, &data);
     Ok(data)
@@ -335,7 +428,8 @@ fn update_settings(
     };
 
     let shortcuts_changed = prev_settings.peek_shortcut != settings.peek_shortcut
-        || prev_settings.lock_shortcut != settings.lock_shortcut;
+        || prev_settings.lock_shortcut != settings.lock_shortcut
+        || prev_settings.cycle_scope_shortcut != settings.cycle_scope_shortcut;
 
     if shortcuts_changed {
         register_configured_shortcuts(&app, &settings)?;
@@ -469,6 +563,7 @@ fn set_overlay_locked(
         if !locked {
             let _ = win.set_always_on_top(true);
             let _ = win.show();
+            let _ = win.set_focus();
         }
     }
     emit_data_updated(&app, &data);
@@ -562,14 +657,15 @@ pub fn run() {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
-                    let (is_peek, is_lock) = {
+                    let (is_peek, is_lock, is_cycle_scope) = {
                         let state = app.state::<AppState>();
                         let res = match state.shortcuts.lock() {
                             Ok(guard) => (
                                 guard.peek.as_ref() == Some(shortcut),
                                 guard.lock.as_ref() == Some(shortcut),
+                                guard.cycle_scope.as_ref() == Some(shortcut),
                             ),
-                            Err(_) => (false, false),
+                            Err(_) => (false, false, false),
                         };
                         res
                     };
@@ -577,6 +673,8 @@ pub fn run() {
                         handle_peek_action(app);
                     } else if is_lock {
                         handle_toggle_lock_action(app);
+                    } else if is_cycle_scope {
+                        handle_cycle_scope_action(app);
                     }
                 })
                 .build(),
@@ -598,6 +696,7 @@ pub fn run() {
                 shortcuts: Mutex::new(RegisteredShortcuts {
                     peek: None,
                     lock: None,
+                    cycle_scope: None,
                 }),
                 peek_generation: AtomicU64::new(0),
             });
@@ -649,6 +748,10 @@ pub fn run() {
             save_matchup_note,
             delete_matchup_note,
             append_quick_note,
+            save_self_note,
+            delete_self_note,
+            save_enemy_note,
+            delete_enemy_note,
             save_imported_sheet,
             delete_imported_sheet,
             import_json_pack,
