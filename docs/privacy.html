@@ -22,7 +22,7 @@
 
 <main class="doc">
   <h1>Privacy Policy</h1>
-  <p class="updated">Effective date: December 4, 2026</p>
+  <p class="updated">Effective date: December 6, 2026 · Last updated: December 6, 2026 (v0.2.0)</p>
 
   <div class="box">
     <strong>Summary:</strong> LanePin is 100% local-first. There is no account and no login. We do not collect, store, sell, or share any personal information. There are no ads, no analytics, and no trackers. Game data read from your own PC stays on your PC.
@@ -35,7 +35,7 @@
   <ul>
     <li>No account, email address, Riot ID, password, or any other sign-in information.</li>
     <li>No names, contact details, payment details, or device identifiers.</li>
-    <li>No usage analytics, telemetry, crash-report uploads, or advertising IDs.</li>
+    <li>No usage analytics, telemetry, crash-report uploads, or advertising IDs. (A local error log may be kept on your PC — see Section 4.)</li>
     <li>No cookies or tracking technologies in the App. This website also uses no cookies, analytics, or third-party trackers (the language toggle only stores your choice in your own browser's local storage).</li>
   </ul>
 
@@ -44,12 +44,13 @@
   <ul>
     <li><strong>Read-only</strong> — the App never sends commands to the game.</li>
     <li><strong>Local-only</strong> — the address <code>127.0.0.1</code> is your own PC. The data is not sent to any external server, including ours. We do not operate any server that receives game data.</li>
-    <li><strong>Minimal</strong> — the App only uses champion names and positions to open the matching note, and the end-of-game event to show the one-line journal prompt.</li>
+    <li><strong>Minimal</strong> — the App only uses champion names and positions to open the matching note, and detects that the game has ended (the API stops responding) to show the one-line post-game note prompt.</li>
   </ul>
   <p>The App does not read game memory, inject code, hook DirectX, or modify game files.</p>
 
   <h2>4. Data you create (stored on your PC only)</h2>
-  <p>Your matchup notes, post-game one-line journal entries, settings, and the list of sheet URLs you added are saved as local files (JSON) in the App's data folder on your PC. They are never uploaded. You can view, back up, or delete them at any time by opening or deleting that folder.</p>
+  <p>Your personal matchup &amp; champion notes (matchup notes, your-champion notes, and opposing-champion notes), post-game one-line notes, settings and presets, and the list of sheet URLs you added are saved as local files (JSON) in the App's data folder on your PC (<code>%APPDATA%\com.lanepin.app</code>). They are never uploaded. You can view, back up, or delete them at any time by opening or deleting that folder.</p>
+  <p>If the App encounters a crash or error, a short technical log (error messages and stack traces used for troubleshooting; it is not designed to collect your notes or personal data) is written to <code>%APPDATA%\com.lanepin.app\lanepin.log</code> on your PC. This log stays on your PC, is automatically size-capped, and is never sent to us or anyone else. You may delete it at any time.</p>
 
   <h2>5. Public Google Sheet / JSON pack reader</h2>
   <p>The only network requests the App makes to the internet happen when <strong>you explicitly enter a URL</strong> of a public Google Sheet (published as CSV) or a JSON pack, and when you ask the App to refresh it. In that case:</p>
@@ -74,7 +75,7 @@
 
   <section class="ja" id="ja" lang="ja">
     <h1>プライバシーポリシー（日本語）</h1>
-    <p class="updated">施行日：2026年12月4日 ／ 英語版と内容が異なる場合は英語版を優先します。</p>
+    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月6日（v0.2.0）／ 英語版と内容が異なる場合は英語版を優先します。</p>
 
     <div class="box">
       <strong>概要：</strong>LanePinは完全ローカルファーストです。アカウント登録・ログインは不要で、個人情報を一切収集・保存・販売・共有しません。広告・アクセス解析・トラッカーもありません。PC上で読み取ったゲーム情報はPCの外に出ません。
@@ -87,7 +88,7 @@
     <ul>
       <li>アカウント、メールアドレス、Riot ID、パスワード等のサインイン情報</li>
       <li>氏名、連絡先、支払い情報、端末識別子</li>
-      <li>利用状況の解析、テレメトリ、クラッシュレポートの送信、広告ID</li>
+      <li>利用状況の解析、テレメトリ、クラッシュレポートの送信、広告ID（PC内のみのエラーログについては第4章を参照）</li>
       <li>本アプリ内のCookieや追跡技術。本Webサイトも Cookie・解析ツール・第三者トラッカーを使用しません（言語切替の選択のみブラウザのローカルストレージに保存します）。</li>
     </ul>
 
@@ -96,12 +97,13 @@
     <ul>
       <li><strong>読み取り専用</strong>：ゲームへ命令を送ることはありません。</li>
       <li><strong>ローカル限定</strong>：<code>127.0.0.1</code> はあなた自身のPCです。試合データを外部サーバー（開発者のサーバーを含む）へ送信することはありません。試合データを受け取るサーバーは運用していません。</li>
-      <li><strong>最小限</strong>：該当メモを開くためのチャンピオン名・ポジションと、1行追記を表示するための試合終了イベントのみを使用します。</li>
+      <li><strong>最小限</strong>：該当メモを開くためのチャンピオン名・ポジションと、試合終了の検知（APIの応答停止）による1行メモ表示のみに使用します。</li>
     </ul>
     <p>メモリ読み取り、コード注入、DirectXフック、ゲームファイルの改変は行いません。</p>
 
     <h2>4. あなたが作成するデータ（PC内のみに保存）</h2>
-    <p>対面メモ、試合後の1行メモ、設定、追加したシートURLの一覧は、PC内の本アプリ用データフォルダにローカルファイル（JSON）として保存され、アップロードされません。データフォルダを開く・削除することで、いつでも閲覧・バックアップ・削除できます。</p>
+    <p>個人の対面メモ・チャンピオンメモ（対面メモ、自分チャンプ共通メモ、敵対策共通メモ）、試合後の1行メモ、設定・プリセット、追加したシートURLの一覧は、PC内の本アプリ用データフォルダ（<code>%APPDATA%\com.lanepin.app</code>）にローカルファイル（JSON）として保存され、アップロードされません。データフォルダを開く・削除することで、いつでも閲覧・バックアップ・削除できます。</p>
+    <p>クラッシュやエラーが発生した場合、不具合調査用の短い技術ログ（エラー内容・スタックトレース。メモや個人情報の収集を目的としたものではありません）をPC内の <code>%APPDATA%\com.lanepin.app\lanepin.log</code> に記録します。このログはPC内にのみ保存され（サイズ上限あり）、開発者を含む外部へ送信されることはありません。いつでも削除できます。</p>
 
     <h2>5. 公開 Google Sheet ／ JSONパック リーダー</h2>
     <p>本アプリがインターネットへ通信するのは、<strong>あなたが明示的に</strong>公開Google Sheet（CSV公開）またはJSONパックのURLを入力したとき、およびその更新を指示したときだけです。</p>
