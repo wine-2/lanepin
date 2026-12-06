@@ -1,14 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { ChampionPicker } from '../components/ChampionPicker';
 import {
   championMatchesQuery,
   formatChampionName,
   makeMatchupKey,
+  normalizeChampionName,
   toCanonicalChampionName,
 } from '../lib/champions';
 import { fmt, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
-import { exportJsonPack, parseJsonPack, resolveMatchupDisplay } from '../lib/notesLogic';
+import {
+  exportJsonPack,
+  getMatchupNoteBody,
+  insertThreeLineTemplate,
+  parseJsonPack,
+  resolveMatchupDisplay,
+} from '../lib/notesLogic';
+import { applyPresetToSettings, OVERLAY_PRESETS, PRESET_ORDER } from '../lib/presets';
 import {
   detectColumns,
   mapCsvToSheetEntries,
@@ -18,14 +26,20 @@ import {
 } from '../lib/sheetParser';
 import { api } from '../lib/tauriBridge';
 import {
+  APP_VERSION,
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
+  RIOT_LEGAL_JIBBER_JABBER,
   type AppData,
+  type ChampionMemo,
   type ImportedSheet,
   type Language,
   type MatchState,
   type MatchupNote,
+  type MemoScope,
+  type OverlayLayout,
   type OverlaySettings,
+  type PresetId,
 } from '../types';
 
 type TabKey = 'matchups' | 'sheets' | 'pack' | 'settings';
@@ -36,14 +50,23 @@ export function MainWindow() {
   const [matchState, setMatchState] = useState<MatchState>(DEFAULT_MATCH_STATE);
   const [quickStartOpen, setQuickStartOpen] = useState(true);
 
-  // Matchup editor state (always stored as canonical Riot English names)
+  // First-run 15s welcome setup state
+  const [welcomePreset, setWelcomePreset] = useState<PresetId>('recommended');
+
+  // 3-slot editor & sidebar scope state
+  const [editorScope, setEditorScope] = useState<MemoScope>('matchup');
+  const [sidebarScope, setSidebarScope] = useState<MemoScope>('matchup');
+
+  // Matchup & champion memo editor state (stored as canonical Riot English names)
   const [myChamp, setMyChamp] = useState('Renekton');
   const [enemyChamp, setEnemyChamp] = useState('Sett');
-  const [lv1_3, setLv1_3] = useState('');
-  const [keyThreat, setKeyThreat] = useState('');
-  const [winCon, setWinCon] = useState('');
+  const [matchupBody, setMatchupBody] = useState('');
+  const [selfBody, setSelfBody] = useState('');
+  const [enemyBody, setEnemyBody] = useState('');
   const [newQuickLine, setNewQuickLine] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const matchupTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Public Sheet import state
   const [sheetUrl, setSheetUrl] = useState('');
@@ -127,27 +150,43 @@ export function MainWindow() {
     };
   }, []);
 
-  // Sync editor fields whenever selected matchup or stored notes change
+  // Safe accessors
   const notesMap = data?.notes && typeof data.notes === 'object' ? data.notes : {};
+  const selfNotesMap = data?.selfNotes && typeof data.selfNotes === 'object' ? data.selfNotes : {};
+  const enemyNotesMap =
+    data?.enemyNotes && typeof data.enemyNotes === 'object' ? data.enemyNotes : {};
   const sheetsList = Array.isArray(data?.sheets) ? data.sheets : [];
   const liveEnemies = Array.isArray(matchState?.enemies) ? matchState.enemies : [];
+
   const canonicalMy = toCanonicalChampionName(myChamp);
   const canonicalEnemy = toCanonicalChampionName(enemyChamp);
+  const myNormKey = normalizeChampionName(canonicalMy);
+  const enemyNormKey = normalizeChampionName(canonicalEnemy);
   const currentKey = makeMatchupKey(canonicalMy, canonicalEnemy);
+
   const existingNote = notesMap[currentKey] ?? null;
   const existingQuickNotes = Array.isArray(existingNote?.quickNotes) ? existingNote.quickNotes : [];
+  const existingSelfNote = selfNotesMap[myNormKey] ?? null;
+  const existingEnemyNote = enemyNotesMap[enemyNormKey] ?? null;
 
+  // Sync matchup free-text body (auto-synthesizing legacy v0.1 3-line fields when body is empty)
   useEffect(() => {
     if (existingNote) {
-      setLv1_3(existingNote.lv1_3 ?? '');
-      setKeyThreat(existingNote.keyThreat ?? '');
-      setWinCon(existingNote.winCon ?? '');
+      setMatchupBody(getMatchupNoteBody(existingNote, lang));
     } else {
-      setLv1_3('');
-      setKeyThreat('');
-      setWinCon('');
+      setMatchupBody('');
     }
-  }, [currentKey, existingNote?.updatedAt]);
+  }, [currentKey, existingNote?.updatedAt, lang]);
+
+  // Sync self common memo
+  useEffect(() => {
+    setSelfBody(existingSelfNote?.body ?? '');
+  }, [myNormKey, existingSelfNote?.updatedAt]);
+
+  // Sync enemy counter memo
+  useEffect(() => {
+    setEnemyBody(existingEnemyNote?.body ?? '');
+  }, [enemyNormKey, existingEnemyNote?.updatedAt]);
 
   const resolved = useMemo(
     () => resolveMatchupDisplay(data, canonicalMy, canonicalEnemy),
@@ -164,6 +203,7 @@ export function MainWindow() {
         return (
           championMatchesQuery(n.myChampion ?? '', searchQuery) ||
           championMatchesQuery(n.enemyChampion ?? '', searchQuery) ||
+          (n.body ?? '').toLowerCase().includes(q) ||
           (n.lv1_3 ?? '').toLowerCase().includes(q) ||
           (n.keyThreat ?? '').toLowerCase().includes(q) ||
           (n.winCon ?? '').toLowerCase().includes(q) ||
@@ -172,6 +212,49 @@ export function MainWindow() {
       })
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
   }, [notesMap, searchQuery]);
+
+  const savedSelfList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return Object.values(selfNotesMap)
+      .filter((n): n is ChampionMemo => Boolean(n && typeof n === 'object'))
+      .filter((n) => {
+        if (!q) return true;
+        return (
+          championMatchesQuery(n.champion ?? '', searchQuery) ||
+          (n.body ?? '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+  }, [selfNotesMap, searchQuery]);
+
+  const savedEnemyList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return Object.values(enemyNotesMap)
+      .filter((n): n is ChampionMemo => Boolean(n && typeof n === 'object'))
+      .filter((n) => {
+        if (!q) return true;
+        return (
+          championMatchesQuery(n.champion ?? '', searchQuery) ||
+          (n.body ?? '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+  }, [enemyNotesMap, searchQuery]);
+
+  const totalMemoCount =
+    Object.keys(notesMap).length + Object.keys(selfNotesMap).length + Object.keys(enemyNotesMap).length;
+
+  function presetTitle(id: PresetId): string {
+    if (id === 'recommended') return m.presetRecommendedTitle;
+    if (id === 'minimal') return m.presetMinimalTitle;
+    return m.presetStudyTitle;
+  }
+
+  function presetDesc(id: PresetId): string {
+    if (id === 'recommended') return m.presetRecommendedDesc;
+    if (id === 'minimal') return m.presetMinimalDesc;
+    return m.presetStudyDesc;
+  }
 
   async function handleLanguageChange(nextLang: Language) {
     if (nextLang === lang && data.settings.language === nextLang) return;
@@ -189,8 +272,45 @@ export function MainWindow() {
     }
   }
 
-  async function handleSaveNote(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCompleteWelcome() {
+    const applied = applyPresetToSettings(data.settings, welcomePreset);
+    const updated = await api.updateSettings({
+      ...applied,
+      onboardingDismissed: true,
+      language: data.settings.language ?? lang,
+    });
+    setData(updated);
+    setSettingsDraft(updated.settings);
+    toast.success(fmt(m.toastPresetApplied, { name: presetTitle(welcomePreset) }));
+  }
+
+  async function handleReopenWelcome() {
+    const updated = await api.updateSettings({
+      ...data.settings,
+      onboardingDismissed: false,
+    });
+    setData(updated);
+    setSettingsDraft(updated.settings);
+  }
+
+  async function handleApplyPreset(presetId: PresetId) {
+    setSettingsError(null);
+    const applied = applyPresetToSettings(
+      { ...settingsDraft, language: data.settings.language ?? lang },
+      presetId,
+    );
+    try {
+      const updated = await api.updateSettings(applied);
+      setData(updated);
+      setSettingsDraft(updated.settings);
+      toast.success(fmt(m.toastPresetApplied, { name: presetTitle(presetId) }));
+    } catch (err) {
+      setSettingsError(localizeKnownError(err, lang));
+    }
+  }
+
+  async function handleSaveNote(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!canonicalMy || !canonicalEnemy) {
       toast.error(m.toastNeedBothChamps);
       return;
@@ -198,9 +318,10 @@ export function MainWindow() {
     const note: MatchupNote = {
       myChampion: canonicalMy,
       enemyChampion: canonicalEnemy,
-      lv1_3: (lv1_3 ?? '').trim(),
-      keyThreat: (keyThreat ?? '').trim(),
-      winCon: (winCon ?? '').trim(),
+      body: matchupBody.trim(),
+      lv1_3: '',
+      keyThreat: '',
+      winCon: '',
       quickNotes: existingQuickNotes,
       updatedAt: '',
     };
@@ -218,12 +339,82 @@ export function MainWindow() {
     if (!existingNote) return;
     const updated = await api.deleteMatchupNote(existingNote.myChampion, existingNote.enemyChampion);
     setData(updated);
+    setMatchupBody('');
     toast.info(
       fmt(m.toastNoteDeleted, {
         my: formatChampionName(existingNote.myChampion, lang, 'compact'),
         enemy: formatChampionName(existingNote.enemyChampion, lang, 'compact'),
       }),
     );
+  }
+
+  async function handleSaveSelfNote(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!canonicalMy) {
+      toast.error(m.toastNeedBothChamps);
+      return;
+    }
+    const updated = await api.saveSelfNote({
+      champion: canonicalMy,
+      body: selfBody.trim(),
+      updatedAt: '',
+    });
+    setData(updated);
+    toast.success(
+      fmt(m.toastSelfMemoSaved, {
+        champ: formatChampionName(canonicalMy, lang, 'compact'),
+      }),
+    );
+  }
+
+  async function handleDeleteSelfNote() {
+    if (!existingSelfNote) return;
+    const updated = await api.deleteSelfNote(canonicalMy);
+    setData(updated);
+    setSelfBody('');
+    toast.info(
+      fmt(m.toastSelfMemoDeleted, {
+        champ: formatChampionName(canonicalMy, lang, 'compact'),
+      }),
+    );
+  }
+
+  async function handleSaveEnemyNote(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!canonicalEnemy) {
+      toast.error(m.toastNeedBothChamps);
+      return;
+    }
+    const updated = await api.saveEnemyNote({
+      champion: canonicalEnemy,
+      body: enemyBody.trim(),
+      updatedAt: '',
+    });
+    setData(updated);
+    toast.success(
+      fmt(m.toastEnemyMemoSaved, {
+        champ: formatChampionName(canonicalEnemy, lang, 'compact'),
+      }),
+    );
+  }
+
+  async function handleDeleteEnemyNote() {
+    if (!existingEnemyNote) return;
+    const updated = await api.deleteEnemyNote(canonicalEnemy);
+    setData(updated);
+    setEnemyBody('');
+    toast.info(
+      fmt(m.toastEnemyMemoDeleted, {
+        champ: formatChampionName(canonicalEnemy, lang, 'compact'),
+      }),
+    );
+  }
+
+  function handleInsertTemplate() {
+    setMatchupBody((prev) => insertThreeLineTemplate(prev, lang));
+    window.setTimeout(() => {
+      matchupTextareaRef.current?.focus();
+    }, 10);
   }
 
   async function handleAddQuickNote(e: React.FormEvent) {
@@ -241,6 +432,7 @@ export function MainWindow() {
     const nextQuick = existingQuickNotes.filter((_, i) => i !== index);
     const updated = await api.saveMatchupNote({
       ...existingNote,
+      body: existingNote.body ?? '',
       lv1_3: existingNote.lv1_3 ?? '',
       keyThreat: existingNote.keyThreat ?? '',
       winCon: existingNote.winCon ?? '',
@@ -313,15 +505,6 @@ export function MainWindow() {
   async function handlePeekTrigger() {
     await api.triggerOverlayPeek();
     toast.info(m.toastOverlayPeeked);
-  }
-
-  async function handleDismissOnboarding() {
-    const updated = await api.updateSettings({
-      ...data.settings,
-      onboardingDismissed: true,
-    });
-    setData(updated);
-    setSettingsDraft(updated.settings);
   }
 
   // ==================== PUBLIC SHEET IMPORT ====================
@@ -404,16 +587,22 @@ export function MainWindow() {
 
   // ==================== JSON PACK ====================
   function buildExportJson(): string {
-    return exportJsonPack(Object.values(notesMap), {
-      name: packName.trim() || m.defaultPackName,
-      author: packAuthor,
-      patch: packPatch,
-    });
+    return exportJsonPack(
+      Object.values(notesMap),
+      {
+        name: packName.trim() || m.defaultPackName,
+        author: packAuthor,
+        patch: packPatch,
+      },
+      {
+        selfNotes: Object.values(selfNotesMap),
+        enemyNotes: Object.values(enemyNotesMap),
+      },
+    );
   }
 
   function handleDownloadPack() {
-    const notes = Object.values(notesMap);
-    if (notes.length === 0) {
+    if (totalMemoCount === 0) {
       toast.error(m.toastExportEmpty);
       return;
     }
@@ -429,17 +618,16 @@ export function MainWindow() {
     a.download = `${slug || 'lanepin-pack'}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(fmt(m.toastExportDownloaded, { count: notes.length }));
+    toast.success(fmt(m.toastExportDownloaded, { count: totalMemoCount }));
   }
 
   async function handleCopyPack() {
-    const notes = Object.values(notesMap);
-    if (notes.length === 0) {
+    if (totalMemoCount === 0) {
       toast.error(m.toastExportEmpty);
       return;
     }
     await navigator.clipboard.writeText(buildExportJson());
-    toast.success(fmt(m.toastExportCopied, { count: notes.length }));
+    toast.success(fmt(m.toastExportCopied, { count: totalMemoCount }));
   }
 
   async function handleImportPack() {
@@ -451,12 +639,22 @@ export function MainWindow() {
         myChampion: toCanonicalChampionName(n.myChampion),
         enemyChampion: toCanonicalChampionName(n.enemyChampion),
       }));
-      const updated = await api.importJsonPack(normalizedNotes);
+      const normalizedSelf = parsed.selfNotes.map((s) => ({
+        ...s,
+        champion: toCanonicalChampionName(s.champion),
+      }));
+      const normalizedEnemy = parsed.enemyNotes.map((e) => ({
+        ...e,
+        champion: toCanonicalChampionName(e.champion),
+      }));
+      const updated = await api.importJsonPack(normalizedNotes, normalizedSelf, normalizedEnemy);
       setData(updated);
       setImportPackText('');
+      const importedTotal =
+        normalizedNotes.length + normalizedSelf.length + normalizedEnemy.length;
       toast.success(
         fmt(m.toastPackImported, {
-          count: normalizedNotes.length,
+          count: importedTotal,
           name: parsed.meta.name,
         }),
       );
@@ -496,6 +694,8 @@ export function MainWindow() {
   const isDemoActive = matchState.status === 'in_game' && matchState.isDemo;
   const statusMyLabel = formatChampionName(matchState.myChampion || '', lang, 'compact');
   const statusEnemyLabel = formatChampionName(matchState.selectedEnemy || '', lang, 'compact');
+  const myCompactLabel = formatChampionName(canonicalMy, lang, 'compact');
+  const enemyCompactLabel = formatChampionName(canonicalEnemy, lang, 'compact');
 
   return (
     <div className="app-shell">
@@ -509,12 +709,90 @@ export function MainWindow() {
         }}
       />
 
+      {/* First-Run 15-Second Welcome Setup Modal */}
+      {!data.settings.onboardingDismissed && (
+        <div className="welcome-backdrop" role="dialog" aria-modal="true" aria-label={m.welcomeTitle}>
+          <div className="welcome-modal">
+            <div className="welcome-header">
+              <div>
+                <span className="badge badge-gold">{m.welcomeBadge}</span>
+                <h2 className="welcome-title">{m.welcomeTitle}</h2>
+              </div>
+              <div className="lang-pill" role="group" aria-label={m.langSwitchAria}>
+                <button
+                  type="button"
+                  className={`lang-pill-btn ${lang === 'ja' ? 'active' : ''}`}
+                  onClick={() => void handleLanguageChange('ja')}
+                  aria-pressed={lang === 'ja'}
+                >
+                  {m.langJaLabel}
+                </button>
+                <button
+                  type="button"
+                  className={`lang-pill-btn ${lang === 'en' ? 'active' : ''}`}
+                  onClick={() => void handleLanguageChange('en')}
+                  aria-pressed={lang === 'en'}
+                >
+                  {m.langEnLabel}
+                </button>
+              </div>
+            </div>
+
+            <div className="welcome-step">
+              <div className="welcome-step-title">{m.welcomeStep1Title}</div>
+              <div className="preset-grid">
+                {PRESET_ORDER.map((id) => {
+                  const spec = OVERLAY_PRESETS[id];
+                  const selected = welcomePreset === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`preset-card ${selected ? 'active' : ''}`}
+                      onClick={() => setWelcomePreset(id)}
+                    >
+                      <div className="preset-card-head">
+                        <span className="preset-title-row">
+                          <span className="preset-icon">{spec.icon}</span>
+                          <span className="preset-title">{presetTitle(id)}</span>
+                        </span>
+                        {id === 'recommended' && (
+                          <span className="badge badge-gold">{m.presetBadgeRecommended}</span>
+                        )}
+                      </div>
+                      <div className="preset-desc">{presetDesc(id)}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="welcome-step welcome-borderless-box">
+              <div className="welcome-step-title">{m.welcomeStep2Title}</div>
+              <p className="welcome-step-body">{m.welcomeStep2Body}</p>
+            </div>
+
+            <div className="welcome-actions">
+              <button
+                type="button"
+                className="btn btn-primary welcome-start-btn"
+                onClick={() => void handleCompleteWelcome()}
+              >
+                {m.welcomeBtnStart}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Navigation & Status Bar */}
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark">LP</div>
           <div className="brand-copy">
-            <div className="brand-title">LanePin</div>
+            <div className="brand-title">
+              LanePin <span className="brand-version">v{APP_VERSION}</span>
+            </div>
             <div className="brand-sub">{m.brandSubtitle}</div>
           </div>
         </div>
@@ -569,7 +847,7 @@ export function MainWindow() {
         </div>
       </header>
 
-      {/* Slim 30-Second Quick Try Bar (Zero-Confusion First-Run Flow + Always-Handy Overlay Controls) */}
+      {/* Slim 30-Second Quick Try Bar */}
       {quickStartOpen && (
         <section className="quickstart-bar" aria-label={m.quickStartBadge}>
           <div className="quickstart-steps">
@@ -636,19 +914,6 @@ export function MainWindow() {
         </section>
       )}
 
-      {/* First-Run Borderless & Riot Compliance Tip Banner */}
-      {!data.settings.onboardingDismissed && (
-        <div className="banner">
-          <div className="banner-text">
-            <strong>{m.bannerTipLabel}</strong> {m.bannerTipBodyBefore}{' '}
-            <strong>{m.bannerTipBorderless}</strong> {m.bannerTipBodyAfter}
-          </div>
-          <button type="button" className="btn btn-sm" onClick={() => void handleDismissOnboarding()}>
-            {m.bannerGotIt}
-          </button>
-        </div>
-      )}
-
       {/* Navigation Tabs */}
       <nav className="tabs">
         <div className="tabs-left">
@@ -657,7 +922,7 @@ export function MainWindow() {
             className={`tab-btn ${tab === 'matchups' ? 'active' : ''}`}
             onClick={() => setTab('matchups')}
           >
-            {fmt(m.tabMatchups, { count: Object.keys(notesMap).length })}
+            {fmt(m.tabMatchups, { count: totalMemoCount })}
           </button>
           <button
             type="button"
@@ -742,7 +1007,7 @@ export function MainWindow() {
             )}
 
             <div className="matchup-layout">
-              {/* Left Sidebar: Saved Notes */}
+              {/* Left Sidebar: 3-Slot Saved Notes Browser */}
               <aside className="card sidebar-card">
                 <div className="card-title">
                   <span>{m.savedNotesTitle}</span>
@@ -750,57 +1015,156 @@ export function MainWindow() {
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
-                      setLv1_3('');
-                      setKeyThreat('');
-                      setWinCon('');
+                      if (editorScope === 'matchup') setMatchupBody('');
+                      else if (editorScope === 'self') setSelfBody('');
+                      else setEnemyBody('');
                     }}
                   >
                     {m.btnClearFields}
                   </button>
                 </div>
+
+                {/* 3-Slot Sidebar Filter Pills */}
+                <div className="sidebar-scope-pills" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarScope === 'matchup'}
+                    className={`sidebar-scope-pill ${sidebarScope === 'matchup' ? 'active' : ''}`}
+                    onClick={() => setSidebarScope('matchup')}
+                  >
+                    {m.sidebarFilterAll} ({Object.keys(notesMap).length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarScope === 'self'}
+                    className={`sidebar-scope-pill ${sidebarScope === 'self' ? 'active' : ''}`}
+                    onClick={() => setSidebarScope('self')}
+                  >
+                    {m.sidebarFilterSelf} ({Object.keys(selfNotesMap).length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarScope === 'enemy'}
+                    className={`sidebar-scope-pill ${sidebarScope === 'enemy' ? 'active' : ''}`}
+                    onClick={() => setSidebarScope('enemy')}
+                  >
+                    {m.sidebarFilterEnemy} ({Object.keys(enemyNotesMap).length})
+                  </button>
+                </div>
+
                 <input
                   className="input"
                   placeholder={m.searchNotesPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
+
                 <div className="sidebar-list">
-                  {savedNotesList.length === 0 ? (
-                    <div className="empty-sidebar">{m.emptyNotesHint}</div>
-                  ) : (
-                    savedNotesList.map((n) => {
-                      const key = makeMatchupKey(n.myChampion ?? '', n.enemyChampion ?? '');
-                      const firstQuickText = Array.isArray(n.quickNotes) ? n.quickNotes[0]?.text : '';
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`note-list-item ${key === currentKey ? 'active' : ''}`}
-                          onClick={() => {
-                            setMyChamp(toCanonicalChampionName(n.myChampion ?? ''));
-                            setEnemyChamp(toCanonicalChampionName(n.enemyChampion ?? ''));
-                          }}
-                        >
-                          <div className="note-list-title">
-                            {formatChampionName(n.myChampion ?? '', lang, 'compact')}{' '}
-                            <span className="vs-accent">vs</span>{' '}
-                            {formatChampionName(n.enemyChampion ?? '', lang, 'compact')}
-                          </div>
-                          <div className="note-list-sub">
-                            {firstQuickText ||
-                              n.lv1_3 ||
-                              n.keyThreat ||
-                              n.winCon ||
-                              m.emptyNoteSub}
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
+                  {sidebarScope === 'matchup' &&
+                    (savedNotesList.length === 0 ? (
+                      <div className="empty-sidebar">{m.emptyNotesHint}</div>
+                    ) : (
+                      savedNotesList.map((n) => {
+                        const key = makeMatchupKey(n.myChampion ?? '', n.enemyChampion ?? '');
+                        const firstQuickText = Array.isArray(n.quickNotes)
+                          ? n.quickNotes[0]?.text
+                          : '';
+                        const previewText =
+                          firstQuickText || getMatchupNoteBody(n, lang).replace(/\n+/g, ' · ');
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`note-list-item ${
+                              editorScope === 'matchup' && key === currentKey ? 'active' : ''
+                            }`}
+                            onClick={() => {
+                              setMyChamp(toCanonicalChampionName(n.myChampion ?? ''));
+                              setEnemyChamp(toCanonicalChampionName(n.enemyChampion ?? ''));
+                              setEditorScope('matchup');
+                            }}
+                          >
+                            <div className="note-list-title">
+                              {formatChampionName(n.myChampion ?? '', lang, 'compact')}{' '}
+                              <span className="vs-accent">vs</span>{' '}
+                              {formatChampionName(n.enemyChampion ?? '', lang, 'compact')}
+                            </div>
+                            <div className="note-list-sub">{previewText || m.emptyNoteSub}</div>
+                          </button>
+                        );
+                      })
+                    ))}
+
+                  {sidebarScope === 'self' &&
+                    (savedSelfList.length === 0 ? (
+                      <div className="empty-sidebar">{m.emptySelfNotesHint}</div>
+                    ) : (
+                      savedSelfList.map((memo) => {
+                        const key = normalizeChampionName(memo.champion);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`note-list-item ${
+                              editorScope === 'self' && key === myNormKey ? 'active' : ''
+                            }`}
+                            onClick={() => {
+                              setMyChamp(toCanonicalChampionName(memo.champion));
+                              setEditorScope('self');
+                            }}
+                          >
+                            <div className="note-list-title">
+                              <span className="badge badge-cyan" style={{ marginRight: 6 }}>
+                                {m.sidebarFilterSelf}
+                              </span>
+                              {formatChampionName(memo.champion, lang, 'compact')}
+                            </div>
+                            <div className="note-list-sub">
+                              {memo.body.replace(/\n+/g, ' · ') || m.emptyNoteSub}
+                            </div>
+                          </button>
+                        );
+                      })
+                    ))}
+
+                  {sidebarScope === 'enemy' &&
+                    (savedEnemyList.length === 0 ? (
+                      <div className="empty-sidebar">{m.emptyEnemyNotesHint}</div>
+                    ) : (
+                      savedEnemyList.map((memo) => {
+                        const key = normalizeChampionName(memo.champion);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`note-list-item ${
+                              editorScope === 'enemy' && key === enemyNormKey ? 'active' : ''
+                            }`}
+                            onClick={() => {
+                              setEnemyChamp(toCanonicalChampionName(memo.champion));
+                              setEditorScope('enemy');
+                            }}
+                          >
+                            <div className="note-list-title">
+                              <span className="badge badge-danger" style={{ marginRight: 6 }}>
+                                vs
+                              </span>
+                              {formatChampionName(memo.champion, lang, 'compact')}
+                            </div>
+                            <div className="note-list-sub">
+                              {memo.body.replace(/\n+/g, ' · ') || m.emptyNoteSub}
+                            </div>
+                          </button>
+                        );
+                      })
+                    ))}
                 </div>
               </aside>
 
-              {/* Right Editor: 2-Tier Matchup View */}
+              {/* Right Editor: 3-Slot Free-Text Memo + Quick Notes + Public Sheet Refs */}
               <section className="editor-column">
                 {/* Matchup Selector with cmdk ChampionPicker */}
                 <div className="card selector-card">
@@ -840,57 +1204,170 @@ export function MainWindow() {
                   </div>
                 </div>
 
-                {/* TIER 1: Personal 3-Line Notes (Always Top Priority) */}
-                <form className="card" onSubmit={handleSaveNote}>
-                  <div className="card-title">
-                    <span className="title-with-dot">
-                      <span className="dot-gold" />
-                      {m.tier1Title}
-                    </span>
-                    <div className="row">
-                      {existingNote && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger"
-                          onClick={() => void handleDeleteNote()}
-                        >
-                          {m.btnDelete}
-                        </button>
-                      )}
-                      <button type="submit" className="btn btn-sm btn-primary">
-                        {m.btnSaveNote}
-                      </button>
-                    </div>
+                {/* TIER 1: 3-Slot Free-Text Personal Memo Card */}
+                <div className="card">
+                  <div className="scope-tabs-bar" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={editorScope === 'matchup'}
+                      className={`scope-tab-btn ${editorScope === 'matchup' ? 'active' : ''}`}
+                      onClick={() => setEditorScope('matchup')}
+                    >
+                      {fmt(m.scopeMatchupFull, { my: myCompactLabel, enemy: enemyCompactLabel })}
+                      {resolved.hasPersonalContent && <span className="scope-dot" />}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={editorScope === 'self'}
+                      className={`scope-tab-btn ${editorScope === 'self' ? 'active' : ''}`}
+                      onClick={() => setEditorScope('self')}
+                    >
+                      {fmt(m.scopeSelfFull, { champ: myCompactLabel })}
+                      {resolved.hasSelfContent && <span className="scope-dot" />}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={editorScope === 'enemy'}
+                      className={`scope-tab-btn ${editorScope === 'enemy' ? 'active' : ''}`}
+                      onClick={() => setEditorScope('enemy')}
+                    >
+                      {fmt(m.scopeEnemyFull, { champ: enemyCompactLabel })}
+                      {resolved.hasEnemyContent && <span className="scope-dot" />}
+                    </button>
                   </div>
 
-                  <div className="field">
-                    <label>{m.labelLv1_3}</label>
-                    <input
-                      className="input input-accent-gold"
-                      value={lv1_3}
-                      onChange={(e) => setLv1_3(e.target.value)}
-                      placeholder={m.placeholderLv1_3}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>{m.labelKeyThreat}</label>
-                    <input
-                      className="input input-accent-threat"
-                      value={keyThreat}
-                      onChange={(e) => setKeyThreat(e.target.value)}
-                      placeholder={m.placeholderKeyThreat}
-                    />
-                  </div>
-                  <div className="field" style={{ marginBottom: 0 }}>
-                    <label>{m.labelWinCon}</label>
-                    <input
-                      className="input input-accent-win"
-                      value={winCon}
-                      onChange={(e) => setWinCon(e.target.value)}
-                      placeholder={m.placeholderWinCon}
-                    />
-                  </div>
-                </form>
+                  {/* SLOT 1: Matchup Free-Text Memo */}
+                  {editorScope === 'matchup' && (
+                    <form onSubmit={handleSaveNote}>
+                      <div className="card-title">
+                        <span className="title-with-dot">
+                          <span className="dot-gold" />
+                          {m.tier1Title}
+                        </span>
+                        <div className="row-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={handleInsertTemplate}
+                          >
+                            {m.btnInsertTemplate}
+                          </button>
+                          {existingNote && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              onClick={() => void handleDeleteNote()}
+                            >
+                              {m.btnDelete}
+                            </button>
+                          )}
+                          <button type="submit" className="btn btn-sm btn-primary">
+                            {m.btnSaveNote}
+                          </button>
+                        </div>
+                      </div>
+
+                      <textarea
+                        ref={matchupTextareaRef}
+                        className="textarea memo-textarea"
+                        value={matchupBody}
+                        onChange={(e) => setMatchupBody(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveNote();
+                          }
+                        }}
+                        placeholder={m.matchupBodyPlaceholder}
+                      />
+                    </form>
+                  )}
+
+                  {/* SLOT 2: Self Champion Common Memo */}
+                  {editorScope === 'self' && (
+                    <form onSubmit={handleSaveSelfNote}>
+                      <div className="card-title">
+                        <span className="title-with-dot">
+                          <span className="dot-cyan" />
+                          {fmt(m.selfMemoTitle, { champ: myCompactLabel })}
+                        </span>
+                        <div className="row-wrap">
+                          {existingSelfNote && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              onClick={() => void handleDeleteSelfNote()}
+                            >
+                              {m.btnDelete}
+                            </button>
+                          )}
+                          <button type="submit" className="btn btn-sm btn-primary">
+                            {m.btnSaveNote}
+                          </button>
+                        </div>
+                      </div>
+                      <p className="muted" style={{ marginTop: 0, marginBottom: 8, lineHeight: 1.5 }}>
+                        {fmt(m.selfMemoDesc, { champ: myCompactLabel })}
+                      </p>
+                      <textarea
+                        className="textarea memo-textarea"
+                        value={selfBody}
+                        onChange={(e) => setSelfBody(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveSelfNote();
+                          }
+                        }}
+                        placeholder={m.selfMemoPlaceholder}
+                      />
+                    </form>
+                  )}
+
+                  {/* SLOT 3: Enemy Champion Common Counter Memo */}
+                  {editorScope === 'enemy' && (
+                    <form onSubmit={handleSaveEnemyNote}>
+                      <div className="card-title">
+                        <span className="title-with-dot">
+                          <span className="dot-danger" />
+                          {fmt(m.enemyMemoTitle, { champ: enemyCompactLabel })}
+                        </span>
+                        <div className="row-wrap">
+                          {existingEnemyNote && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              onClick={() => void handleDeleteEnemyNote()}
+                            >
+                              {m.btnDelete}
+                            </button>
+                          )}
+                          <button type="submit" className="btn btn-sm btn-primary">
+                            {m.btnSaveNote}
+                          </button>
+                        </div>
+                      </div>
+                      <p className="muted" style={{ marginTop: 0, marginBottom: 8, lineHeight: 1.5 }}>
+                        {fmt(m.enemyMemoDesc, { champ: enemyCompactLabel })}
+                      </p>
+                      <textarea
+                        className="textarea memo-textarea"
+                        value={enemyBody}
+                        onChange={(e) => setEnemyBody(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveEnemyNote();
+                          }
+                        }}
+                        placeholder={m.enemyMemoPlaceholder}
+                      />
+                    </form>
+                  )}
+                </div>
 
                 {/* Post-Game Quick Notes (Newest First) */}
                 <div className="card">
@@ -903,8 +1380,8 @@ export function MainWindow() {
                         void api.showPostgamePopup(canonicalMy, canonicalEnemy, true);
                         toast.info(
                           fmt(m.toastPopupOpened, {
-                            my: formatChampionName(canonicalMy, lang, 'compact'),
-                            enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
+                            my: myCompactLabel,
+                            enemy: enemyCompactLabel,
                           }),
                         );
                       }}
@@ -959,8 +1436,8 @@ export function MainWindow() {
                   {resolved.sheetReferences.length === 0 ? (
                     <div className="muted">
                       {fmt(m.emptySheetRefHint, {
-                        my: formatChampionName(canonicalMy, lang, 'compact'),
-                        enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
+                        my: myCompactLabel,
+                        enemy: enemyCompactLabel,
                       })}
                     </div>
                   ) : (
@@ -1224,7 +1701,11 @@ export function MainWindow() {
               <div className="card-title">
                 <span>{m.packExportTitle}</span>
                 <span className="badge badge-gold">
-                  {fmt(m.packNotesCount, { count: Object.keys(notesMap).length })}
+                  {fmt(m.packAllNotesCount, {
+                    matchup: Object.keys(notesMap).length,
+                    self: Object.keys(selfNotesMap).length,
+                    enemy: Object.keys(enemyNotesMap).length,
+                  })}
                 </span>
               </div>
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
@@ -1289,7 +1770,7 @@ export function MainWindow() {
                   className="textarea"
                   value={importPackText}
                   onChange={(e) => setImportPackText(e.target.value)}
-                  placeholder='{"format":"lanepin-pack","version":1,"notes":[...]}'
+                  placeholder='{"format":"lanepin-pack","version":2,"notes":[...]}'
                 />
               </div>
               {packError && <div className="error-text">{packError}</div>}
@@ -1307,209 +1788,343 @@ export function MainWindow() {
 
         {/* ==================== OVERLAY & SETTINGS TAB ==================== */}
         {tab === 'settings' && (
-          <div className="grid-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* 1-Click 3 Curated Preset Cards */}
             <div className="card">
               <div className="card-title">
-                <span>{m.settingsModeTitle}</span>
+                <span>{m.presetsSectionTitle}</span>
               </div>
-
-              <div className="field">
-                <label>{m.labelOverlayMode}</label>
-                <div className="row-wrap">
-                  <button
-                    type="button"
-                    className={`btn ${settingsDraft.mode === 'pin' ? 'btn-primary' : ''}`}
-                    onClick={() => setSettingsDraft({ ...settingsDraft, mode: 'pin' })}
-                  >
-                    {m.btnModePin}
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${settingsDraft.mode === 'peek' ? 'btn-primary' : ''}`}
-                    onClick={() => setSettingsDraft({ ...settingsDraft, mode: 'peek' })}
-                  >
-                    {m.btnModePeek}
-                  </button>
-                </div>
-                <span className="muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
-                  {settingsDraft.mode === 'pin' ? m.modePinDesc : m.modePeekDesc}
-                </span>
-              </div>
-
-              {settingsDraft.mode === 'peek' && (
-                <div className="field">
-                  <label>{m.labelPeekDuration}</label>
-                  <select
-                    className="select"
-                    value={settingsDraft.peekDurationMs}
-                    onChange={(e) =>
-                      setSettingsDraft({
-                        ...settingsDraft,
-                        peekDurationMs: Number(e.target.value),
-                      })
-                    }
-                  >
-                    <option value={2000}>{m.peekOpt2000}</option>
-                    <option value={2500}>{m.peekOpt2500}</option>
-                    <option value={3500}>{m.peekOpt3500}</option>
-                    <option value={0}>{m.peekOptManual}</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="field">
-                <label>
-                  {fmt(m.labelOpacity, { percent: Math.round(settingsDraft.opacity * 100) })}
-                </label>
-                <input
-                  type="range"
-                  className="range-input"
-                  min={0.3}
-                  max={1}
-                  step={0.02}
-                  value={settingsDraft.opacity}
-                  onChange={(e) =>
-                    setSettingsDraft({ ...settingsDraft, opacity: Number(e.target.value) })
-                  }
-                />
-              </div>
-
-              <div className="grid-2">
-                <div className="field">
-                  <label>{m.labelPeekHotkey}</label>
-                  <input
-                    className="input"
-                    value={settingsDraft.peekShortcut}
-                    onChange={(e) =>
-                      setSettingsDraft({ ...settingsDraft, peekShortcut: e.target.value })
-                    }
-                    placeholder="Alt+M"
-                  />
-                </div>
-                <div className="field">
-                  <label>{m.labelLockHotkey}</label>
-                  <input
-                    className="input"
-                    value={settingsDraft.lockShortcut}
-                    onChange={(e) =>
-                      setSettingsDraft({ ...settingsDraft, lockShortcut: e.target.value })
-                    }
-                    placeholder="Alt+L"
-                  />
-                </div>
-              </div>
-
-              {settingsError && <div className="error-text">{settingsError}</div>}
-
-              <div className="row-wrap" style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void handleSaveSettings(settingsDraft)}
-                >
-                  {m.btnApplySettings}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    void api.setOverlayVisible(true);
-                    toast.info(m.toastOverlayShown);
-                  }}
-                >
-                  {m.btnShowOverlay}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    void api.setOverlayVisible(false);
-                    toast.info(m.toastOverlayHidden);
-                  }}
-                >
-                  {m.btnHideOverlay}
-                </button>
-                <button type="button" className="btn" onClick={() => void handleToggleLock()}>
-                  {data.settings.locked ? m.btnUnlockToMove : m.btnLockAndSave}
-                </button>
-              </div>
-              <div className="muted" style={{ marginTop: 10 }}>
-                {fmt(m.savedBoundsLabel, {
-                  x: data.settings.x,
-                  y: data.settings.y,
-                  width: data.settings.width,
-                  height: data.settings.height,
+              <div className="preset-grid">
+                {PRESET_ORDER.map((id) => {
+                  const spec = OVERLAY_PRESETS[id];
+                  const isActive = data.settings.preset === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`preset-card ${isActive ? 'active' : ''}`}
+                      onClick={() => void handleApplyPreset(id)}
+                    >
+                      <div className="preset-card-head">
+                        <span className="preset-title-row">
+                          <span className="preset-icon">{spec.icon}</span>
+                          <span className="preset-title">{presetTitle(id)}</span>
+                        </span>
+                        {isActive ? (
+                          <span className="badge badge-gold">{m.presetBadgeSelected}</span>
+                        ) : id === 'recommended' ? (
+                          <span className="badge">{m.presetBadgeRecommended}</span>
+                        ) : null}
+                      </div>
+                      <div className="preset-desc">{presetDesc(id)}</div>
+                    </button>
+                  );
                 })}
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* Demo Mode Studio */}
+            <div className="grid-2">
+              {/* Left: Detailed Custom Settings */}
               <div className="card">
                 <div className="card-title">
-                  <span>{m.demoCardTitle}</span>
-                  <span className="badge badge-cyan">{m.badgeOneClickTest}</span>
+                  <span>{m.settingsModeTitle}</span>
                 </div>
-                <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
-                  {m.demoCardDesc}
-                </p>
+
+                <div className="field">
+                  <label>{m.labelOverlayMode}</label>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className={`btn ${settingsDraft.mode === 'pin' ? 'btn-primary' : ''}`}
+                      onClick={() =>
+                        setSettingsDraft({ ...settingsDraft, mode: 'pin', preset: 'custom' })
+                      }
+                    >
+                      {m.btnModePin}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${settingsDraft.mode === 'peek' ? 'btn-primary' : ''}`}
+                      onClick={() =>
+                        setSettingsDraft({ ...settingsDraft, mode: 'peek', preset: 'custom' })
+                      }
+                    >
+                      {m.btnModePeek}
+                    </button>
+                  </div>
+                  <span className="muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
+                    {settingsDraft.mode === 'pin' ? m.modePinDesc : m.modePeekDesc}
+                  </span>
+                </div>
+
+                {settingsDraft.mode === 'peek' && (
+                  <div className="field">
+                    <label>{m.labelPeekDuration}</label>
+                    <select
+                      className="select"
+                      value={settingsDraft.peekDurationMs}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          peekDurationMs: Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value={2000}>{m.peekOpt2000}</option>
+                      <option value={2500}>{m.peekOpt2500}</option>
+                      <option value={3500}>{m.peekOpt3500}</option>
+                      <option value={0}>{m.peekOptManual}</option>
+                    </select>
+                  </div>
+                )}
+
+                <div className="field">
+                  <label>{m.labelOverlayLayout}</label>
+                  <select
+                    className="select"
+                    value={settingsDraft.overlayLayout ?? 'compact_stack'}
+                    onChange={(e) =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        overlayLayout: e.target.value as OverlayLayout,
+                        preset: 'custom',
+                      })
+                    }
+                  >
+                    <option value="compact_stack">{m.layoutCompactStack}</option>
+                    <option value="matchup_only">{m.layoutMatchupOnly}</option>
+                    <option value="all_stack">{m.layoutAllStack}</option>
+                    <option value="tabs">
+                      {fmt(m.layoutTabs, {
+                        shortcut: settingsDraft.cycleScopeShortcut || 'Alt+N',
+                      })}
+                    </option>
+                  </select>
+                </div>
+
                 <div className="grid-2">
                   <div className="field">
-                    <label>{m.labelDemoMyChamp}</label>
-                    <ChampionPicker
-                      value={demoMy}
-                      onChange={setDemoMy}
-                      lang={lang}
-                      ariaLabel={m.labelDemoMyChamp}
+                    <label>
+                      {fmt(m.labelFontSize, { size: settingsDraft.fontSize ?? 12 })}
+                    </label>
+                    <input
+                      type="range"
+                      className="range-input"
+                      min={11}
+                      max={16}
+                      step={1}
+                      value={settingsDraft.fontSize ?? 12}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          fontSize: Number(e.target.value),
+                          preset: 'custom',
+                        })
+                      }
                     />
                   </div>
+
                   <div className="field">
-                    <label>{m.labelDemoEnemyChamp}</label>
-                    <ChampionPicker
-                      value={demoEnemy}
-                      onChange={setDemoEnemy}
-                      lang={lang}
-                      ariaLabel={m.labelDemoEnemyChamp}
+                    <label>
+                      {fmt(m.labelOpacity, { percent: Math.round(settingsDraft.opacity * 100) })}
+                    </label>
+                    <input
+                      type="range"
+                      className="range-input"
+                      min={0.3}
+                      max={1}
+                      step={0.02}
+                      value={settingsDraft.opacity}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          opacity: Number(e.target.value),
+                          preset: 'custom',
+                        })
+                      }
                     />
                   </div>
                 </div>
-                <div className="row-wrap">
-                  <button
-                    type="button"
-                    className="btn btn-cyan"
-                    onClick={() => void handleStartDemo(demoMy, demoEnemy)}
-                  >
-                    {m.btnStartDemoFull}
-                  </button>
+
+                <div className="grid-3">
+                  <div className="field">
+                    <label>{m.labelPeekHotkey}</label>
+                    <input
+                      className="input"
+                      value={settingsDraft.peekShortcut}
+                      onChange={(e) =>
+                        setSettingsDraft({ ...settingsDraft, peekShortcut: e.target.value })
+                      }
+                      placeholder="Alt+M"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>{m.labelLockHotkey}</label>
+                    <input
+                      className="input"
+                      value={settingsDraft.lockShortcut}
+                      onChange={(e) =>
+                        setSettingsDraft({ ...settingsDraft, lockShortcut: e.target.value })
+                      }
+                      placeholder="Alt+L"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>{m.labelCycleScopeHotkey}</label>
+                    <input
+                      className="input"
+                      value={settingsDraft.cycleScopeShortcut ?? 'Alt+N'}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          cycleScopeShortcut: e.target.value,
+                        })
+                      }
+                      placeholder="Alt+N"
+                    />
+                  </div>
+                </div>
+
+                {settingsError && <div className="error-text">{settingsError}</div>}
+
+                <div className="row-wrap" style={{ marginTop: 8 }}>
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => void handleEndDemo()}
+                    onClick={() => void handleSaveSettings(settingsDraft)}
                   >
-                    {m.btnEndDemoFull}
+                    {m.btnApplySettings}
                   </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      void api.setOverlayVisible(true);
+                      toast.info(m.toastOverlayShown);
+                    }}
+                  >
+                    {m.btnShowOverlay}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      void api.setOverlayVisible(false);
+                      toast.info(m.toastOverlayHidden);
+                    }}
+                  >
+                    {m.btnHideOverlay}
+                  </button>
+                  <button type="button" className="btn" onClick={() => void handleToggleLock()}>
+                    {data.settings.locked ? m.btnUnlockToMove : m.btnLockAndSave}
+                  </button>
+                </div>
+                <div className="muted" style={{ marginTop: 10 }}>
+                  {fmt(m.savedBoundsLabel, {
+                    x: data.settings.x,
+                    y: data.settings.y,
+                    width: data.settings.width,
+                    height: data.settings.height,
+                  })}
                 </div>
               </div>
 
-              {/* Riot Compliance & Borderless Card */}
-              <div className="card">
-                <div className="card-title">
-                  <span>{m.complianceTitle}</span>
+              {/* Right Column: Demo Studio + Compliance + About & Official Riot Legal Disclaimer */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {/* Demo Mode Studio */}
+                <div className="card">
+                  <div className="card-title">
+                    <span>{m.demoCardTitle}</span>
+                    <span className="badge badge-cyan">{m.badgeOneClickTest}</span>
+                  </div>
+                  <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                    {m.demoCardDesc}
+                  </p>
+                  <div className="grid-2">
+                    <div className="field">
+                      <label>{m.labelDemoMyChamp}</label>
+                      <ChampionPicker
+                        value={demoMy}
+                        onChange={setDemoMy}
+                        lang={lang}
+                        ariaLabel={m.labelDemoMyChamp}
+                      />
+                    </div>
+                    <div className="field">
+                      <label>{m.labelDemoEnemyChamp}</label>
+                      <ChampionPicker
+                        value={demoEnemy}
+                        onChange={setDemoEnemy}
+                        lang={lang}
+                        ariaLabel={m.labelDemoEnemyChamp}
+                      />
+                    </div>
+                  </div>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-cyan"
+                      onClick={() => void handleStartDemo(demoMy, demoEnemy)}
+                    >
+                      {m.btnStartDemoFull}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void handleEndDemo()}
+                    >
+                      {m.btnEndDemoFull}
+                    </button>
+                  </div>
                 </div>
-                <ul className="compliance-list">
-                  <li>
-                    <strong>{m.complianceBorderlessTitle}</strong> {m.complianceBorderlessBody}
-                  </li>
-                  <li>
-                    <strong>{m.complianceZeroHookTitle}</strong> {m.complianceZeroHookBody}
-                  </li>
-                  <li>
-                    <strong>{m.complianceApiTitle}</strong> {m.complianceApiBody}
-                  </li>
-                  <li>
-                    <strong>{m.complianceFairPlayTitle}</strong> {m.complianceFairPlayBody}
-                  </li>
-                </ul>
+
+                {/* Riot Compliance & Borderless Card */}
+                <div className="card">
+                  <div className="card-title">
+                    <span>{m.complianceTitle}</span>
+                  </div>
+                  <ul className="compliance-list">
+                    <li>
+                      <strong>{m.complianceBorderlessTitle}</strong> {m.complianceBorderlessBody}
+                    </li>
+                    <li>
+                      <strong>{m.complianceZeroHookTitle}</strong> {m.complianceZeroHookBody}
+                    </li>
+                    <li>
+                      <strong>{m.complianceApiTitle}</strong> {m.complianceApiBody}
+                    </li>
+                    <li>
+                      <strong>{m.complianceFairPlayTitle}</strong> {m.complianceFairPlayBody}
+                    </li>
+                  </ul>
+                </div>
+
+                {/* About & Official Riot Games Legal Jibber Jabber Card (Store & Riot Review Required) */}
+                <div className="card about-card">
+                  <div className="card-title">
+                    <span>{m.aboutCardTitle}</span>
+                    <span className="badge badge-gold">v{APP_VERSION}</span>
+                  </div>
+                  <div className="about-meta-row">
+                    <span>
+                      <strong>LanePin</strong> · {m.aboutVersionLabel} v{APP_VERSION}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => void handleReopenWelcome()}
+                    >
+                      {m.btnReopenWelcome}
+                    </button>
+                  </div>
+                  <div className="muted" style={{ marginBottom: 10 }}>
+                    {m.aboutLocalOnlyNote}
+                  </div>
+                  <div className="legal-box">
+                    <div className="legal-box-title">{m.aboutRiotDisclaimerHeading}</div>
+                    <p className="legal-box-text">{RIOT_LEGAL_JIBBER_JABBER}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

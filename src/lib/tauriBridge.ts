@@ -4,6 +4,7 @@ import {
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
   type AppData,
+  type ChampionMemo,
   type FetchCsvResult,
   type ImportedSheet,
   type MatchEndedPayload,
@@ -11,12 +12,13 @@ import {
   type MatchupNote,
   type OverlaySettings,
 } from '../types';
-import { makeMatchupKey } from './champions';
+import { makeMatchupKey, normalizeChampionName } from './champions';
 
 const LOCAL_PREVIEW_KEY = 'lanepin_browser_preview_data';
 const LOCAL_MATCH_KEY = 'lanepin_browser_preview_match';
 const LOCAL_DATA_EVENT = 'lanepin:preview-data-updated';
 const LOCAL_MATCH_EVENT = 'lanepin:preview-match-updated';
+const LOCAL_CYCLE_SCOPE_EVENT = 'lanepin:preview-cycle-scope';
 
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -30,6 +32,11 @@ function loadBrowserFallback(): AppData {
       return {
         ...structuredClone(DEFAULT_APP_DATA),
         ...parsed,
+        notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+        selfNotes: parsed.selfNotes && typeof parsed.selfNotes === 'object' ? parsed.selfNotes : {},
+        enemyNotes:
+          parsed.enemyNotes && typeof parsed.enemyNotes === 'object' ? parsed.enemyNotes : {},
+        sheets: Array.isArray(parsed.sheets) ? parsed.sheets : [],
         settings: {
           ...DEFAULT_APP_DATA.settings,
           ...(parsed.settings ?? {}),
@@ -111,6 +118,7 @@ export const api = {
       const existing = data.notes[key] ?? {
         myChampion,
         enemyChampion,
+        body: '',
         lv1_3: '',
         keyThreat: '',
         winCon: '',
@@ -123,6 +131,52 @@ export const api = {
       return saveBrowserFallback(data);
     }
     return invoke<AppData>('append_quick_note', { myChampion, enemyChampion, text });
+  },
+
+  async saveSelfNote(memo: ChampionMemo): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      const key = normalizeChampionName(memo.champion);
+      data.selfNotes[key] = {
+        ...memo,
+        champion: memo.champion.trim(),
+        updatedAt: String(Math.floor(Date.now() / 1000)),
+      };
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('save_self_note', { memo });
+  },
+
+  async deleteSelfNote(champion: string): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      delete data.selfNotes[normalizeChampionName(champion)];
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('delete_self_note', { champion });
+  },
+
+  async saveEnemyNote(memo: ChampionMemo): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      const key = normalizeChampionName(memo.champion);
+      data.enemyNotes[key] = {
+        ...memo,
+        champion: memo.champion.trim(),
+        updatedAt: String(Math.floor(Date.now() / 1000)),
+      };
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('save_enemy_note', { memo });
+  },
+
+  async deleteEnemyNote(champion: string): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      delete data.enemyNotes[normalizeChampionName(champion)];
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('delete_enemy_note', { champion });
   },
 
   async saveImportedSheet(sheet: ImportedSheet): Promise<AppData> {
@@ -145,15 +199,35 @@ export const api = {
     return invoke<AppData>('delete_imported_sheet', { sheetId });
   },
 
-  async importJsonPack(notes: MatchupNote[]): Promise<AppData> {
+  async importJsonPack(
+    notes: MatchupNote[],
+    selfNotes: ChampionMemo[] = [],
+    enemyNotes: ChampionMemo[] = [],
+  ): Promise<AppData> {
     if (!isTauriRuntime()) {
       const data = loadBrowserFallback();
+      const ts = String(Math.floor(Date.now() / 1000));
       for (const note of notes) {
-        data.notes[makeMatchupKey(note.myChampion, note.enemyChampion)] = note;
+        data.notes[makeMatchupKey(note.myChampion, note.enemyChampion)] = {
+          ...note,
+          updatedAt: note.updatedAt || ts,
+        };
+      }
+      for (const memo of selfNotes) {
+        data.selfNotes[normalizeChampionName(memo.champion)] = {
+          ...memo,
+          updatedAt: memo.updatedAt || ts,
+        };
+      }
+      for (const memo of enemyNotes) {
+        data.enemyNotes[normalizeChampionName(memo.champion)] = {
+          ...memo,
+          updatedAt: memo.updatedAt || ts,
+        };
       }
       return saveBrowserFallback(data);
     }
-    return invoke<AppData>('import_json_pack', { notes });
+    return invoke<AppData>('import_json_pack', { notes, selfNotes, enemyNotes });
   },
 
   async updateSettings(settings: OverlaySettings): Promise<AppData> {
@@ -316,5 +390,14 @@ export const api = {
   async listenMatchEnded(cb: (payload: MatchEndedPayload) => void): Promise<UnlistenFn> {
     if (!isTauriRuntime()) return () => {};
     return listen<MatchEndedPayload>('match-ended', (ev) => cb(ev.payload));
+  },
+
+  async listenCycleScope(cb: () => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) {
+      const onCustom = () => cb();
+      window.addEventListener(LOCAL_CYCLE_SCOPE_EVENT, onCustom);
+      return () => window.removeEventListener(LOCAL_CYCLE_SCOPE_EVENT, onCustom);
+    }
+    return listen('overlay-cycle-scope', () => cb());
   },
 };

@@ -53,11 +53,21 @@ pub struct QuickNoteEntry {
 pub struct MatchupNote {
     pub my_champion: String,
     pub enemy_champion: String,
+    #[serde(default)]
+    pub body: String,
     #[serde(rename = "lv1_3", alias = "lv13", default)]
     pub lv1_3: String,
     pub key_threat: String,
     pub win_con: String,
     pub quick_notes: Vec<QuickNoteEntry>,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChampionMemo {
+    pub champion: String,
+    pub body: String,
     pub updated_at: String,
 }
 
@@ -92,6 +102,22 @@ pub enum OverlayMode {
     Peek,
 }
 
+fn default_preset() -> String {
+    "recommended".to_string()
+}
+
+fn default_overlay_layout() -> String {
+    "compact_stack".to_string()
+}
+
+fn default_font_size() -> u32 {
+    12
+}
+
+fn default_cycle_scope_shortcut() -> String {
+    "Alt+N".to_string()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OverlaySettings {
@@ -108,6 +134,14 @@ pub struct OverlaySettings {
     pub onboarding_dismissed: bool,
     #[serde(default)]
     pub language: Option<String>,
+    #[serde(default = "default_preset")]
+    pub preset: String,
+    #[serde(default = "default_overlay_layout")]
+    pub overlay_layout: String,
+    #[serde(default = "default_font_size")]
+    pub font_size: u32,
+    #[serde(default = "default_cycle_scope_shortcut")]
+    pub cycle_scope_shortcut: String,
 }
 
 impl Default for OverlaySettings {
@@ -118,13 +152,17 @@ impl Default for OverlaySettings {
             locked: true,
             x: 24,
             y: 120,
-            width: 340,
-            height: 250,
+            width: 360,
+            height: 280,
             peek_shortcut: "Alt+M".to_string(),
             lock_shortcut: "Alt+L".to_string(),
             peek_duration_ms: 2500,
             onboarding_dismissed: false,
             language: None,
+            preset: default_preset(),
+            overlay_layout: default_overlay_layout(),
+            font_size: default_font_size(),
+            cycle_scope_shortcut: default_cycle_scope_shortcut(),
         }
     }
 }
@@ -134,6 +172,10 @@ impl Default for OverlaySettings {
 pub struct AppData {
     pub version: u32,
     pub notes: HashMap<String, MatchupNote>,
+    #[serde(default)]
+    pub self_notes: HashMap<String, ChampionMemo>,
+    #[serde(default)]
+    pub enemy_notes: HashMap<String, ChampionMemo>,
     pub sheets: Vec<ImportedSheet>,
     pub settings: OverlaySettings,
 }
@@ -141,8 +183,10 @@ pub struct AppData {
 impl Default for AppData {
     fn default() -> Self {
         Self {
-            version: 1,
+            version: 2,
             notes: HashMap::new(),
+            self_notes: HashMap::new(),
+            enemy_notes: HashMap::new(),
             sheets: Vec::new(),
             settings: OverlaySettings::default(),
         }
@@ -171,6 +215,7 @@ mod tests {
         let note = MatchupNote {
             my_champion: "Renekton".into(),
             enemy_champion: "Sett".into(),
+            body: "・Lv1〜3：我慢\n・勝ち筋：強化Wでシールド破壊".into(),
             lv1_3: "Concede Lv1 push, trade Lv3".into(),
             key_threat: "E into full-grit W".into(),
             win_con: "Empowered W breaks shield".into(),
@@ -188,6 +233,10 @@ mod tests {
             obj.get("lv1_3").and_then(|v| v.as_str()),
             Some("Concede Lv1 push, trade Lv3")
         );
+        assert_eq!(
+            obj.get("body").and_then(|v| v.as_str()),
+            Some("・Lv1〜3：我慢\n・勝ち筋：強化Wでシールド破壊")
+        );
         assert!(
             !obj.contains_key("lv13"),
             "MatchupNote must never serialize the broken camelCase key 'lv13'"
@@ -197,6 +246,7 @@ mod tests {
             expected_keys(&[
                 "myChampion",
                 "enemyChampion",
+                "body",
                 "lv1_3",
                 "keyThreat",
                 "winCon",
@@ -260,6 +310,7 @@ mod tests {
             MatchupNote {
                 my_champion: "Renekton".into(),
                 enemy_champion: "Sett".into(),
+                body: "Free-form matchup memo".into(),
                 lv1_3: "Lv3 spike".into(),
                 key_threat: "W true damage".into(),
                 win_con: "Empowered W".into(),
@@ -271,12 +322,34 @@ mod tests {
             },
         );
 
+        let mut self_notes = HashMap::new();
+        self_notes.insert(
+            "renekton".to_string(),
+            ChampionMemo {
+                champion: "Renekton".into(),
+                body: "Manage 50 fury before trading".into(),
+                updated_at: "1700000002".into(),
+            },
+        );
+
+        let mut enemy_notes = HashMap::new();
+        enemy_notes.insert(
+            "sett".to_string(),
+            ChampionMemo {
+                champion: "Sett".into(),
+                body: "Respect Lv1 E cheese, dodge W center".into(),
+                updated_at: "1700000003".into(),
+            },
+        );
+
         let mut extra = HashMap::new();
         extra.insert("runes".to_string(), "PTA".to_string());
 
         let app_data = AppData {
-            version: 1,
+            version: 2,
             notes,
+            self_notes,
+            enemy_notes,
             sheets: vec![ImportedSheet {
                 id: "sheet-1".into(),
                 name: "Top Sheet".into(),
@@ -299,7 +372,14 @@ mod tests {
         let val = serde_json::to_value(&app_data).expect("serialize AppData");
         assert_eq!(
             json_keys(&val),
-            expected_keys(&["version", "notes", "sheets", "settings"])
+            expected_keys(&[
+                "version",
+                "notes",
+                "selfNotes",
+                "enemyNotes",
+                "sheets",
+                "settings",
+            ])
         );
 
         let note_val = &val["notes"]["renekton::sett"];
@@ -308,6 +388,7 @@ mod tests {
             expected_keys(&[
                 "myChampion",
                 "enemyChampion",
+                "body",
                 "lv1_3",
                 "keyThreat",
                 "winCon",
@@ -318,6 +399,15 @@ mod tests {
         assert_eq!(
             json_keys(&note_val["quickNotes"][0]),
             expected_keys(&["text", "createdAt"])
+        );
+
+        assert_eq!(
+            json_keys(&val["selfNotes"]["renekton"]),
+            expected_keys(&["champion", "body", "updatedAt"])
+        );
+        assert_eq!(
+            json_keys(&val["enemyNotes"]["sett"]),
+            expected_keys(&["champion", "body", "updatedAt"])
         );
 
         let sheet_val = &val["sheets"][0];
@@ -354,6 +444,10 @@ mod tests {
                 "peekDurationMs",
                 "onboardingDismissed",
                 "language",
+                "preset",
+                "overlayLayout",
+                "fontSize",
+                "cycleScopeShortcut",
             ])
         );
 
@@ -417,5 +511,59 @@ mod tests {
         );
         assert_eq!(serde_json::to_value(OverlayMode::Pin).unwrap(), "pin");
         assert_eq!(serde_json::to_value(OverlayMode::Peek).unwrap(), "peek");
+    }
+
+    #[test]
+    fn v01_app_data_without_v02_fields_and_with_legacy_lv13_deserializes_cleanly() {
+        let v01_json = r#"{
+            "version": 1,
+            "notes": {
+                "renekton::sett": {
+                    "myChampion": "Renekton",
+                    "enemyChampion": "Sett",
+                    "lv13": "Lv1は我慢、Lv3で強化W",
+                    "keyThreat": "フルチャージW確定ダメージ",
+                    "winCon": "強化Wでシールド破壊",
+                    "quickNotes": [
+                        { "text": "E2で中心を避ける", "createdAt": "1700000000" }
+                    ],
+                    "updatedAt": "1700000001"
+                }
+            },
+            "sheets": [],
+            "settings": {
+                "mode": "pin",
+                "opacity": 0.88,
+                "locked": true,
+                "x": 24,
+                "y": 120,
+                "width": 340,
+                "height": 250,
+                "peekShortcut": "Alt+M",
+                "lockShortcut": "Alt+L",
+                "peekDurationMs": 2500,
+                "onboardingDismissed": true
+            }
+        }"#;
+
+        let parsed: AppData =
+            serde_json::from_str(v01_json).expect("v0.1 lanepin-data.json must deserialize cleanly");
+        assert_eq!(parsed.version, 1);
+        assert!(parsed.self_notes.is_empty());
+        assert!(parsed.enemy_notes.is_empty());
+
+        let note = parsed.notes.get("renekton::sett").expect("note exists");
+        assert_eq!(note.body, "");
+        assert_eq!(note.lv1_3, "Lv1は我慢、Lv3で強化W");
+        assert_eq!(note.key_threat, "フルチャージW確定ダメージ");
+        assert_eq!(note.win_con, "強化Wでシールド破壊");
+        assert_eq!(note.quick_notes.len(), 1);
+
+        // v0.2 settings fields default cleanly
+        assert_eq!(parsed.settings.preset, "recommended");
+        assert_eq!(parsed.settings.overlay_layout, "compact_stack");
+        assert_eq!(parsed.settings.font_size, 12);
+        assert_eq!(parsed.settings.cycle_scope_shortcut, "Alt+N");
+        assert_eq!(parsed.settings.language, None);
     }
 }

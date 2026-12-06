@@ -33,10 +33,17 @@ export interface QuickNoteEntry {
 export interface MatchupNote {
   myChampion: string;
   enemyChampion: string;
+  body: string;
   lv1_3: string;
   keyThreat: string;
   winCon: string;
   quickNotes: QuickNoteEntry[];
+  updatedAt: string;
+}
+
+export interface ChampionMemo {
+  champion: string;
+  body: string;
   updatedAt: string;
 }
 
@@ -61,6 +68,13 @@ export interface ImportedSheet {
 
 export type OverlayMode = 'pin' | 'peek';
 
+export type OverlayPreset = 'recommended' | 'minimal' | 'study' | 'custom';
+export type PresetId = Exclude<OverlayPreset, 'custom'>;
+
+export type OverlayLayout = 'compact_stack' | 'matchup_only' | 'all_stack' | 'tabs';
+
+export type MemoScope = 'matchup' | 'self' | 'enemy';
+
 export type Language = 'ja' | 'en';
 
 export interface OverlaySettings {
@@ -76,11 +90,17 @@ export interface OverlaySettings {
   peekDurationMs: number;
   onboardingDismissed: boolean;
   language?: Language | null;
+  preset: OverlayPreset;
+  overlayLayout: OverlayLayout;
+  fontSize: number;
+  cycleScopeShortcut: string;
 }
 
 export interface AppData {
   version: number;
   notes: Record<string, MatchupNote>;
+  selfNotes: Record<string, ChampionMemo>;
+  enemyNotes: Record<string, ChampionMemo>;
   sheets: ImportedSheet[];
   settings: OverlaySettings;
 }
@@ -99,17 +119,23 @@ export interface ResolvedMatchupView {
   enemyChampion: string;
   personalNote: MatchupNote | null;
   hasPersonalContent: boolean;
+  selfNote: ChampionMemo | null;
+  hasSelfContent: boolean;
+  enemyNote: ChampionMemo | null;
+  hasEnemyContent: boolean;
   sheetReferences: SheetReferenceMatch[];
 }
 
 export interface LanePinJsonPack {
   format: 'lanepin-pack';
-  version: 1;
+  version: 1 | 2;
   name: string;
   author: string;
   patch: string;
   exportedAt: string;
   notes: MatchupNote[];
+  selfNotes?: ChampionMemo[];
+  enemyNotes?: ChampionMemo[];
 }
 
 export interface FetchCsvResult {
@@ -117,24 +143,35 @@ export interface FetchCsvResult {
   csvText: string;
 }
 
+export const APP_VERSION = '0.2.0';
+
+export const RIOT_LEGAL_JIBBER_JABBER =
+  "LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
+
 export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   mode: 'pin',
   opacity: 0.88,
   locked: true,
   x: 24,
   y: 120,
-  width: 340,
-  height: 250,
+  width: 360,
+  height: 280,
   peekShortcut: 'Alt+M',
   lockShortcut: 'Alt+L',
   peekDurationMs: 2500,
   onboardingDismissed: false,
   language: null,
+  preset: 'recommended',
+  overlayLayout: 'compact_stack',
+  fontSize: 12,
+  cycleScopeShortcut: 'Alt+N',
 };
 
 export const DEFAULT_APP_DATA: AppData = {
-  version: 1,
+  version: 2,
   notes: {},
+  selfNotes: {},
+  enemyNotes: {},
   sheets: [],
   settings: DEFAULT_OVERLAY_SETTINGS,
 };

@@ -92,7 +92,7 @@ pub async fn fetch_remote_csv(raw_url: &str) -> Result<(String, String), String>
     let normalized = normalize_and_validate_csv_url(raw_url)?;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
-        .user_agent("LanePin/0.1")
+        .user_agent("LanePin/0.2")
         .build()
         .map_err(|e| format!("Failed to initialize HTTPS client: {}", e))?;
 
