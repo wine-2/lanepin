@@ -1154,20 +1154,5 @@ mod tests {
 }
 
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn test_shortcut_parsing_single_keys() {
-        // Just verify Tauri parses F6, F7, F8 without modifiers identically
-        let sc_f6: Shortcut = "F6".parse().unwrap();
-        let sc_f7: Shortcut = "F7".parse().unwrap();
-        let sc_f8: Shortcut = "F8".parse().unwrap();
-        
-        // Assert they are structurally sound and different
-        assert_ne!(sc_f6, sc_f7);
-        assert_ne!(sc_f7, sc_f8);
-        assert_ne!(sc_f6, sc_f8);
-    }
-}
+
