@@ -25,7 +25,7 @@ import {
   parseCsv,
   type ColumnMapping,
 } from '../lib/sheetParser';
-import { captureShortcutFromKeyEvent } from '../lib/shortcuts';
+import { beginShortcutCapture, captureShortcutFromKeyEvent } from '../lib/shortcuts';
 import { api } from '../lib/tauriBridge';
 import {
   APP_VERSION,
@@ -100,6 +100,9 @@ export function MainWindow() {
   const [settingsDraft, setSettingsDraft] = useState<OverlaySettings>(DEFAULT_APP_DATA.settings);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [recordingSlot, setRecordingSlot] = useState<ShortcutSlotKey | null>(null);
+  const [captureReady, setCaptureReady] = useState(false);
+  const captureRef = useRef<ReturnType<typeof beginShortcutCapture> | null>(null);
+  const captureStopped = useRef(Promise.resolve());
   const [shortcutWarn, setShortcutWarn] = useState<string | null>(null);
 
   // Demo mode inputs
@@ -174,14 +177,53 @@ export function MainWindow() {
     };
   }, []);
 
-  // Keyboard recorder listener for shortcut capture
+  const capturingShortcut = recordingSlot !== null && tab === 'settings';
+
   useEffect(() => {
-    if (!recordingSlot) return;
+    if (!capturingShortcut) return;
+
+    const capture = beginShortcutCapture(api.setShortcutCapture, captureStopped.current);
+    captureRef.current = capture;
+    void capture.ready.then(
+      () => {
+        if (captureRef.current === capture) setCaptureReady(true);
+      },
+      (err) => {
+        if (captureRef.current !== capture) return;
+        setRecordingSlot(null);
+        setShortcutWarn(localizeKnownError(err, lang));
+      },
+    );
+    const cancelOnBlur = () => {
+      setRecordingSlot(null);
+      setShortcutWarn(null);
+    };
+    window.addEventListener('blur', cancelOnBlur);
+
+    return () => {
+      window.removeEventListener('blur', cancelOnBlur);
+      captureRef.current = null;
+      setCaptureReady(false);
+      captureStopped.current = capture.stop();
+      void captureStopped.current.catch((err) => setShortcutWarn(localizeKnownError(err, lang)));
+    };
+  }, [capturingShortcut, lang]);
+
+  useEffect(() => {
+    if (tab !== 'settings') {
+      setRecordingSlot(null);
+      setShortcutWarn(null);
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    if (!capturingShortcut || !recordingSlot) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
 
+      if (e.repeat) return;
       const res = captureShortcutFromKeyEvent(e);
       if (res.status === 'modifier_only') {
         return;
@@ -191,6 +233,8 @@ export function MainWindow() {
         setShortcutWarn(null);
         return;
       }
+      const capture = captureRef.current;
+      if (!captureReady || !capture) return;
       if (res.status === 'reserved') {
         setShortcutWarn(res.reason === 'os_f12' ? m.shortcutWarnF12 : m.shortcutWarnWinKey);
         return;
@@ -204,17 +248,20 @@ export function MainWindow() {
         return;
       }
 
-      const slot = recordingSlot;
+      captureRef.current = null;
       setRecordingSlot(null);
       setShortcutWarn(null);
-      void commitShortcutChange(slot, res.shortcut);
+      void capture.stop().then(
+        () => commitShortcutChange(recordingSlot, res.shortcut),
+        () => {}, // The capture cleanup displays the restore error.
+      );
     };
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [recordingSlot, settingsDraft, data.settings, lang]);
+  }, [capturingShortcut, captureReady, recordingSlot, settingsDraft, data.settings, lang]);
 
   // Safe accessors
   const notesMap = data?.notes && typeof data.notes === 'object' ? data.notes : {};
@@ -1929,7 +1976,9 @@ export function MainWindow() {
 
                       <div className="shortcut-controls">
                         <kbd className={`shortcut-kbd ${isRecording ? 'recording' : ''}`}>
-                          {isRecording ? m.shortcutRecordingPrompt : trimmed || m.shortcutStatusUnset}
+                          {isRecording
+                            ? captureReady ? m.shortcutRecordingPrompt : m.shortcutRecordingPreparing
+                            : trimmed || m.shortcutStatusUnset}
                         </kbd>
                         <button
                           type="button"

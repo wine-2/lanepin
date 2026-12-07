@@ -1,5 +1,30 @@
-import { describe, expect, it } from 'vitest';
-import { captureShortcutFromKeyEvent, type KeyEventLike } from './shortcuts';
+import { describe, expect, it, vi } from 'vitest';
+import { beginShortcutCapture, captureShortcutFromKeyEvent, type KeyEventLike } from './shortcuts';
+
+describe('native shortcut capture lifecycle', () => {
+  it('restores registrations after an early cancellation before opening the next capture', async () => {
+    const setActive = vi.fn(async (_active: boolean) => {});
+    const first = beginShortcutCapture(setActive, Promise.resolve());
+    const stopped = first.stop();
+    expect(first.stop()).toBe(stopped);
+    const next = beginShortcutCapture(setActive, stopped);
+
+    await next.ready;
+    expect(setActive.mock.calls).toEqual([[true], [false], [true]]);
+    await next.stop();
+    expect(setActive.mock.calls).toEqual([[true], [false], [true], [false]]);
+  });
+
+  it('attempts to restore any partially released shortcuts after suspension fails', async () => {
+    const setActive = vi.fn(async (active: boolean) => {
+      if (active) throw new Error('Failed to suspend shortcuts');
+    });
+    const capture = beginShortcutCapture(setActive, Promise.resolve());
+    await expect(capture.ready).rejects.toThrow('Failed to suspend shortcuts');
+    await capture.stop();
+    expect(setActive.mock.calls).toEqual([[true], [false]]);
+  });
+});
 
 function keyEv(partial: Partial<KeyEventLike>): KeyEventLike {
   return {

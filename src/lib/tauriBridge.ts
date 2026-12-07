@@ -110,6 +110,11 @@ function saveBrowserMatchFallback(state: MatchState): MatchState {
 }
 
 export const api = {
+  async setShortcutCapture(active: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke('set_shortcut_capture', { active });
+  },
+
   async getAppData(): Promise<AppData> {
     if (!isTauriRuntime()) return loadBrowserFallback();
     return invoke<AppData>('get_app_data');

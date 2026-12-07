@@ -39,6 +39,7 @@ export function OverlayWindow() {
   const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
   const [matchState, setMatchState] = useState<MatchState>(DEFAULT_MATCH_STATE);
   const [activeScope, setActiveScope] = useState<MemoScope>('matchup');
+  const [scopePreview, setScopePreview] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -136,6 +137,7 @@ export function OverlayWindow() {
     let unlistenData: (() => void) | undefined;
     let unlistenMatch: (() => void) | undefined;
     let unlistenCycle: (() => void) | undefined;
+    let scopePreviewTimeout: number | undefined;
 
     const resyncState = async () => {
       try {
@@ -173,6 +175,11 @@ export function OverlayWindow() {
           }
           if (!disposed) {
             setActiveScope((prev) => nextMemoScope(prev));
+            if (dataRef.current.settings.locked) {
+              setScopePreview(true);
+              window.clearTimeout(scopePreviewTimeout);
+              scopePreviewTimeout = window.setTimeout(() => setScopePreview(false), 3000);
+            }
           }
         })();
       });
@@ -197,6 +204,7 @@ export function OverlayWindow() {
 
     return () => {
       disposed = true;
+      window.clearTimeout(scopePreviewTimeout);
       unlistenData?.();
       unlistenMatch?.();
       unlistenCycle?.();
@@ -252,7 +260,7 @@ export function OverlayWindow() {
 
   const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? 0.88));
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
-  const layout: OverlayLayout = settings.overlayLayout ?? 'compact_stack';
+  const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
   const lockShortcut = settings.lockShortcut || 'F7';
   const cycleShortcut = settings.cycleScopeShortcut || 'F8';
 
