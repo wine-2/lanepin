@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support &amp; Troubleshooting — LanePin</title>
+<meta name="description" content="LanePin support, system requirements, setup troubleshooting, and contact details for Windows 10/11.">
+<meta name="theme-color" content="#0c121c">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon-300.png" width="24" height="24" alt="">LanePin<span class="ver">v0.4.1</span></a>
+    <nav class="links" aria-label="Main">
+      <a href="index.html"><span data-lang-show="en">Home</span><span data-lang-show="ja">ホーム</span></a>
+      <a href="privacy.html"><span data-lang-show="en">Privacy</span><span data-lang-show="ja">プライバシー</span></a>
+      <a href="terms.html"><span data-lang-show="en">Terms</span><span data-lang-show="ja">利用規約</span></a>
+      <a href="support.html" aria-current="page"><span data-lang-show="en">Support</span><span data-lang-show="ja">サポート</span></a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-set-lang="ja" aria-pressed="false">JP</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="doc">
+  <h1><span data-lang-show="en">Support &amp; Troubleshooting</span><span data-lang-show="ja">サポート ＆ トラブルシューティング</span></h1>
+  <p class="updated"><span data-lang-show="en">LanePin v0.4.1 · Windows 10 (build 19041+) / Windows 11</span><span data-lang-show="ja">LanePin v0.4.1 · Windows 10 (build 19041+) / Windows 11 対応</span></p>
+
+  <div class="box">
+    <span data-lang-show="en"><strong>Dependency &amp; System Requirements:</strong> Requires 64-bit Windows 10 (build 19041+) or Windows 11 and Microsoft Edge WebView2 Runtime. Automatic live matchup detection requires League of Legends (Riot Games) installed and in an active match. Manual notes and Demo mode work offline without the game.</span>
+    <span data-lang-show="ja"><strong>動作要件と前提条件：</strong>64-bit Windows 10（build 19041 以降）または Windows 11、および Microsoft Edge WebView2 Runtime が必要です。自動対面検出には League of Legends（Riot Games）のインストールと試合開始が必要ですが、手動でのメモ作成とデモ表示はゲームなしで動作します。</span>
+  </div>
+
+  <h2><span data-lang-show="en">Contact</span><span data-lang-show="ja">お問い合わせ窓口</span></h2>
+  <div class="contact-cards">
+    <div class="contact-card">
+      <h3><span data-lang-show="en">Email Support</span><span data-lang-show="ja">メールでのお問い合わせ</span></h3>
+      <p data-lang-show="en">For general support, Microsoft Store inquiries, privacy questions, or sheet author requests.</p>
+      <p data-lang-show="ja">使い方のご質問、Microsoft Store 関連、プライバシーに関するお問い合わせ、公開シート著者様からのご連絡はこちら。</p>
+      <a class="btn primary" href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a>
+    </div>
+    <div class="contact-card">
+      <h3><span data-lang-show="en">Bug Reports &amp; Feature Requests</span><span data-lang-show="ja">不具合報告・機能要望（GitHub Issues）</span></h3>
+      <p data-lang-show="en">Report reproducible issues with your Windows version, LanePin version, and steps to reproduce.</p>
+      <p data-lang-show="ja">Windows のバージョン、LanePin のバージョン、再現手順を添えてご報告ください。</p>
+      <a class="btn ghost" href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a>
+    </div>
+  </div>
+
+  <h2><span data-lang-show="en">Frequently Asked Questions</span><span data-lang-show="ja">よくある質問・対処方法</span></h2>
+  <div class="faq-list">
+    <article class="faq-item">
+      <h3><span data-lang-show="en">The overlay does not appear over League of Legends</span><span data-lang-show="ja">試合中にオーバーレイが画面に出ない</span></h3>
+      <p data-lang-show="en">In League of Legends, open <strong>Settings &gt; Video &gt; Window Mode</strong> and select <strong>Borderless</strong> (recommended) or <strong>Windowed</strong>. Windows does not allow independent desktop overlays to render on top of Exclusive Fullscreen windows.</p>
+      <p data-lang-show="ja">League of Legends 内の <strong>設定 &gt; ビデオ &gt; ウィンドウモード</strong> を <strong>ボーダーレス</strong>（推奨）または <strong>ウィンドウ</strong> に変更してください。Windows の仕様上、排他フルスクリーンでは独立オーバーレイが最前面に表示されません。</p>
+      <p data-lang-show="en">You can reopen the visual 3-step guide anytime using the <strong>Guide</strong> button in LanePin's top header, or click <strong>Reset Position &amp; Size</strong> in Settings to return the overlay to the right-middle edge of your primary display.</p>
+      <p data-lang-show="ja">LanePin ヘッダーの <strong>使い方</strong> ボタンから図解ガイドをいつでも再表示できます。画面外に消えた場合は、設定画面の <strong>位置・サイズをリセット</strong> で右中段の初期位置へ戻せます。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">How can I test LanePin without launching League of Legends?</span><span data-lang-show="ja">LoL を起動せずに動作を確認する方法は？</span></h3>
+      <p data-lang-show="en">Click <strong>Demo</strong> in the top header (or under <strong>Settings &gt; Demo</strong>) to launch a simulated matchup (default: Renekton vs Sett) and preview the overlay, lane-swap selector, and inline editing. Click <strong>End Demo</strong> to preview the post-game one-line note prompt.</p>
+      <p data-lang-show="ja">ヘッダーの <strong>デモ表示</strong> ボタン（または <strong>設定 &gt; デモ表示</strong>）を押すと仮想の対面（初期値：レネクトン vs セト）でオーバーレイや編集モードを確認できます。<strong>デモ終了</strong> を押すと試合後の1行メモも確認できます。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">Hotkeys conflict with Practice Tool or do not trigger while the game is focused</span><span data-lang-show="ja">ショートカットがプラクティスツールと被る／試合中に効かない</span></h3>
+      <p data-lang-show="en">Open <strong>Settings &gt; Shortcuts</strong> and switch the key preset to <strong>Avoid Conflicts (<code>Ctrl+Alt+1 / 2 / 3</code>)</strong>, or record custom keys per action. LanePin uses Windows' standard hotkey API (no low-level keyboard hook).</p>
+      <p data-lang-show="ja"><strong>設定 &gt; ショートカット</strong> からキーセットを <strong>競合回避（<code>Ctrl+Alt+1 / 2 / 3</code>）</strong> に切り替えるか、各行の「キー変更」で別のキーを割り当ててください。LanePin は低レベルキーボードフックを使わず Windows 標準ホットキー API のみを使用しています。</p>
+      <p data-lang-show="en">If your game client blocks standard global hotkeys while focused, keep the overlay in <strong>Always On (Pin)</strong> mode and use the buttons in LanePin's main window (or Alt+Tab / second monitor) to edit or toggle.</p>
+      <p data-lang-show="ja">ゲームの入力仕様等により試合中フォーカス時に標準ホットキーが届かない場合は、<strong>常時表示（Pin）</strong> モードを基本とし、編集や切替はメイン画面のボタンから操作してください。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">Why is the overlay semi-transparent during a match?</span><span data-lang-show="ja">試合中にオーバーレイが半透明になることがある</span></h3>
+      <p data-lang-show="en">In v0.4.1, when you enter a match with no saved notes for that matchup/champion, LanePin automatically lowers overlay opacity so the empty box never obstructs gameplay. Once you add a note (or switch to a matchup with notes), your configured opacity slider value applies.</p>
+      <p data-lang-show="ja">v0.4.1 では、メモ未登録の対面で試合に入った際に視界を遮らないよう自動で半透明にする機能を搭載しています。メモを1件でも登録すると設定画面の不透明度スライダー通りの表示に戻ります。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">How does optional Pick Screen auto-detection work?</span><span data-lang-show="ja">「ピック画面の自動読み取り」はどう動きますか？</span></h3>
+      <p data-lang-show="en">It is <strong>disabled by default</strong>. When turned on in Settings, LanePin reads only your own champion/position and already-picked visible enemy champion IDs from the local League Client on your PC (read-only). No summoner names, Riot IDs, or PUUIDs are read, saved, or transmitted. If the client is closed or unavailable, LanePin silently falls back to the in-game Live Client Data API.</p>
+      <p data-lang-show="ja"><strong>初期設定はオフ</strong>です。設定でオンにした場合のみ、PC 内の League Client から自分のピックと表示済みの相手チャンピオン ID・ロールのみを読み取り専用で参照します。サモナー名・Riot ID・PUUID は読み取り・保存・送信しません。利用できない場合は試合開始時の Live Client Data API へ静かにフォールバックします。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">Public Google Sheet import fails</span><span data-lang-show="ja">公開 Google スプレッドシートが読み込めない</span></h3>
+      <p data-lang-show="en">Ensure the URL uses <code>https://</code> and the sheet is shared as <strong>"Anyone with the link can view"</strong> (or published to the web as CSV). Private/login-gated sheets cannot be fetched because LanePin has no Google account sign-in. You can also paste CSV text directly in the <strong>Sheets</strong> tab.</p>
+      <p data-lang-show="ja">URL が <code>https://</code> であり、シートの共有設定が<strong>「リンクを知っている全員（閲覧者）」</strong>または「ウェブに公開（CSV）」になっているか確認してください。ログインが必要な非公開シートは取得できません。<strong>外部シート</strong>タブの「CSV 貼り付け」から直接貼り付けることもできます。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">Where are my notes stored and how do I back up or uninstall?</span><span data-lang-show="ja">メモの保存先・バックアップ・アンインストール方法</span></h3>
+      <p data-lang-show="en">All notes, settings, shortcuts, and imported sheet caches are stored locally in <code>lanepin-data.json</code> (under <code>%APPDATA%\com.lanepin.app\</code> for GitHub Releases installs, or the package data folder under <code>%LOCALAPPDATA%\Packages\</code> for Microsoft Store MSIX installs). To back up only your matchup and champion notes, export JSON from the <strong>Share</strong> tab (settings, shortcuts, and imported sheets are not included); for a complete backup including settings and imported sheets, copy <code>lanepin-data.json</code> directly.</p>
+      <p data-lang-show="ja">メモ・設定・ショートカット・外部シートのURL／キャッシュはすべて PC 内の <code>lanepin-data.json</code>（GitHub Releases 版は <code>%APPDATA%\com.lanepin.app\</code>、Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\</code> 配下）に保存されます。対面メモとチャンプ共通メモのみのバックアップは<strong>共有</strong>タブの JSON 書き出し（設定・ショートカット・外部シートは含まれません）を使い、設定や外部シートも含む完全バックアップは <code>lanepin-data.json</code> を直接コピーしてください。</p>
+      <p data-lang-show="en">To uninstall completely, uninstall LanePin via Windows <strong>Settings &gt; Apps &gt; Installed apps</strong>. For standard NSIS installs, also delete <code>%APPDATA%\com.lanepin.app\</code> if you want to remove local notes and <code>lanepin.log</code>.</p>
+      <p data-lang-show="ja">アンインストールは Windows の <strong>設定 &gt; アプリ &gt; インストールされているアプリ</strong> から行えます。NSIS 版でメモや <code>lanepin.log</code> も完全に消したい場合は <code>%APPDATA%\com.lanepin.app\</code> フォルダを削除してください。</p>
+    </article>
+
+    <article class="faq-item">
+      <h3><span data-lang-show="en">Microsoft Edge WebView2 Runtime is missing</span><span data-lang-show="ja">WebView2 Runtime が見つからないと表示される</span></h3>
+      <p data-lang-show="en">Windows 11 includes WebView2 by default. On older Windows 10 installations, download and install the official <strong>Microsoft Edge WebView2 Evergreen Runtime</strong> from Microsoft's website and relaunch LanePin.</p>
+      <p data-lang-show="ja">Windows 11 には標準搭載されています。古い Windows 10 環境で未導入の場合は、Microsoft 公式の <strong>Microsoft Edge WebView2 Evergreen Runtime</strong> をインストールしてから LanePin を再起動してください。</p>
+    </article>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="index.html">Home</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms of Service</a>
+      <a href="support.html">Support</a>
+      <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a>
+      <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">GitHub Issues</a>
+    </div>
+    <p class="legal">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <p class="legal">LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+    <p class="copy">© 2026 LanePin by wine-2 (independent developer).</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function apply(lang) {
+    if (lang !== 'en' && lang !== 'ja') lang = 'en';
+    root.lang = lang;
+    var btns = document.querySelectorAll('[data-set-lang]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-set-lang') === lang ? 'true' : 'false');
+    }
+  }
+  var initial = null;
+  var m = /[?&]lang=(en|ja)\b/.exec(location.search);
+  if (m) initial = m[1];
+  if (!initial) { try { initial = localStorage.getItem('lanepin-lang'); } catch (e) {} }
+  if (!initial && navigator.language && navigator.language.toLowerCase().indexOf('ja') === 0) initial = 'ja';
+  apply(initial || 'en');
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-set-lang]') : null;
+    if (!b) return;
+    var lang = b.getAttribute('data-set-lang');
+    apply(lang);
+    try { localStorage.setItem('lanepin-lang', lang); } catch (e2) {}
+  });
+})();
+</script>
+</body>
+</html>

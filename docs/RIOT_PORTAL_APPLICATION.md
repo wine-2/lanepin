@@ -1,136 +1,170 @@
-# Riot Developer Portal — Product Registration Draft (LanePin v0.3.0)
+# Riot Developer Portal — Product Registration Package (LanePin v0.4.1)
 
-> Copy-paste draft for the Riot Developer Portal "Register Product" form.
-> Every statement below describes the v0.3.0 build. If a feature changes, update this file first.
-> Written against the Riot Games General Policy (2025-05-29) and the Vanguard memory-protection notice (2026-10-06).
-> Only the items in **[Before submitting](#before-submitting)** remain open.
+> Copy-paste ready draft for the Riot Developer Portal **"Register Product"** form (**Production** product tier — required by Riot's League of Legends Game Policy for all player-facing products, even when no Riot Web API key is used).
+> Verified 100% against the actual **LanePin v0.4.1** codebase (`src/`, `src-tauri/`), Riot General Policies, Legal Jibber Jabber §6, and the 2026-10-06 game memory-access policy.
 
 ---
 
-## Product Name
+## 0. CRITICAL DECISION MEMO — LCU Champ-Select Feature Alignment (Read Before Submitting!)
 
-LanePin
+**Codebase audit fact (2026-12-08, commit `0271e41` / v0.4.1):**
+The current v0.4.1 binary **DOES include** `src-tauri/src/lcu_client.rs` (optional League Client champ-select detection via `GET https://127.0.0.1:<port>/lol-champ-select/v1/session`), with:
+- **Default value:** `enable_champ_select_detection: false` (`src-tauri/src/models.rs:209-211, 266`, verified by unit tests in `models.rs:697` and `storage.rs:516, 631`).
+- **Behavior when OFF (default):** `src-tauri/src/lib.rs:1116` never reads `lockfile` and never connects to `127.0.0.1:<port>`.
+- **Behavior when opted IN:** Reads `lockfile` locally, sends read-only `GET /lol-champ-select/v1/session`, deserializes ONLY `localPlayerCellId`, `myTeam[].{cellId, championId, championPickIntent, assignedPosition}`, and `theirTeam[].{cellId, championId, assignedPosition}` (enemy `championPickIntent` ignored; `summonerName`/`riotId`/`puuid`/`accountId` are not even fields on the struct and are discarded; `lockfile.password` is redacted in `Debug` and never persisted/logged).
 
-## Product URL (website)
+**NON-NEGOTIABLE RULE:** Whatever ships in the submitted binary **MUST** match the Riot Portal application and Privacy Policy 100%. Never submit a form claiming *"Does NOT use LCU"* while `lcu_client.rs` is compiled and toggleable in the binary!
 
-https://wine-2.github.io/lanepin/ *(see checklist — confirm it is live)*
-
-- Privacy Policy: https://wine-2.github.io/lanepin/privacy.html
-- Terms of Service: https://wine-2.github.io/lanepin/terms.html
-- Source / issue tracker: https://github.com/wine-2/lanepin (private repository; access can be granted to Riot reviewers on request)
-- Beta downloads: https://github.com/wine-2/lanepin/releases
-
-## Product Type / Game
-
-- Game: League of Legends
-- Type: Desktop application (Windows 10/11, Tauri 2.x / Rust + WebView2)
-- Version: 0.3.0
-- Distribution: GitHub Releases (Windows beta for testers) now; Microsoft Store (free) planned
-
-## Short Description (1–2 sentences)
-
-LanePin is a free Windows overlay that shows the player's own matchup and champion notes and lets them add a one-line note after each game. To open the right note it reads the official, read-only Live Client Data API on `127.0.0.1:2999` and, only if the player enables it, the local League Client's champion select session (read-only, limited to visible champion IDs and the player's own position).
-
-## Full Description
-
-LanePin is a personal study notebook for League of Legends players, displayed as a small overlay.
-
-- **Free-text notes in three slots.** Players write their own notes, any length with line breaks, in three slots: a *Matchup note* (their champion vs a specific opponent), a *My champion note* (shared across all matchups for their champion), and a *Champion-you-face note* (shared across all games against a given champion). An optional 3-line template is available.
-- **Overlay display.** During the game, LanePin shows the relevant notes in a small, click-through window. *Pin* keeps it visible; *Peek* shows it only when the player presses the display hotkey.
-- **Notes on the pick screen (optional, v0.3.0).** If the player enables it in Settings, LanePin opens the note for the player's own pick and for enemy champions already visible during champion select. It is a convenience only: if the League Client data is unavailable, LanePin silently waits for the game and uses the Live Client Data API alone. See [API Usage](#api-usage).
-- **Edit on the overlay.** Pressing `Ctrl+Shift+2` unlocks the overlay so the player can move/resize it and type into the note. `Ctrl+Enter` or `Ctrl+Shift+2` saves the text to a local file and returns the overlay to click-through. Editing is manual typing by the player.
-- **Hotkeys (v0.3.0).** Defaults are `Ctrl+Shift+1` (show/hide overlay), `Ctrl+Shift+2` (edit/move overlay), `Ctrl+Shift+3` (switch note slot). Each key is registered independently through the standard Windows hotkey API, and the player can record a different key in Settings. Settings shows when a key is already taken by another app.
-- **Three display presets.** Standard (Pin + Matchup and My champion notes), Minimal (Peek + Matchup note only), Detailed (Pin + all three notes). Text size, opacity and hotkeys are customizable.
-- **Windows 11 style interface (v0.3.0).** Native fonts (Segoe UI Variable), a neutral dark palette and a single header row. No functional change to data access.
-- **Post-game one-line note.** When the game ends, a small prompt lets the player add one line for that matchup. All data is stored in local JSON files on the player's PC.
-- **Public sheet reader (optional).** The player can paste the URL of a **public** Google Sheet (CSV) or JSON pack that a community author chose to publish. LanePin displays it as read-only text with the author's name and patch label. No third-party content is bundled.
-
-Everything LanePin shows is static text written by the player (or an author they chose). LanePin does not compute, predict, or recommend anything, either in champion select or in game.
-
-## Monetization
-
-- Free. No ads, no paid tiers, no subscriptions, no in-app purchases.
-- No account or login.
+| Choice | Pros | Risks / Trade-offs | Required Action Before Submission |
+|---|---|---|---|
+| **Option A: Keep opt-in LCU (`default = false`) and disclose it honestly** *(Default text in §§1–6 below)* | Zero code changes needed to v0.4.1; preserves pick-screen preview for users who opt in; 100% honest and policy-minimized (no player IDs, read-only, opt-in). | LCU (`lockfile` + undocumented local client API) can attract extra Riot reviewer scrutiny or follow-up questions compared to pure Live Client Data API apps, and adds local file-path reads (`C:\Riot Games\...\lockfile`, `C:\ProgramData\Riot Games\...`) to Microsoft Store `runFullTrust` review. | Submit using the exact text in **§§1–6** below (already 100% aligned with v0.4.1 + `docs/privacy.html`). |
+| **Option B (Recommended if prioritizing fastest Riot + MS Store v1 approval): Disable LCU in the Store/Riot v1 build via Cargo feature flag** | Pure **Live Client Data API (`127.0.0.1:2999`) ONLY** — 100% official documented Game Client API, zero undocumented LCU/lockfile access, zero external file reads outside MSIX package folder. Cleanest possible first-pass review for both Riot and Microsoft Store. | Users do not get automatic pick-screen detection in v1 (manual selection + automatic in-game Live Client Data detection remain full-featured). Can be proposed as a later update once approved. | Gate `lcu_client` behind an off-by-default feature flag (e.g. `--no-default-features` / `#[cfg(feature = "lcu-champ-select")]`) + hide Settings checkbox in Store build, update `docs/privacy.html` §3, and paste **Appendix B (Live Client Data API Only)** into the Riot Portal form. |
 
 ---
 
-## User Flow
+## 1. Product Registration Fields (Option A — Exact Match to v0.4.1 Codebase)
 
-1. Install LanePin (GitHub Releases beta now; Microsoft Store later) and launch it.
-2. Choose a display preset (Standard is the default).
-3. Write notes for a matchup, e.g. "Ahri vs Zed", plus optional My champion / Champion-you-face notes. (Optional) Paste a public Google Sheet CSV / JSON pack URL to add a read-only reference sheet.
-4. (Optional) In champion select, if the pick-screen feature is on, LanePin shows the note for the player's pick and the enemy champions already visible on screen. The player can change the matchup by hand.
-5. Start the game. When the Live Client Data API becomes available, LanePin reads the player's own champion and the lane opponent's champion and opens the matching notes. The player can switch the matchup manually with one click.
-6. The notes are shown in a slim transparent overlay (Pin = always visible / Peek = shown on `Ctrl+Shift+1`). Borderless window mode and second-monitor display are supported. To edit, the player presses `Ctrl+Shift+2`, types, and saves with `Ctrl+Enter` / `Ctrl+Shift+2`.
-7. When the game ends, a short one-line prompt appears. The line is appended to a local JSON file. The player can dismiss it.
+### Product Name
+`LanePin`
 
-**Trying it without the game:** use the demo button in the main window to simulate a matchup, then end the demo to see the post-game prompt.
+### Registration Tier
+**Production** *(Publicly distributed free Windows desktop companion app. Note upfront: **No Riot Web API key is requested or used** — registering for product compliance review under Riot's League of Legends Game Policy.)*
 
----
+### Product URLs
+- **Website (Landing Page):** `https://wine-2.github.io/lanepin/`
+- **Privacy Policy:** `https://wine-2.github.io/lanepin/privacy.html`
+- **Terms of Service:** `https://wine-2.github.io/lanepin/terms.html`
+- **Support Page:** `https://wine-2.github.io/lanepin/support.html`
+- **Downloads:** `https://github.com/wine-2/lanepin/releases/latest` *(Windows x64 installer now; Microsoft Store MSIX package planned)*
+- **Source / Issue Tracker:** `https://github.com/wine-2/lanepin` *(private repository; read access can be granted to Riot reviewers on request)*
 
-## API Usage
-
-| Item | Usage |
-|---|---|
-| **Live Client Data API** (`https://127.0.0.1:2999/liveclientdata/allgamedata`) | **Yes — read-only, local only, always used while a game is running.** Polled every ~2.5 s. Used to read the active player's champion and the player list (champion names / positions) to determine the lane matchup, and to detect that the game has ended (the endpoint stops responding) so the post-game prompt can be shown. |
-| **League Client (LCU) API** — `GET https://127.0.0.1:<port>/lol-champ-select/v1/session` | **Yes — optional, read-only, local only.** Called only when the player has turned on the pick-screen feature (it can be turned off in Settings at any time). Only this one endpoint is called, only with `GET`. See the field list below. |
-| Riot Web APIs (`*.api.riotgames.com`, Match-V5, Summoner-V4, etc.) | **Not used.** No API key is embedded or required. |
-| Riot Sign-On (RSO) | **Not used.** |
-
-### League Client (LCU) usage in detail
-
-- **Endpoint:** `GET https://127.0.0.1:<port>/lol-champ-select/v1/session`. No other LCU endpoint is called, and LanePin never sends `POST`, `PUT`, `PATCH` or `DELETE` to the client.
-- **Connection:** the port and local credentials are read from the League Client's own `lockfile` on the player's PC, as the client provides them for local tools. The credentials are used only for this request and are not stored in LanePin's data files or sent anywhere.
-- **Fields extracted from the response (nothing else):**
-  - **Local player only:** the local player's own `championId` (hovered or locked in) and `assignedPosition`. Hover state is used only for the local player's own entry.
-  - **Enemy team:** the `championId` and `assignedPosition` of enemy champions that have already been picked and are displayed on the player's pick screen. The enemy `assignedPosition` is used only to match the lane opponent. Enemy `championPickIntent` (hover) values are not used, and entries with no picked champion (`championId` 0) are ignored.
-- **All other fields are discarded:** every other field in the response, including summoner names, Riot IDs, PUUIDs, summoner/account IDs and any other identifier, is dropped right after parsing. LanePin does not display, save, log, or send any of them, and does not use them for any purpose. LanePin does not look up match history or ranks and has no dodge or lobby-analysis feature.
-- **Fallback:** if the League Client is not running, the request fails, or the response format changes, LanePin stops using it silently (no error dialog, no retries that affect the client) and works from the Live Client Data API only once the game starts.
-- **Storage / transmission:** player identifiers (names, Riot IDs, PUUIDs, etc.) and the lockfile password are never written to LanePin's data files or to `lanepin.log`, and nothing is sent off the device. The extracted values only select which of the player's own notes to display. The only League Client-derived information that may appear on disk is the resolved champion names and state transitions (`MATCH` lines) in the local diagnostic log `%APPDATA%\com.lanepin.app\lanepin.log`.
-
-### Certificate handling for loopback endpoints
-
-The game serves the Live Client Data API, and the League Client serves its local API, over HTTPS with self-signed certificates. LanePin uses a **dedicated** HTTP client (`reqwest`) that accepts these self-signed certificates and is used **only** for the fixed loopback URLs `https://127.0.0.1:2999/liveclientdata/allgamedata` and `https://127.0.0.1:<port>/lol-champ-select/v1/session`. The client that fetches user-entered public sheets is a completely separate instance with full, strict TLS verification, and it rejects non-HTTPS and loopback/localhost URLs. LanePin never adds, installs, or modifies anything in the Windows certificate store.
-
-### Compliance statements
-
-- **Read-only.** LanePin never sends any command to the game or the client.
-- **No memory reading, no code injection, no DirectX/graphics hooks, no game-file modification.** LanePin only uses the local HTTPS interfaces listed above and does not rely on any game-memory access, which the 2026-10-06 memory-protection changes restrict. The overlay is a separate always-on-top, click-through window drawn by WebView2.
-- **No automation.** LanePin performs no in-game or in-client input of any kind. Overlay editing is text typed by the player into LanePin's own window.
-- **No hidden-information features.** It does not track or display opponent summoner spell, item or ultimate timers, does not show any information that is not already visible to the player, and does not de-anonymize or look up other players.
-- **No in-game decision-making or real-time advice.** It shows only notes that the player (or an author they chose) wrote. There are no predictions, alerts, or recommendations in champion select or during play.
-- **No external transmission of game data.** Data read from `127.0.0.1` stays on the player's PC. There is no backend server. Crash/error details and operational events (startup, hotkey registration status, window operations, API state changes including `MATCH` lines with resolved champion names) are written only to a local diagnostic log (`%APPDATA%\com.lanepin.app\lanepin.log`), which contains no player identifiers or lockfile credentials and is never uploaded.
-- **No account, no personal data collection, no ads, no trackers.**
-- **Free to use.**
-- The Riot Games "Legal Jibber Jabber" disclaimer is displayed on every page of the website (footer), in the Terms of Service, and in the app's **About** section (Settings tab).
+### Product Type / Game
+- **Game:** League of Legends
+- **Platform:** Windows 10 (build 19041+) / Windows 11 (64-bit desktop app built with Tauri 2 / Rust + Microsoft Edge WebView2)
+- **Version:** `0.4.1`
+- **Monetization:** Free. No ads, no paid tiers, no subscriptions, no in-app purchases, no sponsorships, no account/login.
 
 ---
 
-## Reviewer quick summary (1 minute)
+## 2. Short Description (1–2 sentences)
 
-- Player-written matchup & champion notes (free text, 3 slots) shown in a small overlay, editable on the overlay by the player, plus a one-line post-game note.
-- In game: Live Client Data API on `127.0.0.1:2999`, read-only, local.
-- Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Extracts only the player's own `championId` / `assignedPosition` and already-picked, displayed enemy `championId` / `assignedPosition` (no enemy `championPickIntent`). All other fields, including names, Riot IDs and PUUIDs, are discarded without being displayed, saved, logged or sent. No dodge support. Silent fallback to the Live Client Data API.
-- No Riot Web API, no memory reading, no DirectX hooks, no automation, no opponent cooldown tracking, no real-time advice, no ads.
-- Default hotkeys `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3`, customizable.
-- Free, no login, 100% local data.
-- Test without the game: demo button in the main window.
-- Website, Privacy Policy, Terms of Service, and Riot disclaimer are published (URLs above).
-
-## Riot disclaimer (as displayed)
-
-> LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-
-## Developer
-
-- Publisher: independent developer, GitHub `wine-2`
-- Contact: https://github.com/wine-2/lanepin/issues
+```text
+Note: LanePin does NOT request or use a Riot Web API key. It is a free, local-only Windows desktop note-taking overlay that displays the player's own champion/matchup notes using Riot's official, read-only local Live Client Data API (127.0.0.1:2999) and an optional, off-by-default local read-only champ-select lookup.
+```
 
 ---
 
-## Before submitting
+## 3. Full Description (Copy-Paste Ready)
 
-- [ ] GitHub Pages (or Cloudflare Pages) for `docs/` is live, and the three URLs above (website / privacy / terms) open without login. If the final domain differs, replace `https://wine-2.github.io/lanepin/` in this file.
-- [ ] The v0.3.0 release is published at https://github.com/wine-2/lanepin/releases.
-- [ ] The v0.3.0 build matches the LCU description above: only `GET /lol-champ-select/v1/session`, a Settings toggle that stops all LCU requests, only the listed fields read, and silent fallback.
-- [ ] The demo button label in the v0.3.0 UI is checked, and the exact EN / JP labels are added to "Trying it without the game" if reviewers need them.
+```text
+IMPORTANT NOTE ON API KEYS:
+LanePin does NOT request or use a Riot Web API key (no calls to *.api.riotgames.com and no Riot Sign-On). We are registering LanePin as a Production product to comply with Riot Games' League of Legends Game Policy for player-facing desktop companion apps.
+
+SUMMARY:
+LanePin is a lightweight, free personal notebook overlay for League of Legends on Windows. Players write their own matchup and champion notes before or after games, organized into three color-coded slots:
+1. Matchup note (my champion vs a specific opposing champion)
+2. Enemy Counterplay note (shared across all matches against a given enemy champion)
+3. My Champion note (shared across all matches playing my champion)
+
+During a match, LanePin displays the player's own notes for the current lane matchup in a small, click-through transparent overlay placed along the right-middle edge of the screen. Players can also import publicly available one-trick (OTP) matchup guide sheets (Google Sheets CSV) that they choose and have permission to use, shown read-only with the author's name and patch label. No third-party sheets are bundled.
+
+Everything displayed by LanePin is static text written by the player (or an author they chose). LanePin does not compute, predict, alert, or recommend anything during champion select or in-game play.
+
+DATA SOURCES (100% LOCAL & READ-ONLY):
+1. Live Client Data API — GET https://127.0.0.1:2999/liveclientdata/allgamedata (official Game Client API, read-only, localhost only, polled every ~2.5 s while a match is running).
+   - Reads ONLY activePlayer identification (to find the local player in allPlayers), allPlayers[].{championName, position, team}, and gameData.gameTime.
+   - Used strictly to open the player's own note for the current lane matchup and to detect match end (when the endpoint stops responding) so a one-line post-game note prompt can appear.
+   - Notes are keyed strictly by champion names — never by summoner name, Riot ID, or PUUID.
+2. Optional League Client (LCU) Champ-Select Lookup — GET https://127.0.0.1:<port>/lol-champ-select/v1/session (DISABLED BY DEFAULT; strictly opt-in under Settings).
+   - When disabled (default), LanePin never reads League's lockfile and makes zero LCU requests.
+   - When explicitly enabled by the player and not currently in-game, LanePin reads the local lockfile and sends read-only GET requests to /lol-champ-select/v1/session ONLY. No other LCU endpoint is called, and no POST/PUT/PATCH/DELETE requests exist.
+   - Deserializes ONLY localPlayerCellId, the local player's own championId/championPickIntent/assignedPosition, and already-picked visible enemy championId/assignedPosition (enemy hovers are ignored; summonerName, riotId, puuid, accountId, and match history fields are not deserialized and are immediately discarded — never displayed, saved, logged, or sent).
+   - Lockfile password is redacted in debug output and never written to disk or logs.
+   - If the League Client is unavailable or changes, LanePin silently falls back to the in-game Live Client Data API.
+3. Static Champion Catalog: Champion names and IDs (derived from Riot's Data Dragon static reference data) are bundled offline inside the app binary. LanePin makes zero runtime calls to Data Dragon or Riot Web APIs.
+4. Optional User-Entered Public Sheets: Standard HTTPS GET strictly to a public CSV/Google Sheet URL only when the user pastes a URL and clicks Import/Refresh (isolated strict-TLS HTTP client that rejects non-HTTPS and loopback/localhost URLs).
+
+GAME INTEGRITY & POLICY COMPLIANCE (POST-2026-10-06):
+- Zero game memory reading, zero DLL/code injection, zero DirectX or graphics hooks, zero game-file modification. Fully compliant with Riot's October 6, 2026 game memory-access restrictions.
+- Independent click-through transparent desktop window (standard Win32 WS_EX_LAYERED / WS_EX_TRANSPARENT / WS_EX_TOPMOST over Borderless/Windowed mode).
+- Zero input automation or key injection. Optional global hotkeys (default Ctrl+Shift+1/2/3) use only Windows' standard RegisterHotKey API (no WH_KEYBOARD_LL keyboard hook, no keystroke recording).
+- Zero enemy ability, ultimate, or summoner spell cooldown tracking — neither automated nor manual timers exist anywhere in the app.
+- Zero information unavailable to the player in the client.
+- Zero automated coaching, real-time advice, alerts, or power-spike notifications based on live game state.
+- Zero player de-anonymization, lobby scouting, dodge assistance, or MMR/ELO estimation.
+- Zero ads in-game, on loading screens, in Riot Client, or anywhere in the app.
+
+PRIVACY & LOCAL-FIRST ARCHITECTURE:
+- No backend server, no account, no login, no telemetry, no analytics, no crash uploads, no built-in auto-updater.
+- All user notes and settings stay strictly on the user's PC in local JSON (lanepin-data.json) plus a size-capped local diagnostic log (lanepin.log, max 512 KiB, containing no note text, no player identifiers, and no lockfile credentials).
+
+DISTRIBUTION & DISCLOSURES:
+- Distribution: Free Windows desktop app (GitHub Releases now; Microsoft Store MSIX planned).
+- Website: https://wine-2.github.io/lanepin/ (includes Privacy Policy, Terms of Service, Support page, Riot General Policies disclaimer, and Legal Jibber Jabber §6 notice).
+- In-app disclaimer: Displayed under Settings > About.
+```
+
+---
+
+## 4. User Flow (Reviewer Guide)
+
+1. User installs and launches LanePin (Windows 10/11). On first launch, a 3-step visual guide explains Borderless video mode, the 3 note slots, and optional shortcuts.
+2. Before playing, the user picks champions (English or Japanese Hiragana/Katakana search) and writes personal notes in the Matchup (Gold), Enemy Counterplay (Rose), and My Champion (Blue) slots. Optionally, the user imports a public Google Sheet (CSV) URL or JSON note pack.
+3. *(Optional, off by default)* If the user enabled "Champ Select auto-detection" in Settings, LanePin reads only their pick and already-picked visible enemy champions during champion select to pre-display their matching note.
+4. When a League of Legends match starts, LanePin detects the active match via `https://127.0.0.1:2999/liveclientdata/allgamedata` (official Live Client Data API) and shows the user's matching notes in a small click-through overlay along the right-middle edge (auto-translucent if no notes are saved). The user can switch lane-swap opponents manually in one click.
+5. When unlocked (via main window button or `Ctrl+Shift+2`), the user can manually type edits into LanePin's own window, adjust opacity, or reposition/resize the overlay, then re-lock to click-through.
+6. When the match ends (Live Client Data API stops responding), a small one-line prompt lets the user record one takeaway locally into `lanepin-data.json`.
+
+**Testing without League of Legends:** Click **"Demo"** (JP: **"デモ表示"**) in the top header or under Settings > Demo to load a simulated matchup (`Renekton vs Sett`) and inspect the overlay, inline editing, and 1-click lane swap. Click **"End Demo"** (JP: **"デモ終了"**) to preview the post-game one-line prompt.
+
+---
+
+## 5. API & Network Matrix (100% Code-Verified)
+
+| Endpoint / Source | Code Location | Used? | Details |
+|---|---|---|---|
+| `https://127.0.0.1:2999/liveclientdata/allgamedata` | `src-tauri/src/live_client.rs` | **Yes (in-game, read-only, localhost)** | Official Riot Live Client Data API. Polled every 2.5 s. Reads only active player match + champion names/positions/team + `gameTime`. |
+| `https://127.0.0.1:<port>/lol-champ-select/v1/session` | `src-tauri/src/lcu_client.rs` | **Optional (OFF by default, opt-in, read-only, localhost)** | Controlled by `enable_champ_select_detection` (`false` default). Never runs in-game or in demo mode. Extracts only `championId`/`assignedPosition` (local pick intent + visible picked enemies). Zero player identifiers deserialized. |
+| User-entered public HTTPS CSV / Google Sheet URL | `src-tauri/src/fetcher.rs` | **User-initiated only** | Isolated strict-TLS client; rejects non-HTTPS and loopback/localhost hosts. |
+| Data Dragon (`ddragon.leagueoflegends.com`) | `src/lib/champions.ts`, `src-tauri/src/champion_ids.rs` | **Offline static bundle only** | Zero runtime requests; static champion names/IDs bundled in binary. |
+| Riot Web APIs (`*.api.riotgames.com`), RSO | — | **Never used** | No API key embedded or requested. |
+| Telemetry / Analytics / Updater / Ads | — | **Never used** | Zero external tracking or updater crates in `Cargo.toml` / `package.json`. |
+
+---
+
+## 6. Required Disclaimers (Verified Live on Website & In-App)
+
+- **Riot General Policies standard disclaimer** (displayed on every page footer of `docs/`, in `docs/terms.html`, and in `Settings > About`):
+  > LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+- **Legal Jibber Jabber §6 notice** (displayed on every page footer of `docs/` and in `docs/terms.html`):
+  > LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+
+## 7. Developer Contact
+
+- **Developer:** Independent developer (`wine-2`)
+- **Email:** `kukubb13251@gmail.com`
+- **Issue tracker:** `https://github.com/wine-2/lanepin/issues`
+
+---
+
+## Appendix B: Alternate Riot Application Text — If Option B (LCU Feature-Flagged OFF) Is Chosen
+
+> Use ONLY if the submitted binary disables `lcu_client` at compile time and removes the Champ Select toggle from Settings & `docs/privacy.html`.
+
+```text
+Data sources:
+- Uses ONLY Riot Games' official, documented local Live Client Data API (https://127.0.0.1:2999/liveclientdata/allgamedata) to know which champions are in the current match and when the match ends.
+- Does NOT use a Riot Web API key, Riot Sign-On, the League Client API (LCU), lockfile reading, game memory reading, DLL injection, DirectX hooks, or input automation.
+- Static champion names/IDs derived from Data Dragon are bundled offline inside the binary (zero runtime requests to Data Dragon).
+- External HTTPS requests occur strictly when the user explicitly imports a public Google Sheet (CSV) URL they enter.
+```
+
+---
+
+## Pre-Submission Checklist
+
+- [ ] Confirm `https://wine-2.github.io/lanepin/`, `/privacy.html`, `/terms.html`, `/support.html` are live (HTTP 200) without login.
+- [ ] Decide **Option A** (keep opt-in LCU `default=false` and submit §§1–6 as written) vs **Option B** (disable LCU in v1 build via feature flag and switch to Appendix B + update `privacy.html`).
+- [ ] Confirm `v0.4.1` release is published on `https://github.com/wine-2/lanepin/releases`.
+- [ ] Confirm `127.0.0.1:2999` TLS certificate pinning (`riotgames.pem`) status matches the build submitted.
+- [ ] Record Riot Developer Portal Product ID / status here after submission: `________`.

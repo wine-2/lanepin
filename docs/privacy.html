@@ -4,18 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — LanePin</title>
-<meta name="description" content="LanePin Privacy Policy. 100% local-first: no account, no personal data collection, no ads, no trackers.">
-<meta name="theme-color" content="#1a1b1e">
+<meta name="description" content="LanePin Privacy Policy. 100% local-first: no account, no personal data collection, no ads, no telemetry, no trackers.">
+<meta name="theme-color" content="#0c121c">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html"><img src="img/icon-300.png" width="22" height="22" alt="">LanePin</a>
+    <a class="brand" href="index.html"><img src="img/icon-300.png" width="24" height="24" alt="">LanePin<span class="ver">v0.4.1</span></a>
     <nav class="links" aria-label="Main">
       <a href="index.html">Home</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
       <a href="terms.html">Terms</a>
+      <a href="support.html">Support</a>
       <a href="#ja">日本語</a>
     </nav>
   </div>
@@ -23,117 +25,157 @@
 
 <main class="doc">
   <h1>Privacy Policy</h1>
-  <p class="updated">Effective date: December 6, 2026 · Last updated: December 7, 2026 (v0.3.0)</p>
+  <p class="updated">Effective date: December 6, 2026 · Last updated: December 8, 2026 (v0.4.1)</p>
 
   <div class="box">
-    <strong>Summary:</strong> LanePin is 100% local-first. There is no account and no login. We do not collect, store, sell, or share any personal information. There are no ads, no analytics, and no trackers. Game data read from your own PC stays on your PC.
+    <strong>Summary:</strong> LanePin is 100% local-first. No account or sign-in is required. We do not collect, store, sell, or share any personal information. There are no ads, no analytics, no telemetry, no crash-report uploads, and no built-in auto-updater. Game data read from your own PC never leaves your PC.
   </div>
 
-  <h2>1. Who we are</h2>
-  <p>LanePin ("the App") is a free, unofficial fan-made tool for League of Legends, developed and published by an independent developer under the GitHub account <a href="https://github.com/wine-2" rel="noopener">wine-2</a>. In this policy, "we" and "us" refer to that developer.</p>
+  <h2>1. Publisher &amp; Scope</h2>
+  <p>LanePin ("the App") is a free, unofficial fan-made desktop tool for League of Legends, developed and published by an independent developer under the GitHub account <a href="https://github.com/wine-2" rel="noopener">wine-2</a> ("we", "us"). This Privacy Policy applies to the LanePin Windows desktop application and this companion website.</p>
 
-  <h2>2. Information we do not collect</h2>
+  <h2>2. Information We Do Not Collect</h2>
   <ul>
-    <li>No account, email address, Riot ID, password, or any other sign-in information.</li>
-    <li>No names, contact details, payment details, or device identifiers.</li>
-    <li>No usage analytics, telemetry, crash-report uploads, or advertising IDs. (A local diagnostic log is kept on your PC — see Section 4.)</li>
-    <li>No cookies or tracking technologies in the App. This website also uses no cookies, analytics, or third-party trackers (the language toggle only stores your choice in your own browser's local storage).</li>
+    <li>No account, sign-in credentials, email address, Riot ID, summoner name, or password.</li>
+    <li>No real names, contact details, payment information, or hardware/device identifiers.</li>
+    <li>No usage analytics, behavioral tracking, telemetry, crash-report uploads, or advertising IDs. (A size-capped local diagnostic log stays strictly on your PC — see Section 4.)</li>
+    <li>No cookies or third-party trackers in the App or on this website. The website's EN/JP toggle stores only your language choice in your own browser's <code>localStorage</code>.</li>
+    <li>No built-in auto-updater polling external release servers. Updates are installed manually from GitHub Releases or automatically via Microsoft Store when distributed as MSIX.</li>
   </ul>
 
-  <h2>3. Data the App reads locally</h2>
-  <p>The App reads game information only from services that League of Legends itself runs on your own computer (<code>127.0.0.1</code>). It never sends commands to the game or the client, and the data it reads is not sent to any external server, including ours. We do not operate any server that receives game data.</p>
-  <h3>3.1 Live Client Data API (during a game)</h3>
-  <p>While a game is running, the App reads Riot Games' official, read-only <strong>Live Client Data API</strong> at <code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>. It uses only the champion names and positions to open the matching note, and detects that the game has ended (the API stops responding) to show the one-line post-game note prompt.</p>
-  <h3>3.2 League Client champion select (optional)</h3>
-  <p>Only when the optional pick-screen feature is turned on in Settings, the App reads the local League Client's champion select session at <code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code> (read-only GET; the port and local access key are read from the client's own lockfile on your PC). From that response the App uses only:</p>
+  <h2>3. Network Connections &amp; Local Data Reads (Complete Inventory)</h2>
+  <p>We do not operate any backend server that receives user or game data. Every network request LanePin can make is listed below:</p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th scope="col">Destination</th>
+        <th scope="col">When it happens</th>
+        <th scope="col">Purpose &amp; data handling</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>https://127.0.0.1:2999/liveclientdata/allgamedata</code><br>(Localhost only)</td>
+        <td>While LanePin is open and a League of Legends match is active (polled every ~2.5 s).</td>
+        <td>Reads Riot Games' official, read-only <strong>Live Client Data API</strong> on your own PC. Uses only champion names and lane positions to open your matching note, and detects match end (when the API stops responding) to show the one-line post-game prompt. Never sent off your PC.</td>
+      </tr>
+      <tr>
+        <td><code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code><br>(Localhost only, <strong>OFF by default</strong>)</td>
+        <td><strong>Only if you explicitly enable</strong> "Champ Select auto-detection" in Settings, and only while not in a live match or Demo mode.</td>
+        <td>Read-only <code>GET</code> request to the local League Client on your PC (port and local key read from the client's local <code>lockfile</code>). Extracts only your own <code>championId</code> (hovered or locked) and <code>assignedPosition</code>, plus already-picked visible enemy <code>championId</code> and <code>assignedPosition</code> (for lane matching). All player identifiers (summoner names, Riot IDs, PUUIDs, account IDs) are ignored and discarded immediately; never displayed, saved, logged, or transmitted. The lockfile password is never written to disk or logs.</td>
+      </tr>
+      <tr>
+        <td>User-entered public HTTPS URL<br>(e.g. <code>docs.google.com</code> CSV)</td>
+        <td><strong>Only when you explicitly paste</strong> a public Google Sheet or CSV URL and click Import / Refresh.</td>
+        <td>Standard HTTPS <code>GET</code> request using strict TLS certificate verification (non-HTTPS and localhost/loopback addresses are rejected). No personal data, local notes, or game data are attached. The host of that URL sees standard web request metadata (such as your IP address) under its own privacy policy (e.g., <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>). Downloaded rows are cached locally on your PC.</td>
+      </tr>
+      <tr>
+        <td>Data Dragon / Riot Web APIs</td>
+        <td><strong>Never at runtime.</strong></td>
+        <td>Champion names and IDs (static reference data derived from Riot's Data Dragon) are bundled offline inside the app binary. LanePin does not embed a Riot Web API key and makes zero runtime calls to <code>*.api.riotgames.com</code> or <code>ddragon.leagueoflegends.com</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>LanePin never sends commands to the game or client, never reads or writes other processes' memory, never injects DLLs, never hooks DirectX or graphics APIs, and never modifies game files.</p>
+
+  <h2>4. Data You Create (Stored Locally on Your PC Only)</h2>
+  <p>Your matchup notes, enemy counterplay notes, self-champion notes, post-game one-line notes, settings, shortcuts, and imported public sheet caches are stored solely as a local JSON file (<code>lanepin-data.json</code>) on your PC:</p>
   <ul>
-    <li>your own champion ID (<code>championId</code>, hovered or locked in) and your assigned position (<code>assignedPosition</code>); and</li>
-    <li>the champion ID (<code>championId</code>) and assigned position (<code>assignedPosition</code>) of enemy champions that have already been picked and are shown on your pick screen. The enemy position is used only to find your lane opponent, and enemy hovers are not used.</li>
+    <li><strong>Standard desktop installer (GitHub Releases / NSIS):</strong> <code>%APPDATA%\com.lanepin.app\</code></li>
+    <li><strong>Microsoft Store package (MSIX):</strong> Inside the app's isolated package local data folder under <code>%LOCALAPPDATA%\Packages\</code> (automatically cleaned up when you uninstall the package).</li>
   </ul>
-  <p>All other fields in the response, including summoner names, Riot IDs, PUUIDs, account IDs and any other identifier of you or other players, are discarded right after the response is read. The App does <strong>not</strong> display, save, log, or send them, and does not use them for any purpose. The local access key is used only for this request; the App does not write it to its data files or to <code>lanepin.log</code>, and does not send it anywhere. If you turn the feature off, the App does not contact the League Client at all. If the League Client is not available, the App simply waits for the game and uses the Live Client Data API only.</p>
-  <p>The App does not read game memory, inject code, hook DirectX or any graphics API, or modify game files.</p>
+  <p>The App also maintains a local diagnostic log file (<code>lanepin.log</code>, automatically capped at 512 KiB) in the same folder. It records crash/error details and basic operational events (startup, hotkey registration status, window actions, and API state changes including resolved champion names). It never logs your note text, personal information, summoner names, Riot IDs, PUUIDs, or League Client lockfile credentials, and is never uploaded. You may inspect, back up, or delete these files at any time.</p>
 
-  <h2>4. Data you create (stored on your PC only)</h2>
-  <p>Your personal matchup &amp; champion notes (matchup notes, your-champion notes, and opposing-champion notes), post-game one-line notes, settings and presets, and the list of sheet URLs you added are saved as local files (JSON) in the App's data folder on your PC (<code>%APPDATA%\com.lanepin.app</code>). They are never uploaded. You can view, back up, or delete them at any time by opening or deleting that folder.</p>
-  <p>The App keeps a local diagnostic log at <code>%APPDATA%\com.lanepin.app\lanepin.log</code> on your PC. It records crash and error details plus operational events such as app startup, hotkey registration status, window operations, and API state changes (including <code>MATCH</code> lines that contain the resolved champion names). It does not record your notes, personal information, summoner names, Riot IDs, PUUIDs or other player identifiers, or the League Client lockfile credentials. The log stays on your PC, is automatically size-capped, and is never sent to us or anyone else. You may delete it at any time.</p>
+  <h2>5. Distribution via Microsoft Store &amp; GitHub</h2>
+  <p>If you install LanePin via the Microsoft Store, Microsoft may process download and installation information under the <a href="https://privacy.microsoft.com/privacystatement" rel="noopener">Microsoft Privacy Statement</a>. We receive only aggregated, anonymous store statistics from Microsoft. If you download installers from GitHub Releases, GitHub processes web traffic under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
 
-  <h2>5. Public Google Sheet / JSON pack reader</h2>
-  <p>The only network requests the App makes to the internet happen when <strong>you explicitly enter a URL</strong> of a public Google Sheet (published as CSV) or a JSON pack, and when you ask the App to refresh it. In that case:</p>
-  <ul>
-    <li>The App sends a standard HTTPS GET request to the URL you entered (for example, Google's servers) to download that file. No personal data, notes, or game data are attached to the request.</li>
-    <li>As with any web request, the host of that URL (e.g., Google) can see your IP address and standard request headers. Their handling of that information is governed by their own privacy policy (e.g., <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>).</li>
-    <li>The downloaded content is cached locally on your PC so it can be shown offline.</li>
-  </ul>
-  <p>If you never add a sheet URL, the App makes no internet requests for this feature.</p>
+  <h2>6. Children's Privacy</h2>
+  <p>LanePin does not collect personal information from anyone, including children under 13 (or the applicable age of digital consent in your jurisdiction).</p>
 
-  <h2>6. Distribution through the Microsoft Store</h2>
-  <p>If you install the App from the Microsoft Store, Microsoft may process information about your download and installation under the <a href="https://privacy.microsoft.com/privacystatement" rel="noopener">Microsoft Privacy Statement</a>. We do not receive personal information from Microsoft beyond aggregated, anonymous store statistics that Microsoft provides to all publishers.</p>
+  <h2>7. Changes to This Policy</h2>
+  <p>If this policy is updated, the revised version will be published on this page with an updated effective date and version label.</p>
 
-  <h2>7. Children</h2>
-  <p>The App does not collect personal information from anyone, including children.</p>
-
-  <h2>8. Changes to this policy</h2>
-  <p>If this policy changes, the updated version will be posted on this page with a new effective date.</p>
-
-  <h2>9. Contact</h2>
-  <p>Questions about this policy can be posted at <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a>.</p>
+  <h2>8. Contact</h2>
+  <p>For privacy questions or inquiries, please contact us by email at <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a> or via <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a>.</p>
 
   <section class="ja" id="ja" lang="ja">
     <h1>プライバシーポリシー（日本語）</h1>
-    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月7日（v0.3.0）／ 英語版と内容が異なる場合は英語版を優先します。</p>
+    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月8日（v0.4.1）／ 英語版と内容が異なる場合は英語版を優先します。</p>
 
     <div class="box">
-      <strong>概要：</strong>LanePinは完全ローカルファーストです。アカウント登録・ログインは不要で、個人情報を一切収集・保存・販売・共有しません。広告・アクセス解析・トラッカーもありません。PC上で読み取ったゲーム情報はPCの外に出ません。
+      <strong>概要：</strong>LanePin は完全ローカルファーストです。アカウント登録・ログインは不要で、個人情報を一切収集・保存・販売・共有しません。広告・アクセス解析・テレメトリ・クラッシュ自動送信・自動アップデータ通信はありません。PC 内で読み取ったゲーム情報は PC の外へ送信されません。
     </div>
 
-    <h2>1. 運営者</h2>
-    <p>LanePin（以下「本アプリ」）は、League of Legends向けの無料・非公式のファンメイドツールで、GitHubアカウント <a href="https://github.com/wine-2" rel="noopener">wine-2</a> の個人開発者が開発・公開しています。</p>
+    <h2>1. 運営者および適用範囲</h2>
+    <p>LanePin（以下「本アプリ」）は、League of Legends 向けの無料・非公式ファンメイドツールであり、GitHub アカウント <a href="https://github.com/wine-2" rel="noopener">wine-2</a> の個人開発者が開発・公開しています。本プライバシーポリシーは Windows 版デスクトップアプリおよび本公式サイトに適用されます。</p>
 
     <h2>2. 収集しない情報</h2>
     <ul>
-      <li>アカウント、メールアドレス、Riot ID、パスワード等のサインイン情報</li>
-      <li>氏名、連絡先、支払い情報、端末識別子</li>
-      <li>利用状況の解析、テレメトリ、クラッシュレポートの送信、広告ID（PC内のみの診断ログについては第4章を参照）</li>
-      <li>本アプリ内のCookieや追跡技術。本Webサイトも Cookie・解析ツール・第三者トラッカーを使用しません（言語切替の選択のみブラウザのローカルストレージに保存します）。</li>
+      <li>アカウント情報、サインイン情報、メールアドレス、Riot ID、サモナー名、パスワード</li>
+      <li>氏名、連絡先、支払い情報、端末・ハードウェア識別子</li>
+      <li>利用状況の解析、行動追跡、テレメトリ、クラッシュレポートの外部送信、広告 ID（PC 内のみに保存される診断ログについては第 4 章を参照）</li>
+      <li>本アプリ内および本 Web サイト上の Cookie・第三者トラッカー（本サイトの言語切替のみ、お使いのブラウザの <code>localStorage</code> に保存します）</li>
+      <li>内蔵自動アップデータによる外部サーバーへの定期通信（更新は GitHub Releases からの手動取得、または Microsoft Store 版のストア経由更新のみ）</li>
     </ul>
 
-    <h2>3. ローカルで読み取るデータ</h2>
-    <p>本アプリがゲーム情報を読み取るのは、League of Legends 自身があなたのPC内（<code>127.0.0.1</code>）で提供するサービスからだけです。ゲームやクライアントへ命令を送ることはなく、読み取ったデータを外部サーバー（開発者のサーバーを含む）へ送信することもありません。試合データを受け取るサーバーは運用していません。</p>
-    <h3>3.1 Live Client Data API（試合中）</h3>
-    <p>試合中、本アプリは Riot Games 公式の読み取り専用 <strong>Live Client Data API</strong>（<code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>）を参照します。使用するのは、該当メモを開くためのチャンピオン名とポジション、および1行メモを表示するための試合終了の検知（APIの応答停止）だけです。</p>
-    <h3>3.2 League Client のチャンピオン選択（任意）</h3>
-    <p>設定で任意のピック画面機能をオンにしている場合に限り、PC内の League Client が提供するチャンピオン選択情報（<code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>）を読み取り専用の GET で参照します（ポート番号とローカル用のアクセスキーは、PC内にあるクライアント自身の lockfile から読み取ります）。この応答のうち本アプリが使うのは次の項目だけです。</p>
+    <h2>3. ネットワーク通信およびローカル読み取りデータの全一覧</h2>
+    <p>開発者はユーザーデータや試合データを受け取るサーバーを運用していません。本アプリが行うすべての通信・ローカル参照は以下のとおりです。</p>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">接続先</th>
+          <th scope="col">発生タイミング</th>
+          <th scope="col">目的とデータ取扱い</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>https://127.0.0.1:2999/liveclientdata/allgamedata</code><br>（PC内ローカルのみ）</td>
+          <td>本アプリ起動中かつ League of Legends の試合中（約 2.5 秒間隔でポーリング）。</td>
+          <td>PC 内で稼働する Riot Games 公式・読み取り専用の <strong>Live Client Data API</strong> を参照します。該当メモを開くためのチャンピオン名・ポジション、および試合後1行メモ表示のための試合終了検知にのみ使用し、外部へ送信しません。</td>
+        </tr>
+        <tr>
+          <td><code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code><br>（PC内ローカルのみ・<strong>初期設定オフ</strong>）</td>
+          <td>設定画面で「ピック画面の自動読み取り」を<strong>ユーザーが明示的にオンにした場合のみ</strong>（試合中・デモ表示中は参照しません）。</td>
+          <td>PC 内の League Client に対する読み取り専用 <code>GET</code> 参照です（ポートとローカル認証キーはクライアント自身の <code>lockfile</code> から取得）。取り出すのは自分の <code>championId</code>（選択中／確定）と <code>assignedPosition</code>、およびピック画面に表示済みの相手 <code>championId</code> と <code>assignedPosition</code>（対面判定用）のみです。サモナー名・Riot ID・PUUID・アカウント ID 等の識別子は読み取らず破棄し、表示・保存・ログ出力・外部送信を一切行いません。lockfile のパスワードもファイルやログへ書き込みません。</td>
+        </tr>
+        <tr>
+          <td>ユーザーが入力した公開 HTTPS URL<br>（例：<code>docs.google.com</code> の CSV）</td>
+          <td><strong>ユーザーが明示的に URL を貼り付け</strong>て取り込み／更新を実行したときのみ。</td>
+          <td>厳格な TLS 証明書検証を行う通常の HTTPS <code>GET</code> 通信（非 HTTPS および localhost／ループバック宛ては拒否）で CSV を取得します。個人情報・メモ・試合データは付加しません。アクセス先サーバー（例：Google）には一般的な Web 通信と同様に IP アドレス等が伝わり、各社のプライバシーポリシー（例：<a href="https://policies.google.com/privacy?hl=ja" rel="noopener">Google プライバシーポリシー</a>）が適用されます。取得結果は PC 内にキャッシュされます。</td>
+        </tr>
+        <tr>
+          <td>Data Dragon ／ Riot Web API</td>
+          <td><strong>実行時の通信なし</strong></td>
+          <td>チャンピオン名・ID の静的辞書（Riot の Data Dragon 由来）はアプリ内にオフライン同梱しています。Riot Web API キーは使用せず、<code>*.api.riotgames.com</code> や <code>ddragon.leagueoflegends.com</code> への実行時通信は行いません。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>本アプリはゲームやクライアントへの操作送信、他プロセスのメモリ読み書き、DLL 注入、DirectX 等の描画フック、ゲームファイルの改変を一切行いません。</p>
+
+    <h2>4. あなたが作成するデータ（PC 内のみに保存）</h2>
+    <p>対面メモ・敵対策メモ・自分チャンプメモ、試合後の1行メモ、設定、ショートカット、取り込んだ外部シートのキャッシュは、すべてお使いの PC 内の JSON ファイル（<code>lanepin-data.json</code>）にのみ保存されます。</p>
     <ul>
-      <li>あなた自身の選択中または確定済みのチャンピオンID（<code>championId</code>）、およびあなたに割り当てられたポジション（<code>assignedPosition</code>）</li>
-      <li>相手チームで選択済みとしてピック画面に表示されているチャンピオンID（<code>championId</code>）と割り当てポジション（<code>assignedPosition</code>）。相手のポジションは対面の判定にのみ使い、相手のホバー中の情報は使いません</li>
+      <li><strong>通常デスクトップ版（GitHub Releases / NSIS）：</strong><code>%APPDATA%\com.lanepin.app\</code></li>
+      <li><strong>Microsoft Store 版（MSIX）：</strong><code>%LOCALAPPDATA%\Packages\</code> 配下の本アプリ専用パッケージデータフォルダ（アンインストール時に OS により削除されます）</li>
     </ul>
-    <p>応答に含まれるそれ以外のフィールド（サモナー名、Riot ID、PUUID、アカウントIDなど、あなたや他のプレイヤーの識別子を含む）は、読み取った直後に破棄します。これらを表示・保存・ログ出力・外部送信することはなく、いかなる目的にも使用しません。ローカル用のアクセスキーはこの参照にのみ使い、本アプリのデータファイルや <code>lanepin.log</code> への書き込み、外部への送信は行いません。この機能をオフにすると、本アプリは League Client に一切接続しません。League Client を利用できない場合は、試合開始を待って Live Client Data API だけで動作します。</p>
-    <p>メモリ読み取り、コード注入、DirectX などのグラフィックAPIへのフック、ゲームファイルの改変は行いません。</p>
+    <p>同一フォルダ内にサイズ上限付き（最大 512 KiB）のローカル診断ログ（<code>lanepin.log</code>）を保存します。記録するのはクラッシュ・エラー情報および起動・ショートカット登録状態・ウィンドウ操作・API 状態遷移（解決済みチャンピオン名を含む）などの動作記録のみです。メモ本文、個人情報、サモナー名・Riot ID・PUUID、lockfile 認証情報は記録せず、外部送信もしません。いつでも確認・バックアップ・削除できます。</p>
 
-    <h2>4. あなたが作成するデータ（PC内のみに保存）</h2>
-    <p>個人の対面メモ・チャンピオンメモ（対面メモ、自分チャンプ共通メモ、敵対策共通メモ）、試合後の1行メモ、設定・プリセット、追加したシートURLの一覧は、PC内の本アプリ用データフォルダ（<code>%APPDATA%\com.lanepin.app</code>）にローカルファイル（JSON）として保存され、アップロードされません。データフォルダを開く・削除することで、いつでも閲覧・バックアップ・削除できます。</p>
-    <p>本アプリはPC内の <code>%APPDATA%\com.lanepin.app\lanepin.log</code> にローカルの診断ログを記録します。記録するのは、クラッシュやエラーの情報に加え、起動、ショートカットの登録状態、ウィンドウ操作、APIの状態遷移（解決済みのチャンピオン名を含む <code>MATCH</code> 行）などの動作記録です。メモ、個人情報、サモナー名・Riot ID・PUUID などのプレイヤー識別子、League Client の lockfile の認証情報は記録しません。このログはPC内にのみ保存され（サイズ上限あり）、開発者を含む外部へ送信されることはありません。いつでも削除できます。</p>
+    <h2>5. Microsoft Store・GitHub 経由の配布</h2>
+    <p>Microsoft Store からインストールした場合、ダウンロードやインストールに関する情報は <a href="https://privacy.microsoft.com/ja-jp/privacystatement" rel="noopener">Microsoft プライバシー ステートメント</a> に従い Microsoft が処理することがあります。開発者が受け取るのは全パブリッシャー向けの匿名集計統計のみです。GitHub Releases からのダウンロードについては <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a> が適用されます。</p>
 
-    <h2>5. 公開 Google Sheet ／ JSONパック リーダー</h2>
-    <p>本アプリがインターネットへ通信するのは、<strong>あなたが明示的に</strong>公開Google Sheet（CSV公開）またはJSONパックのURLを入力したとき、およびその更新を指示したときだけです。</p>
-    <ul>
-      <li>入力されたURL（例：Googleのサーバー）へ通常のHTTPS GETリクエストを送り、ファイルを取得します。個人情報・メモ・試合データは一切付加しません。</li>
-      <li>一般的なWeb通信と同様、URLの提供元（例：Google）はIPアドレスや標準的なリクエストヘッダーを受け取ります。その取扱いは提供元のプライバシーポリシー（例：<a href="https://policies.google.com/privacy?hl=ja" rel="noopener">Google プライバシーポリシー</a>）に従います。</li>
-      <li>取得した内容はオフライン表示のためPC内にキャッシュされます。</li>
-    </ul>
-    <p>シートURLを追加しない限り、この機能による通信は発生しません。</p>
+    <h2>6. お子様のプライバシー</h2>
+    <p>本アプリはお子様を含め誰の個人情報も収集しません。</p>
 
-    <h2>6. Microsoft Store での配布</h2>
-    <p>Microsoft Storeからインストールした場合、ダウンロードやインストールに関する情報は <a href="https://privacy.microsoft.com/ja-jp/privacystatement" rel="noopener">Microsoft プライバシー ステートメント</a> に従ってMicrosoftが処理することがあります。開発者がMicrosoftから受け取るのは、全パブリッシャーに提供される匿名の集計統計のみです。</p>
+    <h2>7. 本ポリシーの変更</h2>
+    <p>本ポリシーを改定する場合は、新しい施行日およびバージョン表記とともに本ページへ掲載します。</p>
 
-    <h2>7. お子様について</h2>
-    <p>本アプリは、お子様を含め誰の個人情報も収集しません。</p>
-
-    <h2>8. 改定</h2>
-    <p>本ポリシーを改定する場合は、本ページに新しい施行日とともに掲載します。</p>
-
-    <h2>9. お問い合わせ</h2>
-    <p><a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a> までお寄せください。</p>
+    <h2>8. お問い合わせ</h2>
+    <p>本ポリシーに関するお問い合わせは、メール（<a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a>）または <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a> までご連絡ください。</p>
   </section>
 </main>
 
@@ -143,9 +185,13 @@
       <a href="index.html">Home</a>
       <a href="privacy.html">Privacy Policy</a>
       <a href="terms.html">Terms of Service</a>
+      <a href="support.html">Support</a>
+      <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a>
+      <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">GitHub Issues</a>
     </div>
     <p class="legal">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
-    <p>© 2026 LanePin by wine-2 (independent developer).</p>
+    <p class="legal">LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+    <p class="copy">© 2026 LanePin by wine-2 (independent developer).</p>
   </div>
 </footer>
 </body>

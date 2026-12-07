@@ -1,270 +1,263 @@
-# Microsoft Store Submission Draft — LanePin v0.3.0
+# Microsoft Store Submission Package — LanePin v0.4.1
 
-> Copy-paste draft for Partner Center. English is the primary listing; Japanese (ja-JP) is a second listing.
-> Every claim describes the v0.3.0 build. Only the items in **§7 Open items** remain (public URLs, screenshots, signing).
+> Copy-paste ready submission package for Microsoft Partner Center (Store Policy v7.20 compliant).
+> Verified 100% against the actual **LanePin v0.4.1** codebase (`src/`, `src-tauri/`, `Cargo.toml`, `tauri.conf.json`) and overnight Store/Riot research (`2026-12-08`).
 >
-> **Package type:** the current build (`src-tauri/tauri.conf.json` → `bundle.targets: ["nsis"]`) produces a Win32 **EXE installer (NSIS)**.
-> Submit it as an **"EXE or MSI app"** product in Partner Center. If the build later switches to MSIX, use **§4b** for the `runFullTrust` justification.
+> **Primary Store package type:** **MSIX (`0.4.1.0`)** via Desktop Bridge (`EntryPoint="Windows.FullTrustApplication"`, `rescap:runFullTrust`), uploaded **unsigned** to Partner Center so Microsoft Store signs the package (zero SmartScreen warning for Store users, automatic Store updates, clean package uninstall).
+> GitHub Releases continues to distribute the x64 NSIS installer separately.
 
 ---
 
-## 1. Product identity
+## 1. Product Identity & Package Configuration
 
 | Field | Value |
 |---|---|
-| Reserved name | LanePin |
-| Version | 0.3.0 |
-| Category | Utilities & tools (secondary candidate: Productivity) |
-| Price | Free (no in-app purchases, no ads) |
-| Age rating | Complete the IARC questionnaire: no user interaction with others, no purchases, no user-generated content shared with others, no location, no personal data collection |
-| Privacy policy URL | https://wine-2.github.io/lanepin/privacy.html *(§7)* |
-| Website | https://wine-2.github.io/lanepin/ *(§7)* |
-| Support contact | https://github.com/wine-2/lanepin/issues |
-| Copyright | © 2026 wine-2 |
+| Reserved product name | `LanePin` |
+| MSIX `Identity Version` | `0.4.1.0` *(4-part version; 4th digit **must** be `0`)* |
+| `MinVersion` | `10.0.19041.0` *(Windows 10 version 2004 / build 19041+ and Windows 11)* |
+| Architecture | `x64` |
 | App identifier | `com.lanepin.app` |
+| Category | Utilities & tools *(secondary: Productivity)* |
+| Price | Free (no in-app purchases, no subscriptions, no ads) |
+| Age rating (IARC) | No user-to-user communication, no purchases, no shared user-generated content, no location access, no personal data collection |
+| **Privacy policy URL** *(mandatory §10.5.1)* | `https://wine-2.github.io/lanepin/privacy.html` |
+| Website URL | `https://wine-2.github.io/lanepin/` |
+| Support URL | `https://wine-2.github.io/lanepin/support.html` |
+| Support email | `kukubb13251@gmail.com` |
+| Terms of Service URL | `https://wine-2.github.io/lanepin/terms.html` |
+| Copyright | `© 2026 wine-2` |
+| Languages | English (`en-US`), Japanese (`ja-JP`) |
+| Restricted capability | `runFullTrust` *(see §4)* |
+| Built-in auto-updater | **None** (`tauri-plugin-updater` is not included; Store handles all updates) |
 
-### EXE installer fields (Partner Center → Packages)
-
-| Field | Value |
-|---|---|
-| Package URL | `https://github.com/wine-2/lanepin/releases/download/v0.3.0/<installer>.exe` *(§7 — must be a versioned, HTTPS, direct link to the signed installer)* |
-| Architecture | x64 |
-| Installer type | EXE (NSIS) |
-| Silent install parameters | `/S` |
-| Languages | English, Japanese |
+> **Individual developer account reminder (§10.14):** Register via `https://storedeveloper.microsoft.com` (free individual flow) using legal personal name matching government ID, and avoid corporate-sounding publisher display names. Ensure `Package.appxmanifest` `Identity Name`, `Publisher`, and `PublisherDisplayName` match Partner Center verbatim, and replace all default Tauri/winapp icons to pass WACK Branding validation.
 
 ---
 
-## 2. Store listing — English (en-US)
+## 2. Store Listing — English (`en-US`)
 
-### Product title (display name)
+### Product Title
+`LanePin — Matchup Notes Overlay`
+*(Alternate short title: `LanePin` — never use "Official" or Riot trademarks as the brand prefix.)*
 
-LanePin — Lightweight Matchup Notes Overlay
+### Short Description
+Your own League of Legends matchup and champion notes in a lightweight click-through overlay. No ads, no Overwolf, no login, 100% local storage.
 
-> Alternates if the title is too long for a surface: `LanePin: Matchup Notes Overlay` / `LanePin`
+### Description *(§10.2.4 dependency notice placed in opening paragraph)*
 
-### Short description
+```text
+Requires League of Legends (Riot Games) installed and an active match for optional live matchup detection. Manual notes and Demo mode work without the game running. Microsoft Edge WebView2 Runtime is required.
 
-Your own League of Legends matchup and champion notes in a small overlay. Notes open on the pick screen (optional) and in game, and you can edit them in place. Free, local only, no login.
+LanePin is a lightweight Windows companion for League of Legends players who keep their own matchup notes. Organize notes in three color-coded slots and view the right matchup in a compact, click-through overlay—stored strictly on your PC.
 
-### Description
+WHY LANEPIN
+• No ads — no banners, no paywalls, and no sponsor pop-ups.
+• No Overwolf required — standalone native desktop app (Rust / Tauri 2 + WebView2).
+• No background video or bandwidth drain — zero telemetry and zero external servers.
+• Nothing pops up mid-game — displays only text you wrote (or a public sheet you imported). Never shows match-triggered coaching alerts or enemy cooldown timers.
 
-LanePin is a small overlay for League of Legends players who keep their own matchup notes.
+KEY FEATURES (v0.4.1)
+• Three color-coded note slots — Matchup note (Gold: you vs opponent), Enemy Counterplay (Rose: shared whenever you face that champion), and My Champion (Blue: shared across all games on your pick). Free text with line breaks and an optional 3-line template.
+• Click-through transparent overlay — defaults to the right-middle edge of your primary display (clear of Practice Tool, scoreboard, minimap, and chat) and automatically turns translucent when no notes exist for the current match.
+• Built-in 3-step guide & Demo mode — includes a visual Borderless setup guide and Demo mode so you can test the overlay and post-game prompt without launching the game.
+• Inline editing & 1-click lane swap — unlock the overlay to edit notes in place, adjust opacity, move/resize, or switch among the 5 enemy champions on lane swaps.
+• Display presets — Standard (Always On, 3-slot compact), Minimal (Show on Keypress, matchup only), and Detailed (Always On, all 3 slots expanded).
+• Public Google Sheet (CSV) & JSON note packs — optionally import a public sheet you have permission to use with column preview (read-only, with author and patch labels), or export/import your own notes as JSON. Nothing is bundled.
+• Post-game one-line note — when a match ends, record one takeaway for that matchup directly to your local file.
+• Automatic live matchup detection — reads Riot Games' official, read-only Live Client Data API on your own PC (127.0.0.1:2999). Optional pick-screen detection is disabled by default and opt-in in Settings.
 
-Write notes for each matchup, for your own champion, and for the champions you play against. LanePin opens the matching note on the pick screen (optional) and when the game starts, in a slim click-through overlay. Press Ctrl+Shift+2 to edit it in place. When the game ends, add one line about what you learned.
-
-NEW IN 0.3.0
-• Notes on the pick screen — during champion select, LanePin can open notes for your pick and for enemy champions already shown on screen. Optional; turn it off in Settings. If it is unavailable, LanePin waits for the game to start.
-• New default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3 — show or hide the overlay, edit and move it, and switch note slots. To change a key, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app already uses it.
-• Windows 11 style interface — Segoe UI Variable text, a neutral dark palette, and a single header row. The overlay shows only the champion names and your note while you play.
-
-ALSO INCLUDED
-• Three note slots — Matchup note (you vs them), My champion note, and Champion-you-face note. Any length, line breaks allowed, optional 3-line template.
-• Edit on the overlay — Ctrl+Shift+2 unlocks it; Ctrl+Enter or Ctrl+Shift+2 saves and returns it to click-through.
-• Display presets — Standard (Pin, matchup and my champion), Minimal (Peek, matchup only), Detailed (Pin, all three). Text size, opacity and hotkeys can be changed.
-• Pin / Peek modes — keep notes visible, or show them only when you press Ctrl+Shift+1. Borderless mode and second monitor supported.
-• Public sheet reader — optionally load a public Google Sheet (CSV) or JSON pack a community author published, shown read-only with the author's name and patch label. Nothing is bundled.
-• Post-game note — one line after each game, saved locally.
-• Automatic matchup detection — uses Riot's official, read-only Live Client Data API on your own PC (127.0.0.1:2999). Switch the matchup manually with one click.
-• Demo mode — try the overlay without launching the game.
+SYSTEM & DISPLAY REQUIREMENTS
+• 64-bit Windows 10 (build 19041+) or Windows 11 (recommended)
+• Microsoft Edge WebView2 Runtime
+• Set League of Legends Video Mode to Borderless or Windowed (exclusive fullscreen hides desktop overlays by Windows design). Second monitors are also supported.
 
 PRIVATE AND LOCAL
-• Native Rust/Tauri app. No other platform required.
-• No memory reading, no DirectX hooks, no game-file changes.
-• The optional pick-screen feature extracts only your champion and position, and the champion and assigned position of enemy champions already picked and shown on screen (the enemy position is used only to find your lane opponent). All other data, including player names and Riot IDs, is discarded without being displayed, saved, logged or sent.
-• No account, no login, no ads, no trackers. Your notes stay on your PC.
-• Free.
-
-LanePin shows only notes you (or an author you chose) wrote. It does not provide in-game advice.
+• No account, no login, no ads, no analytics, no telemetry.
+• All notes and settings are saved locally as JSON inside the app's local data folder.
+• No game memory reading, no DLL injection, no DirectX hooks, no game-file modifications, and no input automation.
 
 LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-### What's new in this version
+LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+```
 
-0.3.0 — Optional notes on the pick screen, new default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3 with key recording in Settings, independent hotkey registration with conflict display, and a Windows 11 style interface.
+### What's New in This Version (`0.4.1`)
+`v0.4.1 — Modern Hextech Deep Navy UI with 3 semantic color anchors, automatic right-middle overlay placement, auto-translucent empty-note overlay, built-in 3-step setup guide, and Conflict-Avoid shortcut keyset (Ctrl+Alt+1/2/3).`
 
-### Product features (bullet list field, max 20)
+### Product Features *(max 20)*
+- Three color-coded note slots: Matchup (Gold), Enemy Counterplay (Rose), My Champion (Blue)
+- Click-through transparent overlay placed along the right-middle edge by default
+- Auto-translucent overlay when no notes are saved for the current matchup
+- Built-in 3-step first-run guide (Borderless setup, 3 slots, shortcuts)
+- Demo mode to test overlay and post-game prompt without launching League of Legends
+- Edit notes, adjust opacity, and switch lane-swap opponents directly on the overlay
+- Three display presets: Standard, Minimal, Detailed (Always On / Show on Keypress)
+- Instant Japanese (Hiragana/Katakana) and English champion search
+- Read-only public Google Sheet (CSV) importer with column mapping preview
+- Local JSON note pack export and import
+- Post-game one-line note prompt saved locally
+- Automatic matchup detection via Riot's official local Live Client Data API (127.0.0.1:2999)
+- Optional pick-screen auto-detection (disabled by default, read-only local)
+- No ads, no Overwolf, no account, no telemetry, 100% local JSON storage
 
-- Free-text matchup notes with line breaks and an optional 3-line template
-- Three note slots: Matchup, My champion, Champion you face
-- Optional notes on the pick screen (champion select)
-- Edit notes directly on the overlay (Ctrl+Shift+2 to edit, Ctrl+Enter to save)
-- Default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3, recorded by pressing the key in Settings
-- Three display presets: Standard, Minimal, Detailed
-- Pin / Peek overlay modes
-- Adjustable text size and opacity
-- Windows 11 style interface
-- Read-only public Google Sheet (CSV) / JSON pack reader with author credit
-- One-line post-game note saved locally
-- Automatic matchup detection via the official read-only Live Client Data API
-- Demo mode to try the overlay without launching the game
-- Click-through transparent overlay, Borderless and second-monitor support
-- No account, no ads, no trackers, 100% local data
-
-### Search terms (max 7)
-
-1. League of Legends notes
-2. matchup notes
-3. LoL overlay
-4. lightweight overlay
-5. game notes
-6. champion select notes
-7. champion notes
+### Search Terms *(max 7)*
+1. `League of Legends notes`
+2. `matchup notes`
+3. `LoL overlay`
+4. `lightweight overlay`
+5. `game notes`
+6. `champion notes`
+7. `local notes`
 
 ---
 
-## 3. ストア掲載情報 — 日本語 (ja-JP)
+## 3. Store Listing — Japanese (`ja-JP`)
 
 ### 製品名
-
-LanePin — 対面メモ オーバーレイ
+`LanePin — 対面メモ オーバーレイ`
 
 ### 短い説明
+League of Legends の対面メモ・敵対策・自分チャンプメモを3色で整理し、軽量なクリック透過オーバーレイに表示。広告なし・Overwolf不要・ログイン不要・完全ローカル保存。
 
-League of Legends の自分の対面メモとチャンピオンメモを小さなオーバーレイに表示します。ピック画面（任意）と試合中に該当メモが開き、その場で書き直せます。無料、PC内保存、ログイン不要。
+### 説明 *(§10.2.4 依存関係開示を冒頭に明記)*
 
-### 説明
+```text
+試合中の自動対面検出には League of Legends（Riot Games）のインストールおよび試合の開始が必要です。手動でのメモ作成・閲覧およびデモ表示はゲーム未起動でも動作します。Microsoft Edge WebView2 Runtime が必要です。
 
-LanePin は、自分の対面メモを書きためている League of Legends プレイヤー向けの小さなオーバーレイです。
+LanePin は、自分の対面メモを書きためている League of Legends プレイヤー向けの軽量 Windows アプリです。対面メモ・敵対策・自分チャンプの3枠を3色アンカーで整理し、試合中はクリック透過のコンパクトなオーバーレイに自動表示します。データはすべてお使いの PC 内に保存されます。
 
-対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを書いておけます。ピック画面（任意）と試合開始時に、該当するメモをクリック透過のオーバーレイに表示します。Ctrl+Shift+2 を押すとその場で書き直せます。試合が終わったら、気づいたことを1行追記できます。
+LanePin の特徴
+・広告ゼロ — バナー広告、有料課金、クライアント内のスポンサー表示は一切ありません。
+・Overwolf 不要 — Rust（Tauri 2）+ Microsoft WebView2 で動く単体デスクトップアプリです。
+・常駐負荷・動画広告なし — バックグラウンド通信や解析テレメトリは一切ありません。
+・試合中の邪魔な通知なし — 表示するのはあなたが書いたメモ（または取り込んだ公開シート）だけ。自動助言や敵スキルタイマーは搭載していません。
 
-0.3.0 の変更点
-・ピック画面でメモを表示：チャンピオン選択中、自分のピックと画面に表示済みの相手チャンピオンのメモを開けます。任意の機能で、設定からオフにできます。使えない場合は試合開始を待って動作します。
-・初期ショートカットを Ctrl+Shift+1／Ctrl+Shift+2／Ctrl+Shift+3 に変更：オーバーレイの表示切替、編集・移動、メモ枠の切替。変更するときは設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。
-・Windows 11 に合わせた画面：Segoe UI Variable と落ち着いたダーク配色、1段にまとめたヘッダー。プレイ中のオーバーレイはチャンピオン名とメモ本文だけを表示します。
+主な機能（v0.4.1）
+・3色アンカーの3枠メモ — 対面メモ（ゴールド）、敵対策共通メモ（ローズ）、自分チャンプ共通メモ（ブルー）。改行自由、3行テンプレート挿入対応。
+・右中段の初期配置 ＆ 未登録時の自動半透明 — プラクティスツール・スコアボード・ミニマップ・チャットを避けて配置し、メモ未登録の試合では自動で半透明になります。
+・3ステップ初回ガイド ＆ デモ表示 — ボーダーレス設定の図解ガイドを内蔵。LoL を起動せずにオーバーレイと試合後メモを試せるデモ表示も搭載。
+・オーバーレイ上で直接編集 ＆ 1クリック対面切替 — ロック解除でメモ追記、不透明度調整、レーンスワップ時の敵チャンプ切替、移動・リサイズが可能。
+・表示プリセット — 標準（常時表示・3枠コンパクト）、最小（キー押下時のみ・対面のみ）、詳細（常時表示・3枠すべて）。
+・公開 Google スプレッドシート（CSV）＆ JSON パック — 利用許可のある公開シートを列マッピング付きで閲覧専用インポート可能。自分のメモも JSON で書き出し・取り込みできます。
+・試合後の1行メモ — 試合終了時の小さな入力欄から学びを1行追記し、次回へ反映。
+・自動対面検出 — PC 内で動く Riot 公式・読み取り専用の Live Client Data API（127.0.0.1:2999）を使用。任意のピック画面自動読み取りは初期設定オフ（設定から任意で有効化）。
 
-そのほかの機能
-・3種類のメモ：対面メモ（自分 vs 相手）、自分のチャンピオンのメモ、相手チャンピオンのメモ。改行も自由に使え、3行テンプレートも挿入できます。
-・オーバーレイ上で編集：Ctrl+Shift+2 で編集モード。Ctrl+Enter か Ctrl+Shift+2 で保存し、クリック透過に戻ります。
-・表示プリセット：標準（Pin、対面と自分のチャンピオン）、最小（Peek、対面のみ）、詳細（Pin、3種類すべて）。文字サイズ、透過度、ショートカットも変更できます。
-・Pin／Peek：常に表示するか、Ctrl+Shift+1 を押したときだけ表示するかを選べます。ボーダーレス表示とセカンドモニターに対応。
-・公開シートの読み込み：著者が公開している Google Sheet（CSV）や JSON パックを任意で読み込み、著者名とパッチ表記を付けて閲覧専用で表示します。同梱はしません。
-・試合後の1行メモ：試合ごとに1行、PC内に保存します。
-・対面の自動検出：PC内で動く Riot 公式の読み取り専用 Live Client Data API（127.0.0.1:2999）を使います。対面は1クリックで手動切替もできます。
-・デモモード：LoL を起動せずにオーバーレイを試せます。
+動作要件・画面設定
+・64-bit Windows 10（build 19041 以降）または Windows 11（推奨）
+・Microsoft Edge WebView2 Runtime
+・LoL のビデオ設定を「ボーダーレス」または「ウィンドウ」にしてください（排他フルスクリーンでは Windows の仕様上オーバーレイが前面に出ません）。セカンドモニターにも対応。
 
-PC内で完結
-・Rust/Tauri 製のネイティブアプリで、他のプラットフォームは不要です。
-・メモリ読み取り、DirectXフック、ゲームファイルの改変は行いません。
-・任意のピック画面機能が取り出すのは、自分のチャンピオンとポジション、および選択済みとして画面に表示されている相手チャンピオンとその割り当てポジション（対面の判定にのみ使用）だけです。プレイヤー名や Riot ID などそれ以外の情報は破棄し、表示・保存・ログ出力・外部送信は行いません。
-・アカウント、ログイン、広告、トラッカーはありません。メモはPC内に保存されます。
-・無料。
-
-LanePin が表示するのは、あなた（またはあなたが選んだ著者）が書いたメモのみで、試合中の助言機能はありません。
+プライバシーと安全性
+・アカウント登録・ログイン・広告・アクセス解析・外部送信はありません。
+・メモと設定は PC 内の専用データフォルダに JSON ファイルとしてのみ保存されます。
+・ゲームメモリの読み取り、DLL 注入、DirectX フック、ゲームファイル改変、操作自動化は一切行いません。
 
 LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-### このバージョンの新機能
+LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+```
 
-0.3.0 — ピック画面でのメモ表示（任意）、初期ショートカット Ctrl+Shift+1／Ctrl+Shift+2／Ctrl+Shift+3 と設定画面でのキー録音、ショートカットの個別登録と競合表示、Windows 11 に合わせた画面デザインに対応しました。
+### このバージョンの新機能 (`0.4.1`)
+`v0.4.1 — モダン・ヘクステック濃紺UIと3色アンカー、右中段の初期配置、メモ未登録時の自動半透明、3ステップ初回ガイド、競合回避ショートカット（Ctrl+Alt+1/2/3）を搭載しました。`
 
-### 検索キーワード（最大7）
-
-1. LoL メモ
-2. 対面メモ
-3. League of Legends
-4. オーバーレイ
-5. 軽量
-6. ピック画面
-7. ゲームメモ
-
----
-
-## 4. Notes for certification (reviewer-facing, English)
-
-> Paste into Partner Center → Submission options → "Notes for certification".
-
-LanePin is a Win32 desktop app (Tauri 2.x: Rust + WebView2), distributed as a signed NSIS EXE installer (silent install: `/S`). It displays the user's own text notes in a small overlay window while they play League of Legends. No account or login is required, so no test credentials are needed.
-
-**How to test without the game (about 1 minute)**
-
-1. Launch LanePin. The main window opens.
-2. Click the **demo** button in the main window. A simulated matchup starts and the transparent overlay appears with notes for that matchup.
-3. Press **Ctrl+Shift+2** to unlock the overlay, type into the note, then press **Ctrl+Enter** (or Ctrl+Shift+2) to save. The overlay returns to click-through. **Ctrl+Shift+1** shows or hides the overlay and **Ctrl+Shift+3** switches note slots.
-4. In Settings, switch between the display presets (Standard / Minimal / Detailed) and see the overlay update. The hotkey fields accept a new key when clicked. The **About** section in Settings shows the Riot Games disclaimer.
-5. End the demo. The post-game one-line prompt appears.
-
-The optional pick-screen feature needs a running League Client in champion select and cannot be shown in demo mode. When the League Client is not running, LanePin makes no request to it.
-
-**Why a full-trust Win32 process is needed**
-
-1. **Local loopback connections.** League of Legends itself serves Riot Games' official, read-only Live Client Data API on `https://127.0.0.1:2999` while a game is running. LanePin polls one endpoint (`/liveclientdata/allgamedata`, read-only GET, every ~2.5 s) to know which matchup note to display. If the user turns on the optional pick-screen feature, LanePin also sends read-only GET requests to one League Client endpoint on the loopback address (`https://127.0.0.1:<port>/lol-champ-select/v1/session`; the port and local credentials come from the client's own lockfile). From the response LanePin extracts only the user's own `championId` / `assignedPosition` and the `championId` / `assignedPosition` of enemy champions already picked and shown on screen (the enemy position is used only for lane matching); all other fields, including player names and account identifiers, are discarded without being displayed, saved, logged or sent. LanePin does not open any listening port and does not connect to any other local service.
-2. **Click-through transparent overlay window.** The overlay is a separate always-on-top, transparent, frameless window that can ignore mouse input so clicks pass through to the window underneath, keeping notes visible over a borderless game window. Global hotkeys (default `Ctrl+Shift+1` show/hide, `Ctrl+Shift+2` edit/lock, `Ctrl+Shift+3` switch note slot; user-configurable) are each registered independently through the standard Windows hotkey API.
-
-LanePin does **not** read or write other processes' memory, inject DLLs, hook DirectX or any graphics API, install drivers or services, or modify game files.
-
-**Certificate handling for loopback endpoints (scoped exception)**
-
-The Live Client Data API and the League Client's local API are served over HTTPS with self-signed certificates. LanePin uses a **dedicated** `reqwest` HTTP client that accepts those self-signed certificates. This client is used **only** for the fixed loopback URLs `https://127.0.0.1:2999/liveclientdata/allgamedata` and `https://127.0.0.1:<port>/lol-champ-select/v1/session`.
-
-- The HTTP client for the optional, user-entered public Google Sheet / JSON pack URLs is a **completely separate** instance with full, strict TLS certificate validation. It accepts only `https://` URLs and rejects localhost / loopback hosts.
-- LanePin does **not** install, add, or modify any certificate in the Windows certificate store.
-- LanePin does not intercept, proxy, or decrypt any other traffic.
-
-**Network usage summary**
-
-- `https://127.0.0.1:2999` — local, read-only (game data stays on the device).
-- `https://127.0.0.1:<port>/lol-champ-select/v1/session` — local, read-only, only when the optional pick-screen feature is on (data stays on the device).
-- User-entered public Google Sheet (CSV) / JSON URLs — HTTPS GET only, only when the user adds or refreshes a sheet.
-- No telemetry, no ads, no analytics, no backend server. A local diagnostic log `%APPDATA%\com.lanepin.app\lanepin.log` (size-capped) records crashes/errors and operational events such as startup, hotkey registration status, window operations and API state changes (including `MATCH` lines with resolved champion names). It never contains player identifiers or lockfile credentials and is never uploaded.
-
-**Third-party / trademark notice**
-
-LanePin is an unofficial fan tool. It displays the Riot Games "Legal Jibber Jabber" disclaimer in this listing, on every page of the website, and in the app's About section (Settings tab). Riot Developer Portal product registration: see `docs/RIOT_PORTAL_APPLICATION.md` (status listed in §7).
-
-### 4b. If submitted as MSIX instead — `runFullTrust` justification
-
-> Use this paragraph only if the package type changes to MSIX.
-
-LanePin is a Win32 desktop application packaged with the Desktop Bridge and declares `runFullTrust` as its only restricted capability. Full trust is required because (1) packaged AppContainer apps are blocked from loopback connections by default, and LanePin must read the game's local, read-only Live Client Data API at `https://127.0.0.1:2999` (and, when the user enables the optional pick-screen feature, the League Client's local champion select endpoint); and (2) the click-through transparent always-on-top overlay window and global hotkeys use Win32 window and hotkey APIs that require a full-trust desktop process.
+### 検索キーワード *(最大7)*
+1. `LoL メモ`
+2. `対面メモ`
+3. `League of Legends`
+4. `オーバーレイ`
+5. `軽量`
+6. `チャンピオン メモ`
+7. `ゲームメモ`
 
 ---
 
-## 5. 審査担当者向けメモ（日本語訳・社内確認用）
+## 4. `runFullTrust` Justification (Partner Center → Submission Options → Restricted Capabilities)
 
-> Partner Center には英語版（第4章）を貼り付けます。以下は内容確認用の日本語訳です。
+> Paste this verbatim into the `runFullTrust` explanation box when submitting the MSIX package.
 
-- LanePin は Tauri 2.x（Rust + WebView2）製の Win32 デスクトップアプリで、署名済み NSIS インストーラー（サイレントインストール `/S`）で配布します。プレイ中に自分のテキストメモを小さなオーバーレイに表示します。ログイン不要のため、テスト用アカウントはありません。
-- **ゲームなしでのテスト方法（約1分）**
-  1. LanePin を起動（メイン画面が開く）。
-  2. メイン画面の**デモ**ボタンをクリック → 仮想の対面が始まり、透明オーバーレイにメモが表示される。
-  3. **Ctrl+Shift+2** で編集モード → メモを入力 → **Ctrl+Enter**（または Ctrl+Shift+2）で保存し、クリック透過に戻る。**Ctrl+Shift+1** で表示切替、**Ctrl+Shift+3** でメモ枠切替。
-  4. 設定で表示プリセット（標準／最小／詳細）を切り替えて表示の変化を確認。ショートカット欄はクリックしてキーを押すと変更できる。設定内の **About** に Riot 免責文が表示される。
-  5. デモを終了 → 試合後の1行メモが表示される。
-  - 任意のピック画面機能は、起動中の League Client でチャンピオン選択に入っている必要があるため、デモでは確認できない。League Client が起動していなければ、本アプリはそこへ一切リクエストしない。
-- **フルトラストの Win32 プロセスが必要な理由**
-  1. **`127.0.0.1:2999` へのローカル ループバック通信**：試合中、League of Legends 本体が Riot 公式の読み取り専用 Live Client Data API を `https://127.0.0.1:2999` で提供します。表示するメモを決めるため、1つのエンドポイント（`/liveclientdata/allgamedata`）へ約2.5秒ごとに読み取り専用の GET を送ります。任意のピック画面機能をオンにした場合は、League Client の1つのエンドポイント（`https://127.0.0.1:<port>/lol-champ-select/v1/session`。ポートとローカル認証情報はクライアント自身の lockfile から取得）にも読み取り専用の GET を送り、応答から自分の `championId`／`assignedPosition` と、選択済みとして画面に表示されている相手の `championId`／`assignedPosition`（対面の判定にのみ使用）だけを取り出します。プレイヤー名やアカウントの識別子を含むそれ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信は行いません。待ち受けポートは開かず、他のローカルサービスにも接続しません。
-  2. **クリック透過の透明オーバーレイ**：常に最前面・透明・枠なしの独立ウィンドウで、マウス入力を無視して下のウィンドウへクリックを透過させ、ボーダーレスのゲーム画面上にメモを表示します。グローバルホットキー（初期設定 表示切替=`Ctrl+Shift+1`、編集・固定=`Ctrl+Shift+2`、メモ枠切替=`Ctrl+Shift+3`。変更可）は、標準の Windows ホットキー API で1つずつ独立して登録します。
-  - 他プロセスのメモリ読み書き、DLL注入、DirectX 等のグラフィックAPIフック、ドライバ・サービスのインストール、ゲームファイル改変は一切行いません。
-- **ループバック先の証明書の扱い（限定的な例外）**：Live Client Data API と League Client のローカルAPIは自己署名証明書の HTTPS で提供されます。この自己署名証明書を許可するのは、固定URL `https://127.0.0.1:2999/liveclientdata/allgamedata` と `https://127.0.0.1:<port>/lol-champ-select/v1/session` 専用の `reqwest` クライアントだけです。
-  - ユーザーが入力した公開 Google Sheet / JSON の URL を取得するクライアントは**完全に別インスタンス**で、厳格な証明書検証を行い、`https://` 以外と localhost / ループバック宛てを拒否します。
-  - Windows の証明書ストアへの証明書の追加・変更は一切行いません。
-  - 他の通信の傍受・プロキシ・復号は行いません。
-- **通信の一覧**：`127.0.0.1:2999`（ローカル・読み取り専用）／`127.0.0.1:<port>/lol-champ-select/v1/session`（ローカル・読み取り専用、任意機能がオンのときのみ）／ユーザー入力の公開シートURL（HTTPS GET、追加・更新時のみ）。テレメトリ・広告・解析・バックエンドサーバーはありません。ローカルの診断ログ `%APPDATA%\com.lanepin.app\lanepin.log`（サイズ上限あり）に、クラッシュ・エラーと、起動・ショートカット登録状態・ウィンドウ操作・API状態遷移（解決済みチャンピオン名を含む `MATCH` 行）などを記録します。プレイヤー識別子や lockfile の認証情報は記録せず、外部送信もしません。
+```text
+LanePin is a desktop application built with Tauri 2 (Rust + Microsoft Edge WebView2) and packaged as MSIX via the Desktop Bridge. Like other Win32 desktop apps, its main executable runs as a full-trust process (EntryPoint="Windows.FullTrustApplication"), which requires the runFullTrust capability. It cannot run inside an AppContainer.
 
----
+Why full trust is required:
+1. Win32 + WebView2 host: The main binary is a Win32 executable that hosts Microsoft Edge WebView2 and manages multiple native desktop windows (main editor, transparent overlay, and post-game quick note). These Win32 windowing APIs are not available in an AppContainer.
+2. Click-through transparent overlay: The overlay window stays on top of a Borderless game window and ignores mouse input when locked so clicks pass through cleanly to the game underneath (standard Win32 window styles: WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST).
+3. Localhost loopback game data (read-only): While a League of Legends match is running, the game client itself exposes Riot Games' official, documented local HTTPS API on the user's own PC (https://127.0.0.1:2999/liveclientdata/allgamedata). AppContainer isolation blocks loopback access by default. LanePin sends read-only GET requests solely to this local endpoint (~every 2.5 s) to display the matching matchup note and detect match end.
+   (If the user explicitly opts in under Settings—disabled by default—LanePin also sends read-only GET requests to the local League Client's champion select endpoint on 127.0.0.1:<port>/lol-champ-select/v1/session using the client's local lockfile to read only visible champion IDs and lane position; all player identifiers are discarded immediately.)
+   [NOTE TO PUBLISHER BEFORE SUBMITTING: Delete the parenthetical above if LCU is feature-flagged off in the Store build.]
+4. Standard global hotkeys (optional): Up to three user-configurable shortcuts (default Ctrl+Shift+1 / 2 / 3) are registered independently through the standard Windows hotkey API (RegisterHotKey). No low-level keyboard hook (WH_KEYBOARD_LL) is used.
 
-## 6. Screenshots / assets
+What the app does NOT do:
+- It does not read or write the memory of any other process, inject DLLs or code, hook DirectX or any graphics API, or modify game files.
+- It does not install drivers, background services, or secondary software, and does not enable auto-start by default.
+- It does not collect personal data, require an account or login, display ads, or send telemetry/analytics to any server.
+- It never records keystrokes or intercepts input.
+- It has no built-in auto-updater; all updates are delivered strictly through the Microsoft Store.
+- All user notes (lanepin-data.json) and size-capped local diagnostic logs (lanepin.log, max 512 KiB, no player identifiers) stay inside the app's MSIX package data folder and are cleanly removed when the user uninstalls the app.
 
-Required by Partner Center (desktop): at least 1, recommended 4+ at **1920×1080** (PNG). Suggested set — the same scenes as `docs/img/` on the website (see `docs/img/README.md`):
-
-1. Overlay in Pin mode over a game screen (Standard preset)
-2. Overlay in edit mode (Ctrl+Shift+2), editing a free-text note
-3. Champion select with the matchup note shown (optional pick-screen feature; crop so no player names are visible)
-4. Settings → display presets (Standard / Minimal / Detailed) and the hotkey fields (Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3)
-5. Post-game one-line prompt
-
-Also needed: Store logo (1:1, 300×300 minimum) and app icons (already in `src-tauri/icons/`).
+Loopback TLS handling:
+- Only the dedicated local loopback HTTP client (strictly hardcoded to 127.0.0.1) handles Riot's local self-signed/Riot-root HTTPS certificate. [Update to note Riot root certificate pinning (riotgames.pem) once the MSIX TLS PR is merged.]
+- External user-entered public Google Sheet / CSV URLs use a completely separate HTTP client with full strict TLS certificate validation that enforces HTTPS and rejects all localhost/loopback addresses.
+- LanePin never modifies the Windows certificate store.
+```
 
 ---
 
-## 7. Open items (fill before submitting)
+## 5. Notes for Certification (Partner Center → Submission Options)
 
-- [ ] **Public URLs:** `docs/` is live on GitHub Pages / Cloudflare Pages and these open without login: website `https://wine-2.github.io/lanepin/`, privacy `…/privacy.html`, terms `…/terms.html`. If the domain differs, replace it in §1 and in `RIOT_PORTAL_APPLICATION.md`.
-- [ ] **Installer URL:** v0.3.0 is published on GitHub Releases; paste the versioned direct `.exe` link into §1 "Package URL".
-- [ ] **Code signing:** the NSIS installer is signed with a certificate from a CA trusted by Windows (required for EXE/MSI Store submissions).
-- [ ] **Store screenshots:** capture the 5 scenes in §6 at 1920×1080 from the v0.3.0 build, plus the 300×300 Store logo.
-- [ ] **Riot Developer Portal:** registration submitted; note the status / product ID here: `________`.
-- [ ] Screenshots contain no third-party sheet content without the author's permission, and no summoner names or Riot IDs (Streamer Mode on for champion select captures).
-- [ ] The demo button label in the v0.3.0 UI is checked; add the exact EN / JP labels to §4 and §5 if reviewers need them.
+> Paste this verbatim into **"Notes for certification"**. Replace `<DEMO_VIDEO_URL>` with a short unlisted video URL showing LanePin running alongside a live match before submission.
+
+```text
+LanePin requires League of Legends (Riot Games) to detect live matches automatically, and Microsoft Edge WebView2 Runtime to render its UI. No account or test credentials are needed.
+
+HOW TO TEST WITHOUT LEAGUE OF LEGENDS (~1 minute):
+1. Launch LanePin. On first run, a 3-step onboarding guide appears (Borderless setup, 3 note slots, shortcuts). You can step through it or click Skip, and reopen it anytime via the "Guide" button (JP: "使い方") in the header.
+2. In the top header, click the "Demo" button (JP: "デモ表示") — or open Settings > "Demo" and click "Demo". This loads a bundled simulated match (default: Renekton vs Sett) and opens the transparent overlay window.
+3. Click "Edit Mode" / press Ctrl+Shift+2 to unlock the overlay: you can switch among the 5 simulated enemy champions, type into the note, adjust opacity, move/resize the window, and lock it again to return to click-through.
+4. Open the "Settings" tab to test Display Presets (Standard / Minimal / Detailed), Opacity slider, Shortcut keysets (Standard / Avoid Conflicts), and view the Riot Games disclaimer under "About".
+5. Click "End Demo" (JP: "デモ終了") in the header to trigger the post-game one-line note prompt.
+
+Live match video demonstration: <DEMO_VIDEO_URL>
+
+NETWORK ACTIVITY SUMMARY:
+- Localhost only: https://127.0.0.1:2999/liveclientdata/allgamedata (Riot Games official Live Client Data API, read-only GET while a match is running).
+- Optional localhost only (OFF by default): https://127.0.0.1:<port>/lol-champ-select/v1/session — never contacted unless the user explicitly enables "Champ Select auto-detection" in Settings.
+- External internet (user-initiated only): HTTPS GET strictly to a public Google Sheet / CSV URL only when the user pastes a URL and clicks Import/Refresh in the Sheets tab.
+- Zero Riot Web API calls, zero Data Dragon runtime calls (champion list is bundled statically), zero telemetry/analytics, zero ads, and zero built-in auto-updater (updates are delivered exclusively via Microsoft Store).
+
+DATA & UNINSTALL:
+All notes (lanepin-data.json) and size-capped local logs (lanepin.log, max 512 KiB, zero player identifiers) stay inside the app's local package data folder and are removed on uninstall.
+
+THIRD-PARTY / TRADEMARK COMPLIANCE:
+LanePin is an unofficial fan tool displaying both Riot Games' General Policies disclaimer and Legal Jibber Jabber §6 notice in this listing, on every page of https://wine-2.github.io/lanepin/, and inside the app's Settings > About section. Riot Developer Portal registration status: see docs/RIOT_PORTAL_APPLICATION.md.
+```
+
+---
+
+## 6. Store Screenshots & Assets Checklist
+
+Partner Center desktop requirements: 1–10 PNG screenshots (1920×1080 recommended) + Store logos/tiles (no default Tauri/winapp icons remaining!).
+
+Already captured from v0.4.1 in `docs/img/` (clean, zero player names, zero Riot splash art, zero third-party sheets):
+1. `docs/img/main-matchup-3slots.png` — Main editor with 3-color semantic anchors
+2. `docs/img/overlay-locked-compact.png` — Click-through compact 3-slot overlay
+3. `docs/img/overlay-edit.png` — Unlocked overlay edit mode + 1-click lane swap
+4. `docs/img/tutorial-step1.png` — 3-step onboarding guide (Borderless & placement diagram)
+5. `docs/img/settings-presets-opacity.png` — Settings (presets, opacity, opt-in champ select OFF, shortcut keysets)
+6. `docs/img/sheets-preview.png` — Public CSV sheet import with column mapping preview
+
+> For Partner Center upload, export 1920×1080 canvas composites (or capture full 1920×1080 scenes with Practice Tool Borderless + overlay) using these exact scenes, ensuring no Riot logos or champion art dominate the Store graphics (§10.1.1 / §11.2).
+
+---
+
+## 7. Pre-Submission Landmine Checklist (Top 10)
+
+- [ ] **1. Riot Developer Portal registration + LP disclaimers:** Submit `docs/RIOT_PORTAL_APPLICATION.md`; confirm `https://wine-2.github.io/lanepin/`, `/privacy.html`, `/terms.html`, `/support.html` return HTTP 200 with both Riot disclaimers and `kukubb13251@gmail.com`.
+- [ ] **2. Zero enemy CD / flash timer UI verified:** Confirmed clean in v0.4.1 codebase audit (2026-12-08).
+- [ ] **3. Privacy Policy URL entered in Partner Center (§10.5.1):** `https://wine-2.github.io/lanepin/privacy.html`.
+- [ ] **4. LoL dependency disclosure at top of Store Description (§10.2.4):** Included in §2 & §3 above.
+- [ ] **5. `runFullTrust` explanation + `Notes for certification` (Demo mode + video URL):** Included in §4 & §5 above; record short live-match video and replace `<DEMO_VIDEO_URL>`.
+- [ ] **6. MSIX manifest identity & version:** `Identity Name` / `Publisher` / `PublisherDisplayName` match Partner Center; `Version="0.4.1.0"`; `MinVersion="10.0.19041.0"`; all Store tile/logo assets replaced (WACK pass).
+- [ ] **7. No Tauri updater + WebView2 startup check:** Confirmed zero `tauri-plugin-updater` in `Cargo.toml`; verify startup `GetAvailableCoreWebView2BrowserVersionString` check in MSIX packaging PR.
+- [ ] **8. Store artwork compliance (§10.1.1 / §11.2):** No Riot logos, no champion splash art as Store hero, no "Official" in title/copy.
+- [ ] **9. `127.0.0.1:2999` TLS pinning (`riotgames.pem`) & LCU decision:** Confirm whether Store/Riot release binary keeps opt-in LCU or disables it via feature flag (see Decision Memo in `docs/RIOT_PORTAL_APPLICATION.md`), and verify `riotgames.pem` pinning on Windows Practice Tool before final MSIX upload.
+- [ ] **10. Individual Partner Center account:** Registered via `storedeveloper.microsoft.com` with legal personal name matching ID and non-company publisher display name.
