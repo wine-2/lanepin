@@ -176,6 +176,7 @@ export interface Messages {
   btnChangeShortcut: string;
   btnClearShortcut: string;
   shortcutRecordingPrompt: string;
+  shortcutRecordingPreparing: string;
   shortcutStatusActive: string;
   shortcutStatusConflict: string;
   shortcutStatusUnset: string;
@@ -420,6 +421,7 @@ export const MESSAGES: Record<Language, Messages> = {
     btnChangeShortcut: 'キー変更',
     btnClearShortcut: '解除',
     shortcutRecordingPrompt: 'キーを入力・Escで取消',
+    shortcutRecordingPreparing: 'キー入力を準備中…',
     shortcutStatusActive: '有効',
     shortcutStatusConflict: '他アプリと競合中',
     shortcutStatusUnset: '未設定',
@@ -657,6 +659,7 @@ export const MESSAGES: Record<Language, Messages> = {
     btnChangeShortcut: 'Change',
     btnClearShortcut: 'Clear',
     shortcutRecordingPrompt: 'Press a key, Esc to cancel',
+    shortcutRecordingPreparing: 'Preparing key capture…',
     shortcutStatusActive: 'Active',
     shortcutStatusConflict: 'Conflict with another app',
     shortcutStatusUnset: 'Not set',

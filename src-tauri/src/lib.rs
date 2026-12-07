@@ -18,7 +18,7 @@ use crate::models::{
 use crate::storage::LocalStore;
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
@@ -40,6 +40,7 @@ struct AppState {
     last_match_ended: Mutex<Option<MatchEndedPayload>>,
     shortcuts: Mutex<RegisteredShortcuts>,
     shortcut_status: Mutex<ShortcutRegistrationStatus>,
+    shortcut_capture: AtomicBool,
     peek_generation: AtomicU64,
 }
 
@@ -179,27 +180,12 @@ fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) 
     }
 }
 
-/// Re-asserts topmost Z-order without stealing focus during active game/champ-select transitions
-/// (counteracts DirectX borderless window Z-order promotion after LoL loading screen).
-fn reassert_overlay_topmost(app: &AppHandle, match_state: &MatchState) {
-    if !matches!(
-        match_state.status,
-        GameStatus::InGame | GameStatus::ChampSelect
-    ) {
-        return;
-    }
-    let state = app.state::<AppState>();
-    let settings = match state.store.lock() {
-        Ok(guard) => guard.data().settings.clone(),
-        Err(_) => return,
-    };
-    if settings.mode != OverlayMode::Pin && settings.locked {
-        return;
-    }
+/// Counteracts borderless game Z-order changes without reopening a hidden overlay.
+fn reassert_overlay_topmost(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.set_always_on_top(true);
-        let _ = win.set_ignore_cursor_events(settings.locked);
-        let _ = win.show();
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.set_always_on_top(true);
+        }
     }
 }
 
@@ -337,6 +323,45 @@ fn has_unregistered_configured_shortcut(
         || (!settings.cycle_scope_shortcut.trim().is_empty() && !status.cycle_scope.registered)
 }
 
+fn should_register_shortcuts(
+    capturing: bool,
+    previous: &OverlaySettings,
+    settings: &OverlaySettings,
+    status: &ShortcutRegistrationStatus,
+) -> bool {
+    !capturing
+        && (previous.peek_shortcut != settings.peek_shortcut
+            || previous.lock_shortcut != settings.lock_shortcut
+            || previous.cycle_scope_shortcut != settings.cycle_scope_shortcut
+            || has_unregistered_configured_shortcut(settings, status))
+}
+
+#[tauri::command]
+fn set_shortcut_capture(app: AppHandle, active: bool) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    if state.shortcut_capture.load(Ordering::SeqCst) == active {
+        return Ok(());
+    }
+    if active {
+        let result = app.global_shortcut().unregister_all();
+        // The plugin clears its registration map even if the OS call fails.
+        // Mark capture active so cleanup also repairs a partial failure.
+        state.shortcut_capture.store(true, Ordering::SeqCst);
+        result.map_err(|e| e.to_string())
+    } else {
+        let settings = state
+            .store
+            .lock()
+            .map_err(|_| "Store lock poisoned".to_string())?
+            .data()
+            .settings
+            .clone();
+        register_configured_shortcuts(&app, &settings);
+        state.shortcut_capture.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
 fn handle_peek_action(app: &AppHandle) {
     let state = app.state::<AppState>();
     let settings = match state.store.lock() {
@@ -351,13 +376,20 @@ fn handle_peek_action(app: &AppHandle) {
     let is_visible = win.is_visible().unwrap_or(false);
     if is_visible {
         state.peek_generation.fetch_add(1, Ordering::SeqCst);
-        let _ = win.hide();
+        match win.hide() {
+            Ok(()) => log_event(app, "SHORTCUT", "peek triggered -> hidden"),
+            Err(e) => log_event(app, "SHORTCUT", &format!("peek hide failed: {e}")),
+        }
         return;
     }
 
     let _ = win.set_ignore_cursor_events(settings.locked);
     let _ = win.set_always_on_top(true);
-    let _ = win.show();
+    if let Err(e) = win.show() {
+        log_event(app, "SHORTCUT", &format!("peek show failed: {e}"));
+        return;
+    }
+    log_event(app, "SHORTCUT", "peek triggered -> visible");
 
     if settings.mode == OverlayMode::Peek && settings.peek_duration_ms > 0 && settings.locked {
         let gen = state.peek_generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -407,7 +439,13 @@ fn apply_overlay_lock_state_on_main_thread(
                 if let Err(err) = win.set_focus() {
                     log_event(&handle, "WINDOW", &format!("unlock set_focus failed: {}", err));
                 }
-            } else {
+            } else if handle
+                .state::<AppState>()
+                .store
+                .lock()
+                .map(|store| store.data().settings.mode == OverlayMode::Peek)
+                .unwrap_or(false)
+            {
                 sync_overlay_visibility_for_match(&handle, &match_state);
             }
         }
@@ -462,7 +500,10 @@ fn handle_toggle_lock_action(app: &AppHandle) {
 }
 
 fn handle_cycle_scope_action(app: &AppHandle) {
-    let _ = app.emit("overlay-cycle-scope", ());
+    match app.emit("overlay-cycle-scope", ()) {
+        Ok(()) => log_event(app, "SHORTCUT", "cycle scope triggered"),
+        Err(e) => log_event(app, "SHORTCUT", &format!("cycle scope emit failed: {e}")),
+    }
 }
 
 #[tauri::command]
@@ -648,18 +689,19 @@ fn update_settings(
         .map(|g| g.clone())
         .unwrap_or_default();
 
-    let shortcuts_changed = prev_settings.peek_shortcut != settings.peek_shortcut
-        || prev_settings.lock_shortcut != settings.lock_shortcut
-        || prev_settings.cycle_scope_shortcut != settings.cycle_scope_shortcut;
-
-    if shortcuts_changed || has_unregistered_configured_shortcut(&settings, &current_sc_status) {
-        let _ = register_configured_shortcuts(&app, &settings);
-    }
-
     let data = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
         store.update_settings(settings)?
     };
+
+    if should_register_shortcuts(
+        state.shortcut_capture.load(Ordering::SeqCst),
+        &prev_settings,
+        &data.settings,
+        &current_sc_status,
+    ) {
+        register_configured_shortcuts(&app, &data.settings);
+    }
 
     apply_overlay_window_settings(&app, &data.settings);
     let match_state = state
@@ -869,11 +911,13 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if event.state() != ShortcutState::Pressed {
+                    let state = app.state::<AppState>();
+                    if event.state() != ShortcutState::Pressed
+                        || state.shortcut_capture.load(Ordering::SeqCst)
+                    {
                         return;
                     }
                     let (is_peek, is_lock, is_cycle_scope) = {
-                        let state = app.state::<AppState>();
                         let res = match state.shortcuts.lock() {
                             Ok(guard) => (
                                 guard.peek.as_ref() == Some(shortcut),
@@ -926,6 +970,7 @@ pub fn run() {
                     cycle_scope: None,
                 }),
                 shortcut_status: Mutex::new(ShortcutRegistrationStatus::default()),
+                shortcut_capture: AtomicBool::new(false),
                 peek_generation: AtomicU64::new(0),
             });
 
@@ -974,7 +1019,7 @@ pub fn run() {
                         _ => None,
                     };
 
-                    let (mut changed, mut state_snapshot, ended_payload, enable_lcu) = {
+                    let (mut changed, mut state_snapshot, ended_payload, enable_lcu, previous_status) = {
                         let app_state = poll_handle.state::<AppState>();
                         let enable_lcu = app_state
                             .store
@@ -984,8 +1029,9 @@ pub fn run() {
                         let Ok(mut tracker) = app_state.tracker.lock() else {
                             continue;
                         };
+                        let previous_status = tracker.state().status;
                         let (c, ended) = tracker.apply_poll_result(live_payload);
-                        (c, tracker.state(), ended, enable_lcu)
+                        (c, tracker.state(), ended, enable_lcu, previous_status)
                     };
 
                     // Poll optional LCU champ-select only when not InGame and not Demo.
@@ -1036,6 +1082,23 @@ pub fn run() {
                         }
                     }
 
+                    if previous_status != state_snapshot.status {
+                        reassert_ticks = if matches!(
+                            state_snapshot.status,
+                            GameStatus::InGame | GameStatus::ChampSelect
+                        ) {
+                            4
+                        } else {
+                            0
+                        };
+                        sync_overlay_visibility_for_match(&poll_handle, &state_snapshot);
+                    } else if reassert_ticks > 0 {
+                        reassert_ticks -= 1;
+                        let app = poll_handle.clone();
+                        let _ = poll_handle
+                            .run_on_main_thread(move || reassert_overlay_topmost(&app));
+                    }
+
                     if changed {
                         log_event(
                             &poll_handle,
@@ -1047,21 +1110,7 @@ pub fn run() {
                                 state_snapshot.selected_enemy
                             ),
                         );
-                        if matches!(
-                            state_snapshot.status,
-                            GameStatus::InGame | GameStatus::ChampSelect
-                        ) {
-                            reassert_ticks = 4;
-                        } else {
-                            reassert_ticks = 0;
-                        }
-                        // CRITICAL: Show/ensure topmost BEFORE emitting match-state-updated
-                        // so WebView2 is visible and receives the latest frame cleanly.
-                        sync_overlay_visibility_for_match(&poll_handle, &state_snapshot);
                         emit_match_state(&poll_handle, &state_snapshot);
-                    } else if reassert_ticks > 0 {
-                        reassert_ticks -= 1;
-                        reassert_overlay_topmost(&poll_handle, &state_snapshot);
                     }
 
                     if let Some(payload) = ended_payload {
@@ -1082,6 +1131,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_app_data,
             get_shortcut_status,
+            set_shortcut_capture,
             save_matchup_note,
             delete_matchup_note,
             append_quick_note,
@@ -1113,7 +1163,21 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::FetchCsvResult;
+    use super::{
+        should_register_shortcuts, FetchCsvResult, OverlaySettings, ShortcutRegistrationStatus,
+    };
+
+    #[test]
+    fn changing_settings_during_capture_does_not_reinstall_global_shortcuts() {
+        let previous = OverlaySettings::default();
+        let settings = OverlaySettings {
+            peek_shortcut: "F9".into(),
+            ..previous.clone()
+        };
+        let status = ShortcutRegistrationStatus::default();
+        assert!(!should_register_shortcuts(true, &previous, &settings, &status));
+        assert!(should_register_shortcuts(false, &previous, &settings, &status));
+    }
 
     #[test]
     fn fetch_csv_result_serializes_expected_camel_case_keys() {

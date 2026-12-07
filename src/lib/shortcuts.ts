@@ -15,6 +15,21 @@ export type ShortcutCaptureResult =
   | { status: 'need_modifier' }
   | { status: 'unsupported' };
 
+export function beginShortcutCapture(
+  setActive: (active: boolean) => Promise<void>,
+  previous: Promise<void>,
+) {
+  const ready = previous.catch(() => {}).then(() => setActive(true));
+  let stopped: Promise<void> | undefined;
+  return {
+    ready,
+    stop() {
+      stopped ??= ready.catch(() => {}).then(() => setActive(false));
+      return stopped;
+    },
+  };
+}
+
 const MODIFIER_KEYS = new Set([
   'Control',
   'Alt',
