@@ -1,4 +1,4 @@
-import type { Language } from '../types';
+import type { Language, MemoScope } from '../types';
 
 export function detectSystemLanguage(navLanguage?: string): Language {
   const raw =
@@ -186,6 +186,8 @@ export interface Messages {
   shortcutWarnNeedModifier: string;
   shortcutWarnUnsupported: string;
   enableChampSelectLabel: string;
+  clickThroughLockLabel: string;
+  clickThroughLockHint: string;
   enableChampSelectHint: string;
   borderlessNote: string;
   btnApplySettings: string;
@@ -207,6 +209,7 @@ export interface Messages {
   overlayWaiting: string;
   overlayEditBarTitle: string;
   overlayBtnDone: string;
+  overlayBtnSave: string;
   overlayEditKeyHint: string;
   overlayEmptyQuickHint: string;
   overlayRefPrefix: string;
@@ -403,7 +406,7 @@ export const MESSAGES: Record<Language, Messages> = {
     btnModePeek: 'キー押下時のみ表示',
     modePinDesc: '試合中は最前面に表示し、マウス操作はゲームへ透過します。',
     modePeekDesc: '普段は非表示にし、ショートカットキーで一時表示します。',
-    labelOverlayLayout: '表示内容',
+    labelOverlayLayout: 'クリック透過中の表示内容',
     layoutCompactStack: '対面と自分共通',
     layoutMatchupOnly: '対面のみ',
     layoutAllStack: 'すべて表示',
@@ -432,6 +435,8 @@ export const MESSAGES: Record<Language, Messages> = {
     shortcutWarnNeedModifier: '文字や数字キーは Ctrl・Alt・Shift と組み合わせてください。',
     shortcutWarnUnsupported: 'このキーはショートカットに割り当てできません。',
     enableChampSelectLabel: 'ピック画面の自動読み取り',
+    clickThroughLockLabel: 'クリック透過ロック（試合中の誤クリック防止）',
+    clickThroughLockHint: '{shortcut} で一時的に移動・編集できます。',
     enableChampSelectHint: 'LoL クライアントのピック画面から自分と敵のチャンプを読み取ります。',
     borderlessNote:
       'LoL の画面モードがボーダーレスまたはウィンドウのときにオーバーレイが表示されます。',
@@ -451,17 +456,18 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayWaiting: '試合待機中',
     overlayEditBarTitle: '移動・編集',
     overlayBtnDone: '完了',
+    overlayBtnSave: '保存',
     overlayEditKeyHint: '{shortcut} 編集',
     overlayEmptyQuickHint: 'メモなし・{shortcut} で編集',
     overlayRefPrefix: '参照:',
-    overlaySectionMatchup: '対面',
-    overlaySectionSelf: '自分・{champ}',
-    overlaySectionEnemy: '敵対策・{champ}',
+    overlaySectionMatchup: 'このマッチアップ',
+    overlaySectionSelf: '{champ}（自分）',
+    overlaySectionEnemy: '{champ}対策',
     overlayCycleHint: '{shortcut} 切替',
     overlayInlinePlaceholder: 'メモを入力',
     overlayScopeMatchupShort: '対面',
-    overlayScopeSelfShort: '自分',
-    overlayScopeEnemyShort: '敵',
+    overlayScopeSelfShort: '自分のチャンプ',
+    overlayScopeEnemyShort: '相手チャンプ対策',
     overlayTemplateShort: 'テンプレ',
 
     postgameTitle: '試合後メモ',
@@ -642,7 +648,7 @@ export const MESSAGES: Record<Language, Messages> = {
     btnModePeek: 'Show on Keypress',
     modePinDesc: 'Stays visible above the game and passes mouse clicks through.',
     modePeekDesc: 'Hidden by default and shown briefly when you press the shortcut.',
-    labelOverlayLayout: 'Layout',
+    labelOverlayLayout: 'Click-through Layout',
     layoutCompactStack: 'Matchup and Self',
     layoutMatchupOnly: 'Matchup Only',
     layoutAllStack: 'Show All',
@@ -671,6 +677,8 @@ export const MESSAGES: Record<Language, Messages> = {
     shortcutWarnNeedModifier: 'Combine letter or number keys with Ctrl, Alt, or Shift.',
     shortcutWarnUnsupported: 'This key cannot be assigned as a shortcut.',
     enableChampSelectLabel: 'Champ Select auto-detection',
+    clickThroughLockLabel: 'Click-through lock (prevent accidental clicks in game)',
+    clickThroughLockHint: 'Press {shortcut} to move or edit temporarily.',
     enableChampSelectHint: 'Reads your pick and visible enemy picks from the LoL client.',
     borderlessNote:
       'Overlay displays when LoL Video Mode is set to Borderless or Windowed.',
@@ -690,17 +698,18 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayWaiting: 'Waiting for match',
     overlayEditBarTitle: 'Move & Edit',
     overlayBtnDone: 'Done',
+    overlayBtnSave: 'Save',
     overlayEditKeyHint: '{shortcut} Edit',
     overlayEmptyQuickHint: 'No note yet, press {shortcut} to edit',
     overlayRefPrefix: 'Ref:',
-    overlaySectionMatchup: 'Matchup',
-    overlaySectionSelf: 'Self / {champ}',
-    overlaySectionEnemy: 'Enemy / {champ}',
+    overlaySectionMatchup: 'This Matchup',
+    overlaySectionSelf: '{champ} (Self)',
+    overlaySectionEnemy: '{champ} Tips',
     overlayCycleHint: '{shortcut} Switch',
     overlayInlinePlaceholder: 'Write a note',
     overlayScopeMatchupShort: 'Matchup',
-    overlayScopeSelfShort: 'Self',
-    overlayScopeEnemyShort: 'Enemy',
+    overlayScopeSelfShort: 'Your Champion',
+    overlayScopeEnemyShort: 'Enemy Champion Tips',
     overlayTemplateShort: 'Template',
 
     postgameTitle: 'Post-Game Note',
@@ -760,6 +769,21 @@ export type MessageKey = keyof Messages;
 
 export function getMessages(lang: Language): Messages {
   return MESSAGES[lang];
+}
+
+export function getMemoScopeLabels(
+  lang: Language,
+  myChampion: string,
+  enemyChampion: string,
+): Record<MemoScope, string> {
+  const m = getMessages(lang);
+  return {
+    matchup: enemyChampion
+      ? [myChampion, 'vs', enemyChampion].filter(Boolean).join(' ')
+      : m.overlaySectionMatchup,
+    self: myChampion ? fmt(m.overlaySectionSelf, { champ: myChampion }) : m.overlayScopeSelfShort,
+    enemy: enemyChampion ? fmt(m.overlaySectionEnemy, { champ: enemyChampion }) : m.overlayScopeEnemyShort,
+  };
 }
 
 export function fmt(template: string, vars: Record<string, string | number>): string {

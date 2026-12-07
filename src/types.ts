@@ -92,6 +92,7 @@ export type Language = 'ja' | 'en';
 export interface OverlaySettings {
   mode: OverlayMode;
   opacity: number;
+  clickThroughLock: boolean;
   locked: boolean;
   x: number;
   y: number;
@@ -163,8 +164,9 @@ export const RIOT_LEGAL_JIBBER_JABBER =
 
 export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   mode: 'pin',
-  opacity: 0.88,
-  locked: true,
+  opacity: 0.96,
+  clickThroughLock: false,
+  locked: false,
   x: 24,
   y: 120,
   width: 360,

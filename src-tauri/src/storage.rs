@@ -70,19 +70,22 @@ impl LocalStore {
         let data = if file_path.exists() {
             let raw = fs::read_to_string(&file_path)
                 .map_err(|e| format!("Failed to read local store: {}", e))?;
-            let had_cycle_key = serde_json::from_str::<serde_json::Value>(&raw)
-                .ok()
-                .and_then(|v| {
-                    v.get("settings")
-                        .and_then(|s| s.as_object())
-                        .map(|obj| obj.contains_key("cycleScopeShortcut"))
-                })
-                .unwrap_or(false);
-            let mut parsed = serde_json::from_str::<AppData>(&raw)
+            let json: serde_json::Value = serde_json::from_str(&raw)
                 .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
-            if migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key) {
-                migrated = true;
+            let had_cycle_key = json["settings"].get("cycleScopeShortcut").is_some();
+            let legacy_overlay = json["settings"].get("clickThroughLock").is_none();
+            let mut parsed = serde_json::from_value::<AppData>(json)
+                .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
+            migrated = migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key);
+            // Legacy slider edits set the preset to "custom", even at the old default value.
+            if legacy_overlay
+                && parsed.settings.opacity == 0.88
+                && parsed.settings.preset != "custom"
+            {
+                parsed.settings.opacity = OverlaySettings::default().opacity;
             }
+            migrated |= legacy_overlay || parsed.settings.locked != parsed.settings.click_through_lock;
+            parsed.settings.locked = parsed.settings.click_through_lock;
             parsed
         } else {
             AppData::default()
@@ -377,6 +380,55 @@ mod tests {
         assert_eq!(note.enemy_champion, "Irelia");
         assert_eq!(note.quick_notes.len(), 1);
         assert_eq!(note.quick_notes[0].text, "Respect level 1 passive stacks");
+    }
+
+    #[test]
+    fn migrates_legacy_overlay_defaults_and_preserves_custom_opacity() {
+        for (preset, opacity, expected) in [
+            ("recommended", 0.88, 0.96),
+            ("recommended", 0.9, 0.9),
+            ("custom", 0.88, 0.88),
+            ("minimal", 0.82, 0.82),
+        ] {
+            let dir = tempdir().expect("tempdir");
+            let path = dir.path().join(DATA_FILE_NAME);
+            let legacy = serde_json::json!({
+                "version": 3,
+                "settings": { "preset": preset, "opacity": opacity, "locked": true }
+            });
+            fs::write(&path, legacy.to_string()).expect("write legacy settings");
+
+            let store = LocalStore::open(dir.path()).expect("open");
+            assert_eq!(store.data().settings.opacity, expected);
+            assert!(!store.data().settings.click_through_lock);
+            assert!(!store.data().settings.locked);
+
+            let migrated: AppData = serde_json::from_slice(&fs::read(path).expect("read migration"))
+                .expect("parse migration");
+            assert_eq!(migrated.settings, store.data().settings);
+        }
+    }
+
+    #[test]
+    fn restores_click_through_preference_and_dragged_bounds_on_reopen() {
+        let dir = tempdir().expect("tempdir");
+        let mut store = LocalStore::open(dir.path()).expect("open");
+        let settings = OverlaySettings {
+            opacity: 0.88,
+            click_through_lock: true,
+            locked: false,
+            x: -215,
+            y: 314,
+            ..store.data().settings.clone()
+        };
+        store.update_settings(settings).expect("save");
+
+        let reopened = LocalStore::open(dir.path()).expect("reopen");
+        let settings = &reopened.data().settings;
+        assert_eq!(settings.opacity, 0.88);
+        assert!(settings.click_through_lock);
+        assert!(settings.locked);
+        assert_eq!((settings.x, settings.y), (-215, 314));
     }
 
     #[test]

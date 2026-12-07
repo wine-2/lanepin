@@ -54,6 +54,13 @@ function loadBrowserFallback(): AppData {
     const raw = localStorage.getItem(LOCAL_PREVIEW_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppData>;
+      const settings = { ...DEFAULT_APP_DATA.settings, ...parsed.settings };
+      if (parsed.settings?.clickThroughLock === undefined) {
+        settings.locked = false;
+        if (settings.opacity === 0.88 && settings.preset !== 'custom') {
+          settings.opacity = DEFAULT_APP_DATA.settings.opacity;
+        }
+      }
       return {
         ...structuredClone(DEFAULT_APP_DATA),
         ...parsed,
@@ -62,10 +69,7 @@ function loadBrowserFallback(): AppData {
         enemyNotes:
           parsed.enemyNotes && typeof parsed.enemyNotes === 'object' ? parsed.enemyNotes : {},
         sheets: Array.isArray(parsed.sheets) ? parsed.sheets : [],
-        settings: {
-          ...DEFAULT_APP_DATA.settings,
-          ...(parsed.settings ?? {}),
-        },
+        settings,
       };
     }
   } catch {
@@ -275,7 +279,12 @@ export const api = {
   async updateSettings(settings: OverlaySettings): Promise<AppData> {
     if (!isTauriRuntime()) {
       const data = loadBrowserFallback();
-      data.settings = settings;
+      data.settings = {
+        ...settings,
+        locked: settings.clickThroughLock === data.settings.clickThroughLock
+          ? data.settings.locked
+          : settings.clickThroughLock,
+      };
       return saveBrowserFallback(data);
     }
     return invoke<AppData>('update_settings', { settings });
@@ -337,7 +346,7 @@ export const api = {
   async setOverlayLocked(locked: boolean): Promise<AppData> {
     if (!isTauriRuntime()) {
       const data = loadBrowserFallback();
-      data.settings.locked = locked;
+      data.settings.locked = data.settings.clickThroughLock && locked;
       return saveBrowserFallback(data);
     }
     return invoke<AppData>('set_overlay_locked', { locked });
@@ -351,11 +360,6 @@ export const api = {
   async triggerOverlayPeek(): Promise<void> {
     if (!isTauriRuntime()) return;
     return invoke<void>('trigger_overlay_peek');
-  },
-
-  async saveOverlayBounds(): Promise<AppData> {
-    if (!isTauriRuntime()) return loadBrowserFallback();
-    return invoke<AppData>('save_overlay_bounds');
   },
 
   async fetchCsvUrl(url: string): Promise<FetchCsvResult> {

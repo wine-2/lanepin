@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatChampionName, toCanonicalChampionName } from '../lib/champions';
-import { fmt, getMessages, resolveLanguage } from '../lib/i18n';
+import { fmt, getMemoScopeLabels, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
 import {
   getMatchupNoteBody,
   insertThreeLineTemplate,
@@ -42,16 +42,14 @@ export function OverlayWindow() {
   const [activeScope, setActiveScope] = useState<MemoScope>('matchup');
   const [scopePreview, setScopePreview] = useState(false);
   const [draftText, setDraftText] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dataRef = useRef<AppData>(data);
   const draftRef = useRef<string>('');
   const isDirtyRef = useRef<boolean>(false);
-  const scopeRef = useRef<MemoScope>('matchup');
-  const myChampRef = useRef<string>('');
-  const enemyChampRef = useRef<string>('');
-  const wasUnlockedRef = useRef<boolean>(false);
+  const draftTarget = useRef({ scope: activeScope, my: '', enemy: '' });
+  const pendingSave = useRef<Promise<AppData> | null>(null);
 
   const settings = data?.settings ?? DEFAULT_APP_DATA.settings;
   const lang = resolveLanguage(settings.language);
@@ -67,26 +65,25 @@ export function OverlayWindow() {
   const unlocked = !settings.locked;
 
   dataRef.current = data;
-  scopeRef.current = activeScope;
-  myChampRef.current = myChamp;
-  enemyChampRef.current = enemyChamp;
 
   async function flushSaveDraft(): Promise<AppData> {
     if (!isDirtyRef.current) {
-      return dataRef.current;
+      return pendingSave.current ?? dataRef.current;
     }
     isDirtyRef.current = false;
-    const text = draftRef.current.trim();
-    const scope = scopeRef.current;
-    const canonMy = toCanonicalChampionName(myChampRef.current) || myChampRef.current;
-    const canonEnemy = toCanonicalChampionName(enemyChampRef.current) || enemyChampRef.current;
+    const draft = draftRef.current;
+    const text = draft.trim();
+    const target = draftTarget.current;
+    const { scope, my, enemy } = target;
+    const canonMy = toCanonicalChampionName(my) || my;
+    const canonEnemy = toCanonicalChampionName(enemy) || enemy;
 
     if (scope === 'matchup' && (!canonMy || !canonEnemy)) return dataRef.current;
     if (scope === 'self' && !canonMy) return dataRef.current;
     if (scope === 'enemy' && !canonEnemy) return dataRef.current;
 
-    setSaving(true);
-    try {
+    setSaveError(null);
+    const save = async () => {
       let updated: AppData;
       if (scope === 'matchup') {
         const currentResolved = resolveMatchupDisplay(dataRef.current, canonMy, canonEnemy);
@@ -127,8 +124,21 @@ export function OverlayWindow() {
       dataRef.current = updated;
       setData(updated);
       return updated;
+    };
+    const operation = (pendingSave.current ?? Promise.resolve(dataRef.current)).then(save, save);
+    pendingSave.current = operation;
+    try {
+      return await operation;
+    } catch (err) {
+      if (draftTarget.current === target && draftRef.current === draft) {
+        isDirtyRef.current = true;
+      }
+      setSaveError(localizeKnownError(err, resolveLanguage(dataRef.current.settings.language)));
+      throw err;
     } finally {
-      setSaving(false);
+      if (pendingSave.current === operation) {
+        pendingSave.current = null;
+      }
     }
   }
 
@@ -171,9 +181,7 @@ export function OverlayWindow() {
       });
       unlistenCycle = await api.listenCycleScope(() => {
         void (async () => {
-          if (isDirtyRef.current) {
-            await flushSaveDraft();
-          }
+          await flushSaveDraft();
           if (!disposed) {
             setActiveScope((prev) => nextMemoScope(prev));
             if (dataRef.current.settings.locked) {
@@ -182,7 +190,7 @@ export function OverlayWindow() {
               scopePreviewTimeout = window.setTimeout(() => setScopePreview(false), 3000);
             }
           }
-        })();
+        })().catch(() => {});
       });
 
       await resyncState();
@@ -193,12 +201,7 @@ export function OverlayWindow() {
         void resyncState();
       }
     };
-    const onWindowFocus = () => {
-      void resyncState();
-      if (!dataRef.current.settings.locked) {
-        window.requestAnimationFrame(() => textareaRef.current?.focus());
-      }
-    };
+    const onWindowFocus = () => void resyncState();
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onWindowFocus);
@@ -218,37 +221,32 @@ export function OverlayWindow() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Auto-save whenever overlay transitions from unlocked -> locked
+  const savedDraft = readScopeText(data, activeScope, myChamp, enemyChamp, lang);
   useEffect(() => {
-    if (wasUnlockedRef.current && !unlocked) {
-      void flushSaveDraft();
+    const target = draftTarget.current;
+    const changed = target.scope !== activeScope || target.my !== myChamp || target.enemy !== enemyChamp;
+    if (changed || !unlocked) {
+      void flushSaveDraft().catch(() => {});
     }
-    wasUnlockedRef.current = unlocked;
-  }, [unlocked]);
-
-  // Load draft text when entering unlocked mode or switching scope/champion
-  useEffect(() => {
+    if (changed) {
+      draftTarget.current = { scope: activeScope, my: myChamp, enemy: enemyChamp };
+    }
     if (!unlocked) return;
-    const text = hasMatchupPair
-      ? readScopeText(dataRef.current, activeScope, myChamp, enemyChamp, lang)
-      : '';
-    draftRef.current = text;
-    isDirtyRef.current = false;
-    setDraftText(text);
-    const frame = window.requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
-    const timer = window.setTimeout(() => {
-      textareaRef.current?.focus();
-    }, 45);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [unlocked, activeScope, myChamp, enemyChamp, lang, hasMatchupPair]);
+    if (changed || (!isDirtyRef.current && !pendingSave.current)) {
+      draftRef.current = savedDraft;
+      setDraftText(savedDraft);
+    }
+  }, [unlocked, activeScope, myChamp, enemyChamp, savedDraft]);
+
+  useEffect(() => {
+    if (!unlocked || !isDirtyRef.current) return;
+    const timer = window.setTimeout(() => void flushSaveDraft().catch(() => {}), 600);
+    return () => window.clearTimeout(timer);
+  }, [draftText, unlocked]);
 
   const myLabel = myChamp ? formatChampionName(myChamp, lang, 'compact') : '';
   const enemyLabel = enemyChamp ? formatChampionName(enemyChamp, lang, 'compact') : '';
+  const memoLabels = getMemoScopeLabels(lang, myLabel, enemyLabel);
   const enemies = isActiveMatch && Array.isArray(matchState?.enemies) ? matchState.enemies : [];
 
   const resolved = resolveMatchupDisplay(data, myChamp, enemyChamp);
@@ -259,18 +257,19 @@ export function OverlayWindow() {
   const selfBody = (resolved.selfNote?.body ?? '').trim();
   const enemyBody = (resolved.enemyNote?.body ?? '').trim();
 
-  const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? 0.88));
+  const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? DEFAULT_OVERLAY_SETTINGS.opacity));
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
   const lockShortcut = settings.lockShortcut || DEFAULT_OVERLAY_SETTINGS.lockShortcut;
   const cycleShortcut = settings.cycleScopeShortcut || DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut;
 
-  async function handleSaveAndLock() {
+  async function handleSave() {
     await flushSaveDraft();
-    await api.saveOverlayBounds();
-    const updated = await api.setOverlayLocked(true);
-    dataRef.current = updated;
-    setData(updated);
+    if (settings.clickThroughLock) {
+      const updated = await api.setOverlayLocked(true);
+      dataRef.current = updated;
+      setData(updated);
+    }
   }
 
   async function handleSwitchScope(next: MemoScope) {
@@ -314,7 +313,7 @@ export function OverlayWindow() {
       );
     }
     return (
-      <div className="overlay-section">
+        <div className="overlay-section">
         {firstQuickText && <div className="overlay-quick">{firstQuickText}</div>}
         {matchupBody && <div className="overlay-body-text">{matchupBody}</div>}
       </div>
@@ -334,7 +333,7 @@ export function OverlayWindow() {
       <div className="overlay-section">
         {showLabel && myLabel && (
           <div className="overlay-slot-heading">
-            {fmt(m.overlaySectionSelf, { champ: myLabel })}
+            {memoLabels.self}
           </div>
         )}
         <div className="overlay-body-text">{selfBody}</div>
@@ -355,7 +354,7 @@ export function OverlayWindow() {
       <div className="overlay-section">
         {showLabel && enemyLabel && (
           <div className="overlay-slot-heading">
-            {fmt(m.overlaySectionEnemy, { champ: enemyLabel })}
+            {memoLabels.enemy}
           </div>
         )}
         <div className="overlay-body-text">{enemyBody}</div>
@@ -388,15 +387,6 @@ export function OverlayWindow() {
     Boolean(enemyBody) ||
     resolved.sheetReferences.length > 0;
 
-  const headerTitle =
-    myLabel && enemyLabel
-      ? `${myLabel} vs ${enemyLabel}`
-      : myLabel
-        ? myLabel
-        : enemyLabel
-          ? `vs ${enemyLabel}`
-          : 'LanePin';
-
   const canEditCurrentScope =
     (activeScope === 'matchup' && Boolean(myChamp && enemyChamp)) ||
     (activeScope === 'self' && Boolean(myChamp)) ||
@@ -417,8 +407,25 @@ export function OverlayWindow() {
         <div className="overlay-edit-shell">
           <div className="overlay-edit-bar" data-tauri-drag-region>
             <span className="overlay-edit-title" data-tauri-drag-region>
-              {m.overlayEditBarTitle}
+              {memoLabels[activeScope]}
             </span>
+
+            <div className="overlay-edit-actions">
+              {activeScope === 'matchup' && canEditCurrentScope && (
+                <button type="button" className="btn btn-xs" onClick={handleInsertTemplate}>
+                  {m.overlayTemplateShort}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                disabled={!canEditCurrentScope && !settings.clickThroughLock}
+                onClick={() => void handleSave().catch(() => {})}
+              >
+                {settings.clickThroughLock ? m.overlayBtnDone : m.overlayBtnSave}
+              </button>
+            </div>
+          </div>
 
             <div className="overlay-scope-tabs" role="tablist">
               <button
@@ -426,50 +433,29 @@ export function OverlayWindow() {
                 role="tab"
                 aria-selected={activeScope === 'matchup'}
                 className={`overlay-scope-tab ${activeScope === 'matchup' ? 'active' : ''}`}
-                onClick={() => void handleSwitchScope('matchup')}
+                onClick={() => void handleSwitchScope('matchup').catch(() => {})}
               >
-                {m.overlayScopeMatchupShort}
+                {memoLabels.matchup}
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeScope === 'self'}
                 className={`overlay-scope-tab ${activeScope === 'self' ? 'active' : ''}`}
-                onClick={() => void handleSwitchScope('self')}
+                onClick={() => void handleSwitchScope('self').catch(() => {})}
               >
-                {m.overlayScopeSelfShort}
+                {memoLabels.self}
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeScope === 'enemy'}
                 className={`overlay-scope-tab ${activeScope === 'enemy' ? 'active' : ''}`}
-                onClick={() => void handleSwitchScope('enemy')}
+                onClick={() => void handleSwitchScope('enemy').catch(() => {})}
               >
-                {m.overlayScopeEnemyShort}
+                {memoLabels.enemy}
               </button>
             </div>
-
-            <div className="overlay-edit-actions">
-              {activeScope === 'matchup' && canEditCurrentScope && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={handleInsertTemplate}
-                >
-                  {m.overlayTemplateShort}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
-                disabled={saving}
-                onClick={() => void handleSaveAndLock()}
-              >
-                {m.overlayBtnDone}
-              </button>
-            </div>
-          </div>
 
           {enemies.length > 1 && (
             <div className="overlay-enemy-strip">
@@ -483,7 +469,7 @@ export function OverlayWindow() {
                       ? 'selected'
                       : ''
                   }`}
-                  onClick={() => void handleSwapEnemy(e.championName)}
+                  onClick={() => void handleSwapEnemy(e.championName).catch(() => {})}
                 >
                   {formatChampionName(e.championName, lang, 'compact')}
                 </button>
@@ -495,13 +481,15 @@ export function OverlayWindow() {
             <textarea
               ref={textareaRef}
               className="overlay-textarea"
+              aria-label={memoLabels[activeScope]}
               value={draftText}
               disabled={!canEditCurrentScope}
               onChange={(e) => handleDraftChange(e.target.value)}
+              onBlur={() => void flushSaveDraft().catch(() => {})}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();
-                  void handleSaveAndLock();
+                  void handleSave().catch(() => {});
                 }
               }}
               placeholder={m.overlayInlinePlaceholder}
@@ -511,12 +499,13 @@ export function OverlayWindow() {
               {m.overlayWaiting}
             </div>
           )}
+          {saveError && <div className="error-text" role="alert">{saveError}</div>}
         </div>
       ) : (
         /* LOCKED MODE: Quiet 1-row header (champion + subtle key hint) + memo body only */
         <>
           <div className="overlay-header">
-            <div className="overlay-matchup">{headerTitle}</div>
+            <div className="overlay-matchup">{memoLabels[layout === 'tabs' ? activeScope : 'matchup']}</div>
             <span className="overlay-key-hint">
               {fmt(m.overlayEditKeyHint, { shortcut: lockShortcut })}
             </span>
@@ -557,7 +546,6 @@ export function OverlayWindow() {
                       <>
                         {hasMatchupContent && (
                           <>
-                            <div className="overlay-slot-heading">{m.overlaySectionMatchup}</div>
                             {renderMatchupBlock(false)}
                           </>
                         )}
@@ -594,17 +582,17 @@ export function OverlayWindow() {
                       <span
                         className={`overlay-tab-item ${activeScope === 'matchup' ? 'active' : ''}`}
                       >
-                        {m.overlayScopeMatchupShort}
+                        {memoLabels.matchup}
                       </span>
                       <span
                         className={`overlay-tab-item ${activeScope === 'self' ? 'active' : ''}`}
                       >
-                        {m.overlayScopeSelfShort}
+                        {memoLabels.self}
                       </span>
                       <span
                         className={`overlay-tab-item ${activeScope === 'enemy' ? 'active' : ''}`}
                       >
-                        {m.overlayScopeEnemyShort}
+                        {memoLabels.enemy}
                       </span>
                       <span className="overlay-cycle-hint">
                         {fmt(m.overlayCycleHint, { shortcut: cycleShortcut })}

@@ -166,6 +166,7 @@ fn default_enable_champ_select_detection() -> bool {
 pub struct OverlaySettings {
     pub mode: OverlayMode,
     pub opacity: f64,
+    pub click_through_lock: bool,
     pub locked: bool,
     pub x: i32,
     pub y: i32,
@@ -195,8 +196,9 @@ impl Default for OverlaySettings {
     fn default() -> Self {
         Self {
             mode: OverlayMode::Pin,
-            opacity: 0.88,
-            locked: true,
+            opacity: 0.96,
+            click_through_lock: false,
+            locked: false,
             x: 24,
             y: 120,
             width: 360,
@@ -480,6 +482,7 @@ mod tests {
             expected_keys(&[
                 "mode",
                 "opacity",
+                "clickThroughLock",
                 "locked",
                 "x",
                 "y",

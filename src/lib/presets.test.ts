@@ -10,7 +10,7 @@ describe('overlay 3 presets logic', () => {
       mode: 'pin',
       overlayLayout: 'compact_stack',
       fontSize: 13,
-      opacity: 0.88,
+      opacity: 0.96,
       width: 360,
     });
     expect(OVERLAY_PRESETS.minimal).toMatchObject({
@@ -38,6 +38,7 @@ describe('overlay 3 presets logic', () => {
       ...DEFAULT_OVERLAY_SETTINGS,
       x: 150,
       y: 220,
+      clickThroughLock: true,
       locked: false,
       peekShortcut: 'F6',
       lockShortcut: 'F7',
@@ -57,6 +58,7 @@ describe('overlay 3 presets logic', () => {
     expect(minimal.x).toBe(150);
     expect(minimal.y).toBe(220);
     expect(minimal.locked).toBe(false);
+    expect(minimal.clickThroughLock).toBe(true);
     expect(minimal.peekShortcut).toBe('F6');
     expect(minimal.lockShortcut).toBe('F7');
     expect(minimal.cycleScopeShortcut).toBe('F8');
