@@ -69,6 +69,17 @@ test('rejects mismatched match/timeline IDs and supports Riot ID and PUUID looku
   assert.throws(() => buildCoachDigest({ ...bundle, puuid: 'fixture-1' }), /一致しません/);
 });
 
+test('uses champion levels immediately before a death, including intervening level-ups', () => {
+  const bundle = makeBundle();
+  bundle.timeline.info.frames[4].events.push(
+    { type: 'LEVEL_UP', timestamp: 190_000, participantId: 1, level: 4 },
+    { type: 'LEVEL_UP', timestamp: 191_000, participantId: 6, level: 4 },
+    { type: 'LEVEL_UP', timestamp: 210_000, participantId: 1, level: 5 },
+  );
+  const { deaths } = buildCoachDigest({ ...bundle, champion: 'Renekton' });
+  assert.deepEqual(deaths.slice(0, 2).map(({ myLevel, enemyLevel }) => [myLevel, enemyLevel]), [[4, 4], [6, 6]]);
+});
+
 test('maps the five decision axes, normalizes zero-based scores and splits batches', async () => {
   const digest = makeDigest();
   const calls = [];

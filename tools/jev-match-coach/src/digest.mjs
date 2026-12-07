@@ -845,20 +845,31 @@ export function buildCoachDigest({
       }
     }
   }
+  allEvents.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
 
   const snapshots = buildSnapshots(frames, me.participantId, enemy?.participantId || null, gameDurationSec);
 
   // Extract structured log of ALL deaths
   const deaths = [];
+  const latestLevelUps = new Map();
   for (const ev of allEvents) {
+    if (ev.type === 'LEVEL_UP' && Number.isInteger(ev.level) && ev.level > 0) {
+      latestLevelUps.set(Number(ev.participantId), ev);
+    }
     if (ev.type !== 'CHAMPION_KILL' || Number(ev.victimId) !== Number(me.participantId)) continue;
     const tsMs = Number(ev.timestamp || 0);
     const timeSec = Math.round(tsMs / 1000);
     const frameAtDeath = findLatestFrameAtOrBefore(frames, tsMs);
-    const myPf = getParticipantFrame(frameAtDeath, me.participantId);
-    const enPf = enemy ? getParticipantFrame(frameAtDeath, enemy.participantId) : null;
-    const myLevel = Number(myPf?.level || 1);
-    const enemyLevel = enPf ? Number(enPf.level || 1) : null;
+    const levelAtDeath = (id) => {
+      const participantFrame = getParticipantFrame(frameAtDeath, id);
+      const levelUp = latestLevelUps.get(Number(id));
+      if (levelUp && (!participantFrame || levelUp.timestamp >= frameAtDeath.timestamp)) {
+        return levelUp.level;
+      }
+      return participantFrame ? Number(participantFrame.level || 1) : null;
+    };
+    const myLevel = levelAtDeath(me.participantId) ?? 1;
+    const enemyLevel = enemy ? levelAtDeath(enemy.participantId) : null;
 
     const killerId = Number(ev.killerId || 0);
     const assistIds = Array.isArray(ev.assistingParticipantIds) ? ev.assistingParticipantIds.map(Number) : [];
