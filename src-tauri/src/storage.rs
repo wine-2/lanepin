@@ -514,7 +514,11 @@ mod tests {
             assert_eq!(store.data().settings.peek_shortcut, peek);
             assert_eq!(store.data().settings.lock_shortcut, lock);
             assert_eq!(store.data().settings.cycle_scope_shortcut, cycle);
-            assert_eq!(fs::read_to_string(path).expect("read custom store"), original);
+            let persisted: AppData = serde_json::from_slice(
+                &fs::read(path).expect("read store after overlay migration"),
+            )
+            .expect("parse migrated store");
+            assert_eq!(persisted.settings, store.data().settings);
         }
     }
 
