@@ -1025,12 +1025,14 @@ pub fn run() {
                             None
                         };
 
-                        let app_state = poll_handle.state::<AppState>();
-                        if let Ok(mut tracker) = app_state.tracker.lock() {
-                            if tracker.apply_champ_select_state(lcu_state_opt) {
-                                changed = true;
-                                state_snapshot = tracker.state();
-                            }
+                        {
+                            let app_state = poll_handle.state::<AppState>();
+                            if let Ok(mut tracker) = app_state.tracker.lock() {
+                                if tracker.apply_champ_select_state(lcu_state_opt) {
+                                    changed = true;
+                                    state_snapshot = tracker.state();
+                                }
+                            };
                         }
                     }
 
