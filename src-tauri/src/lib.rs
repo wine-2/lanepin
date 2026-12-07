@@ -1164,8 +1164,22 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        should_register_shortcuts, FetchCsvResult, OverlaySettings, ShortcutRegistrationStatus,
+        should_register_shortcuts, FetchCsvResult, OverlaySettings, Shortcut,
+        ShortcutRegistrationStatus,
     };
+
+    #[test]
+    fn default_shortcuts_parse_for_global_registration() {
+        let defaults = OverlaySettings::default();
+        let shortcuts = [
+            defaults.peek_shortcut.parse::<Shortcut>().expect("display toggle"),
+            defaults.lock_shortcut.parse::<Shortcut>().expect("edit toggle"),
+            defaults.cycle_scope_shortcut.parse::<Shortcut>().expect("note slot switch"),
+        ];
+        assert_ne!(shortcuts[0], shortcuts[1]);
+        assert_ne!(shortcuts[0], shortcuts[2]);
+        assert_ne!(shortcuts[1], shortcuts[2]);
+    }
 
     #[test]
     fn changing_settings_during_capture_does_not_reinstall_global_shortcuts() {

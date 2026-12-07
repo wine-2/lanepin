@@ -51,18 +51,18 @@ Your own League of Legends matchup and champion notes in a small overlay. Notes 
 
 LanePin is a small overlay for League of Legends players who keep their own matchup notes.
 
-Write notes for each matchup, for your own champion, and for the champions you play against. LanePin opens the matching note on the pick screen (optional) and when the game starts, in a slim click-through overlay. Press F7 to edit it in place. When the game ends, add one line about what you learned.
+Write notes for each matchup, for your own champion, and for the champions you play against. LanePin opens the matching note on the pick screen (optional) and when the game starts, in a slim click-through overlay. Press Ctrl+Shift+2 to edit it in place. When the game ends, add one line about what you learned.
 
 NEW IN 0.3.0
 • Notes on the pick screen — during champion select, LanePin can open notes for your pick and for enemy champions already shown on screen. Optional; turn it off in Settings. If it is unavailable, LanePin waits for the game to start.
-• New default hotkeys F6 / F7 / F8 — show or hide the overlay, edit and move it, and switch note slots. To change a key, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app already uses it.
+• New default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3 — show or hide the overlay, edit and move it, and switch note slots. To change a key, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app already uses it.
 • Windows 11 style interface — Segoe UI Variable text, a neutral dark palette, and a single header row. The overlay shows only the champion names and your note while you play.
 
 ALSO INCLUDED
 • Three note slots — Matchup note (you vs them), My champion note, and Champion-you-face note. Any length, line breaks allowed, optional 3-line template.
-• Edit on the overlay — F7 unlocks it; Ctrl+Enter or F7 saves and returns it to click-through.
+• Edit on the overlay — Ctrl+Shift+2 unlocks it; Ctrl+Enter or Ctrl+Shift+2 saves and returns it to click-through.
 • Display presets — Standard (Pin, matchup and my champion), Minimal (Peek, matchup only), Detailed (Pin, all three). Text size, opacity and hotkeys can be changed.
-• Pin / Peek modes — keep notes visible, or show them only when you press F6. Borderless mode and second monitor supported.
+• Pin / Peek modes — keep notes visible, or show them only when you press Ctrl+Shift+1. Borderless mode and second monitor supported.
 • Public sheet reader — optionally load a public Google Sheet (CSV) or JSON pack a community author published, shown read-only with the author's name and patch label. Nothing is bundled.
 • Post-game note — one line after each game, saved locally.
 • Automatic matchup detection — uses Riot's official, read-only Live Client Data API on your own PC (127.0.0.1:2999). Switch the matchup manually with one click.
@@ -81,15 +81,15 @@ LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions o
 
 ### What's new in this version
 
-0.3.0 — Optional notes on the pick screen, new default hotkeys F6 / F7 / F8 with key recording in Settings, independent hotkey registration with conflict display, and a Windows 11 style interface.
+0.3.0 — Optional notes on the pick screen, new default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3 with key recording in Settings, independent hotkey registration with conflict display, and a Windows 11 style interface.
 
 ### Product features (bullet list field, max 20)
 
 - Free-text matchup notes with line breaks and an optional 3-line template
 - Three note slots: Matchup, My champion, Champion you face
 - Optional notes on the pick screen (champion select)
-- Edit notes directly on the overlay (F7 to edit, Ctrl+Enter to save)
-- Default hotkeys F6 / F7 / F8, recorded by pressing the key in Settings
+- Edit notes directly on the overlay (Ctrl+Shift+2 to edit, Ctrl+Enter to save)
+- Default hotkeys Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3, recorded by pressing the key in Settings
 - Three display presets: Standard, Minimal, Detailed
 - Pin / Peek overlay modes
 - Adjustable text size and opacity
@@ -127,18 +127,18 @@ League of Legends の自分の対面メモとチャンピオンメモを小さ�
 
 LanePin は、自分の対面メモを書きためている League of Legends プレイヤー向けの小さなオーバーレイです。
 
-対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを書いておけます。ピック画面（任意）と試合開始時に、該当するメモをクリック透過のオーバーレイに表示します。F7 を押すとその場で書き直せます。試合が終わったら、気づいたことを1行追記できます。
+対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを書いておけます。ピック画面（任意）と試合開始時に、該当するメモをクリック透過のオーバーレイに表示します。Ctrl+Shift+2 を押すとその場で書き直せます。試合が終わったら、気づいたことを1行追記できます。
 
 0.3.0 の変更点
 ・ピック画面でメモを表示：チャンピオン選択中、自分のピックと画面に表示済みの相手チャンピオンのメモを開けます。任意の機能で、設定からオフにできます。使えない場合は試合開始を待って動作します。
-・初期ショートカットを F6／F7／F8 に変更：オーバーレイの表示切替、編集・移動、メモ枠の切替。変更するときは設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。
+・初期ショートカットを Ctrl+Shift+1／Ctrl+Shift+2／Ctrl+Shift+3 に変更：オーバーレイの表示切替、編集・移動、メモ枠の切替。変更するときは設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。
 ・Windows 11 に合わせた画面：Segoe UI Variable と落ち着いたダーク配色、1段にまとめたヘッダー。プレイ中のオーバーレイはチャンピオン名とメモ本文だけを表示します。
 
 そのほかの機能
 ・3種類のメモ：対面メモ（自分 vs 相手）、自分のチャンピオンのメモ、相手チャンピオンのメモ。改行も自由に使え、3行テンプレートも挿入できます。
-・オーバーレイ上で編集：F7 で編集モード。Ctrl+Enter か F7 で保存し、クリック透過に戻ります。
+・オーバーレイ上で編集：Ctrl+Shift+2 で編集モード。Ctrl+Enter か Ctrl+Shift+2 で保存し、クリック透過に戻ります。
 ・表示プリセット：標準（Pin、対面と自分のチャンピオン）、最小（Peek、対面のみ）、詳細（Pin、3種類すべて）。文字サイズ、透過度、ショートカットも変更できます。
-・Pin／Peek：常に表示するか、F6 を押したときだけ表示するかを選べます。ボーダーレス表示とセカンドモニターに対応。
+・Pin／Peek：常に表示するか、Ctrl+Shift+1 を押したときだけ表示するかを選べます。ボーダーレス表示とセカンドモニターに対応。
 ・公開シートの読み込み：著者が公開している Google Sheet（CSV）や JSON パックを任意で読み込み、著者名とパッチ表記を付けて閲覧専用で表示します。同梱はしません。
 ・試合後の1行メモ：試合ごとに1行、PC内に保存します。
 ・対面の自動検出：PC内で動く Riot 公式の読み取り専用 Live Client Data API（127.0.0.1:2999）を使います。対面は1クリックで手動切替もできます。
@@ -157,7 +157,7 @@ LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions o
 
 ### このバージョンの新機能
 
-0.3.0 — ピック画面でのメモ表示（任意）、初期ショートカット F6／F7／F8 と設定画面でのキー録音、ショートカットの個別登録と競合表示、Windows 11 に合わせた画面デザインに対応しました。
+0.3.0 — ピック画面でのメモ表示（任意）、初期ショートカット Ctrl+Shift+1／Ctrl+Shift+2／Ctrl+Shift+3 と設定画面でのキー録音、ショートカットの個別登録と競合表示、Windows 11 に合わせた画面デザインに対応しました。
 
 ### 検索キーワード（最大7）
 
@@ -181,7 +181,7 @@ LanePin is a Win32 desktop app (Tauri 2.x: Rust + WebView2), distributed as a si
 
 1. Launch LanePin. The main window opens.
 2. Click the **demo** button in the main window. A simulated matchup starts and the transparent overlay appears with notes for that matchup.
-3. Press **F7** to unlock the overlay, type into the note, then press **Ctrl+Enter** (or F7) to save. The overlay returns to click-through. **F6** shows or hides the overlay and **F8** switches note slots.
+3. Press **Ctrl+Shift+2** to unlock the overlay, type into the note, then press **Ctrl+Enter** (or Ctrl+Shift+2) to save. The overlay returns to click-through. **Ctrl+Shift+1** shows or hides the overlay and **Ctrl+Shift+3** switches note slots.
 4. In Settings, switch between the display presets (Standard / Minimal / Detailed) and see the overlay update. The hotkey fields accept a new key when clicked. The **About** section in Settings shows the Riot Games disclaimer.
 5. End the demo. The post-game one-line prompt appears.
 
@@ -190,7 +190,7 @@ The optional pick-screen feature needs a running League Client in champion selec
 **Why a full-trust Win32 process is needed**
 
 1. **Local loopback connections.** League of Legends itself serves Riot Games' official, read-only Live Client Data API on `https://127.0.0.1:2999` while a game is running. LanePin polls one endpoint (`/liveclientdata/allgamedata`, read-only GET, every ~2.5 s) to know which matchup note to display. If the user turns on the optional pick-screen feature, LanePin also sends read-only GET requests to one League Client endpoint on the loopback address (`https://127.0.0.1:<port>/lol-champ-select/v1/session`; the port and local credentials come from the client's own lockfile). From the response LanePin extracts only the user's own `championId` / `assignedPosition` and the `championId` / `assignedPosition` of enemy champions already picked and shown on screen (the enemy position is used only for lane matching); all other fields, including player names and account identifiers, are discarded without being displayed, saved, logged or sent. LanePin does not open any listening port and does not connect to any other local service.
-2. **Click-through transparent overlay window.** The overlay is a separate always-on-top, transparent, frameless window that can ignore mouse input so clicks pass through to the window underneath, keeping notes visible over a borderless game window. Global hotkeys (default `F6` show/hide, `F7` edit/lock, `F8` switch note slot; user-configurable) are each registered independently through the standard Windows hotkey API.
+2. **Click-through transparent overlay window.** The overlay is a separate always-on-top, transparent, frameless window that can ignore mouse input so clicks pass through to the window underneath, keeping notes visible over a borderless game window. Global hotkeys (default `Ctrl+Shift+1` show/hide, `Ctrl+Shift+2` edit/lock, `Ctrl+Shift+3` switch note slot; user-configurable) are each registered independently through the standard Windows hotkey API.
 
 LanePin does **not** read or write other processes' memory, inject DLLs, hook DirectX or any graphics API, install drivers or services, or modify game files.
 
@@ -229,13 +229,13 @@ LanePin is a Win32 desktop application packaged with the Desktop Bridge and decl
 - **ゲームなしでのテスト方法（約1分）**
   1. LanePin を起動（メイン画面が開く）。
   2. メイン画面の**デモ**ボタンをクリック → 仮想の対面が始まり、透明オーバーレイにメモが表示される。
-  3. **F7** で編集モード → メモを入力 → **Ctrl+Enter**（または F7）で保存し、クリック透過に戻る。**F6** で表示切替、**F8** でメモ枠切替。
+  3. **Ctrl+Shift+2** で編集モード → メモを入力 → **Ctrl+Enter**（または Ctrl+Shift+2）で保存し、クリック透過に戻る。**Ctrl+Shift+1** で表示切替、**Ctrl+Shift+3** でメモ枠切替。
   4. 設定で表示プリセット（標準／最小／詳細）を切り替えて表示の変化を確認。ショートカット欄はクリックしてキーを押すと変更できる。設定内の **About** に Riot 免責文が表示される。
   5. デモを終了 → 試合後の1行メモが表示される。
   - 任意のピック画面機能は、起動中の League Client でチャンピオン選択に入っている必要があるため、デモでは確認できない。League Client が起動していなければ、本アプリはそこへ一切リクエストしない。
 - **フルトラストの Win32 プロセスが必要な理由**
   1. **`127.0.0.1:2999` へのローカル ループバック通信**：試合中、League of Legends 本体が Riot 公式の読み取り専用 Live Client Data API を `https://127.0.0.1:2999` で提供します。表示するメモを決めるため、1つのエンドポイント（`/liveclientdata/allgamedata`）へ約2.5秒ごとに読み取り専用の GET を送ります。任意のピック画面機能をオンにした場合は、League Client の1つのエンドポイント（`https://127.0.0.1:<port>/lol-champ-select/v1/session`。ポートとローカル認証情報はクライアント自身の lockfile から取得）にも読み取り専用の GET を送り、応答から自分の `championId`／`assignedPosition` と、選択済みとして画面に表示されている相手の `championId`／`assignedPosition`（対面の判定にのみ使用）だけを取り出します。プレイヤー名やアカウントの識別子を含むそれ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信は行いません。待ち受けポートは開かず、他のローカルサービスにも接続しません。
-  2. **クリック透過の透明オーバーレイ**：常に最前面・透明・枠なしの独立ウィンドウで、マウス入力を無視して下のウィンドウへクリックを透過させ、ボーダーレスのゲーム画面上にメモを表示します。グローバルホットキー（初期設定 表示切替=`F6`、編集・固定=`F7`、メモ枠切替=`F8`。変更可）は、標準の Windows ホットキー API で1つずつ独立して登録します。
+  2. **クリック透過の透明オーバーレイ**：常に最前面・透明・枠なしの独立ウィンドウで、マウス入力を無視して下のウィンドウへクリックを透過させ、ボーダーレスのゲーム画面上にメモを表示します。グローバルホットキー（初期設定 表示切替=`Ctrl+Shift+1`、編集・固定=`Ctrl+Shift+2`、メモ枠切替=`Ctrl+Shift+3`。変更可）は、標準の Windows ホットキー API で1つずつ独立して登録します。
   - 他プロセスのメモリ読み書き、DLL注入、DirectX 等のグラフィックAPIフック、ドライバ・サービスのインストール、ゲームファイル改変は一切行いません。
 - **ループバック先の証明書の扱い（限定的な例外）**：Live Client Data API と League Client のローカルAPIは自己署名証明書の HTTPS で提供されます。この自己署名証明書を許可するのは、固定URL `https://127.0.0.1:2999/liveclientdata/allgamedata` と `https://127.0.0.1:<port>/lol-champ-select/v1/session` 専用の `reqwest` クライアントだけです。
   - ユーザーが入力した公開 Google Sheet / JSON の URL を取得するクライアントは**完全に別インスタンス**で、厳格な証明書検証を行い、`https://` 以外と localhost / ループバック宛てを拒否します。
@@ -250,9 +250,9 @@ LanePin is a Win32 desktop application packaged with the Desktop Bridge and decl
 Required by Partner Center (desktop): at least 1, recommended 4+ at **1920×1080** (PNG). Suggested set — the same scenes as `docs/img/` on the website (see `docs/img/README.md`):
 
 1. Overlay in Pin mode over a game screen (Standard preset)
-2. Overlay in edit mode (F7), editing a free-text note
+2. Overlay in edit mode (Ctrl+Shift+2), editing a free-text note
 3. Champion select with the matchup note shown (optional pick-screen feature; crop so no player names are visible)
-4. Settings → display presets (Standard / Minimal / Detailed) and the hotkey fields (F6 / F7 / F8)
+4. Settings → display presets (Standard / Minimal / Detailed) and the hotkey fields (Ctrl+Shift+1 / Ctrl+Shift+2 / Ctrl+Shift+3)
 5. Post-game one-line prompt
 
 Also needed: Store logo (1:1, 300×300 minimum) and app icons (already in `src-tauri/icons/`).

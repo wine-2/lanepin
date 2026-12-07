@@ -74,7 +74,7 @@ const MODIFIED_ONLY_CODE_MAP: Record<string, string> = {
 
 /**
  * Converts a DOM KeyboardEvent into a Tauri `global-shortcut` compatible string
- * (e.g. `F6`, `F7`, `Ctrl+Shift+M`, `Alt+1`).
+ * (e.g. `Ctrl+Shift+1`, `Alt+1`, `F6`).
  */
 export function captureShortcutFromKeyEvent(ev: KeyEventLike): ShortcutCaptureResult {
   const key = ev.key ?? '';

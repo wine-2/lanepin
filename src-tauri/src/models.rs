@@ -129,9 +129,9 @@ pub enum OverlayMode {
     Peek,
 }
 
-pub const DEFAULT_PEEK_SHORTCUT: &str = "F6";
-pub const DEFAULT_LOCK_SHORTCUT: &str = "F7";
-pub const DEFAULT_CYCLE_SCOPE_SHORTCUT: &str = "F8";
+pub const DEFAULT_PEEK_SHORTCUT: &str = "Ctrl+Shift+1";
+pub const DEFAULT_LOCK_SHORTCUT: &str = "Ctrl+Shift+2";
+pub const DEFAULT_CYCLE_SCOPE_SHORTCUT: &str = "Ctrl+Shift+3";
 
 fn default_preset() -> String {
     "recommended".to_string()
@@ -541,17 +541,17 @@ mod tests {
 
         let shortcut_status = ShortcutRegistrationStatus {
             peek: ShortcutSlotStatus {
-                shortcut: "F6".into(),
+                shortcut: "Ctrl+Shift+1".into(),
                 registered: true,
                 error: None,
             },
             lock: ShortcutSlotStatus {
-                shortcut: "F7".into(),
+                shortcut: "Ctrl+Shift+2".into(),
                 registered: true,
                 error: None,
             },
             cycle_scope: ShortcutSlotStatus {
-                shortcut: "F8".into(),
+                shortcut: "Ctrl+Shift+3".into(),
                 registered: false,
                 error: Some("conflict".into()),
             },
@@ -637,7 +637,7 @@ mod tests {
         assert_eq!(parsed.settings.preset, "recommended");
         assert_eq!(parsed.settings.overlay_layout, "compact_stack");
         assert_eq!(parsed.settings.font_size, 13);
-        assert_eq!(parsed.settings.cycle_scope_shortcut, "F8");
+        assert_eq!(parsed.settings.cycle_scope_shortcut, "Ctrl+Shift+3");
         assert!(!parsed.settings.enable_champ_select_detection);
         assert_eq!(parsed.settings.language, None);
     }

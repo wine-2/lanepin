@@ -175,6 +175,7 @@ export interface Messages {
   labelCycleScopeHotkey: string;
   btnChangeShortcut: string;
   btnClearShortcut: string;
+  btnResetShortcuts: string;
   shortcutRecordingPrompt: string;
   shortcutRecordingPreparing: string;
   shortcutStatusActive: string;
@@ -420,6 +421,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelCycleScopeHotkey: 'メモ枠切替',
     btnChangeShortcut: 'キー変更',
     btnClearShortcut: '解除',
+    btnResetShortcuts: '初期値に戻す',
     shortcutRecordingPrompt: 'キーを入力・Escで取消',
     shortcutRecordingPreparing: 'キー入力を準備中…',
     shortcutStatusActive: '有効',
@@ -658,6 +660,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelCycleScopeHotkey: 'Switch Note Scope',
     btnChangeShortcut: 'Change',
     btnClearShortcut: 'Clear',
+    btnResetShortcuts: 'Restore defaults',
     shortcutRecordingPrompt: 'Press a key, Esc to cancel',
     shortcutRecordingPreparing: 'Preparing key capture…',
     shortcutStatusActive: 'Active',

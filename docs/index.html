@@ -6,7 +6,7 @@
 <title>LanePin — Matchup notes overlay for League of Legends</title>
 <meta name="description" content="LanePin is a free Windows overlay that shows your own League of Legends matchup notes. Notes open on the pick screen (optional) and in game, and you can edit them on the overlay. Local only, no login. Uses Riot's read-only Live Client Data API.">
 <meta property="og:title" content="LanePin — Matchup notes overlay for League of Legends">
-<meta property="og:description" content="Your own matchup notes in a small overlay. Edit them in place with F7. Local only, no login.">
+<meta property="og:description" content="Your own matchup notes in a small overlay. Edit them in place with Ctrl+Shift+2. Local only, no login.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#1a1b1e">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -57,7 +57,7 @@
         HERO VISUAL — mock of the v0.3 overlay in edit mode.
         To use a real screenshot instead, replace the whole <div class="stage">…</div> with:
           <img class="hero-shot" src="img/overlay-edit.png" width="1280" height="720"
-               alt="LanePin overlay in edit mode (F7), editing a matchup note on top of the game">
+               alt="LanePin overlay in edit mode (Ctrl+Shift+2), editing a matchup note on top of the game">
         (Recommended: 1280×720 PNG/WebP, cropped around the overlay, no third-party sheet content.)
       -->
       <div class="stage" aria-hidden="true">
@@ -75,9 +75,9 @@
             <p>Ward river before 3:00.</p>
             <p>Last game: walked up without vision.<span class="caret"></span></p>
           </div>
-          <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-lang-show="en">or</span><span data-lang-show="ja">または</span> <kbd>F7</kbd> <span data-lang-show="en">to save</span><span data-lang-show="ja">で保存</span></div>
+          <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-lang-show="en">or</span><span data-lang-show="ja">または</span> <kbd>Ctrl+Shift+2</kbd> <span data-lang-show="en">to save</span><span data-lang-show="ja">で保存</span></div>
         </div>
-        <div class="pop-hint"><span data-lang-show="en">F7 unlocks the overlay. Saving locks it again and clicks pass through.</span><span data-lang-show="ja">F7 で編集モード。保存すると元のクリック透過に戻ります。</span></div>
+        <div class="pop-hint"><span data-lang-show="en">Ctrl+Shift+2 unlocks the overlay. Saving locks it again and clicks pass through.</span><span data-lang-show="ja">Ctrl+Shift+2 で編集モード。保存すると元のクリック透過に戻ります。</span></div>
       </div>
     </div>
   </div>
@@ -101,8 +101,8 @@
         </article>
         <article class="item">
           <h3><span data-lang-show="en">Edit on the overlay</span><span data-lang-show="ja">オーバーレイ上で編集</span></h3>
-          <p data-lang-show="en">Press <kbd>F7</kbd> to unlock the overlay, then type, move, or resize it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>F7</kbd> saves and returns it to click-through.</p>
-          <p data-lang-show="ja"><kbd>F7</kbd> で編集モードにすると、入力や移動、サイズ変更ができます。<kbd>Ctrl</kbd>+<kbd>Enter</kbd> か <kbd>F7</kbd> で保存し、クリック透過に戻ります。</p>
+          <p data-lang-show="en">Press <kbd>Ctrl+Shift+2</kbd> to unlock the overlay, then type, move, or resize it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Ctrl+Shift+2</kbd> saves and returns it to click-through.</p>
+          <p data-lang-show="ja"><kbd>Ctrl+Shift+2</kbd> で編集モードにすると、入力や移動、サイズ変更ができます。<kbd>Ctrl</kbd>+<kbd>Enter</kbd> か <kbd>Ctrl+Shift+2</kbd> で保存し、クリック透過に戻ります。</p>
         </article>
         <article class="item">
           <h3><span data-lang-show="en">Windows 11 style interface</span><span data-lang-show="ja">Windows 11 に合わせた画面</span></h3>
@@ -127,16 +127,16 @@
   <section id="hotkeys" class="alt">
     <div class="wrap">
       <h2><span data-lang-show="en">Hotkeys</span><span data-lang-show="ja">ショートカット</span></h2>
-      <p class="sub" data-lang-show="en">Defaults are F6, F7, and F8. To change one, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app is already using it.</p>
-      <p class="sub" data-lang-show="ja">初期設定は F6・F7・F8 です。変更するときは、設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。</p>
+      <p class="sub" data-lang-show="en">Defaults are Ctrl+Shift+1, Ctrl+Shift+2, and Ctrl+Shift+3. To change one, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app is already using it.</p>
+      <p class="sub" data-lang-show="ja">初期設定は Ctrl+Shift+1・Ctrl+Shift+2・Ctrl+Shift+3 です。変更するときは、設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。</p>
       <table class="keys">
         <thead>
           <tr><th scope="col"><span data-lang-show="en">Key</span><span data-lang-show="ja">キー</span></th><th scope="col"><span data-lang-show="en">Action</span><span data-lang-show="ja">動作</span></th></tr>
         </thead>
         <tbody>
-          <tr><td><kbd>F6</kbd></td><td><span data-lang-show="en">Show or hide the overlay</span><span data-lang-show="ja">オーバーレイの表示切替</span></td></tr>
-          <tr><td><kbd>F7</kbd></td><td><span data-lang-show="en">Edit and move the overlay; press again to save and lock</span><span data-lang-show="ja">オーバーレイの編集・移動。もう一度押すと保存して固定</span></td></tr>
-          <tr><td><kbd>F8</kbd></td><td><span data-lang-show="en">Switch between note slots</span><span data-lang-show="ja">メモ枠の切替</span></td></tr>
+          <tr><td><kbd>Ctrl+Shift+1</kbd></td><td><span data-lang-show="en">Show or hide the overlay</span><span data-lang-show="ja">オーバーレイの表示切替</span></td></tr>
+          <tr><td><kbd>Ctrl+Shift+2</kbd></td><td><span data-lang-show="en">Edit and move the overlay; press again to save and lock</span><span data-lang-show="ja">オーバーレイの編集・移動。もう一度押すと保存して固定</span></td></tr>
+          <tr><td><kbd>Ctrl+Shift+3</kbd></td><td><span data-lang-show="en">Switch between note slots</span><span data-lang-show="ja">メモ枠の切替</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -146,8 +146,8 @@
   <section id="presets">
     <div class="wrap">
       <h2><span data-lang-show="en">Display presets</span><span data-lang-show="ja">表示プリセット</span></h2>
-      <p class="sub" data-lang-show="en"><strong>Pin</strong> keeps the overlay visible. <strong>Peek</strong> shows it only when you press <kbd>F6</kbd>. Text size, opacity, and hotkeys can be changed in Settings.</p>
-      <p class="sub" data-lang-show="ja"><strong>Pin</strong> は常に表示し、<strong>Peek</strong> は <kbd>F6</kbd> を押したときだけ表示します。文字サイズ、透過度、ショートカットは設定で変更できます。</p>
+      <p class="sub" data-lang-show="en"><strong>Pin</strong> keeps the overlay visible. <strong>Peek</strong> shows it only when you press <kbd>Ctrl+Shift+1</kbd>. Text size, opacity, and hotkeys can be changed in Settings.</p>
+      <p class="sub" data-lang-show="ja"><strong>Pin</strong> は常に表示し、<strong>Peek</strong> は <kbd>Ctrl+Shift+1</kbd> を押したときだけ表示します。文字サイズ、透過度、ショートカットは設定で変更できます。</p>
       <div class="presets">
         <article class="preset">
           <h3><span data-lang-show="en">Standard</span><span data-lang-show="ja">標準</span><small><span data-lang-show="en">default</span><span data-lang-show="ja">初期設定</span></small></h3>
@@ -236,7 +236,7 @@
           <figcaption><span data-lang-show="en">Matchup note on the pick screen (optional)</span><span data-lang-show="ja">ピック画面での対面メモ（任意）</span></figcaption>
         </figure>
         <figure class="shot">
-          <!-- <img src="img/overlay-edit.png" width="1600" height="900" loading="lazy" alt="LanePin overlay in edit mode (F7)"> -->
+          <!-- <img src="img/overlay-edit.png" width="1600" height="900" loading="lazy" alt="LanePin overlay in edit mode (Ctrl+Shift+2)"> -->
           <div class="mock" aria-hidden="true">
             <div class="pop sm editing">
               <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip live"><span data-lang-show="en">Editing</span><span data-lang-show="ja">編集中</span></span></div>
@@ -244,7 +244,7 @@
               <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-lang-show="en">to save</span><span data-lang-show="ja">で保存</span></div>
             </div>
           </div>
-          <figcaption><span data-lang-show="en">Editing on the overlay with F7</span><span data-lang-show="ja">F7 でオーバーレイを編集</span></figcaption>
+          <figcaption><span data-lang-show="en">Editing on the overlay with Ctrl+Shift+2</span><span data-lang-show="ja">Ctrl+Shift+2 でオーバーレイを編集</span></figcaption>
         </figure>
         <figure class="shot">
           <!-- <img src="img/postgame.png" width="1600" height="900" loading="lazy" alt="LanePin post-game one-line note prompt"> -->
