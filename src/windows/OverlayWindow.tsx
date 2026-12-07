@@ -11,6 +11,7 @@ import { api } from '../lib/tauriBridge';
 import {
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
+  DEFAULT_OVERLAY_SETTINGS,
   type AppData,
   type Language,
   type MatchState,
@@ -261,8 +262,8 @@ export function OverlayWindow() {
   const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? 0.88));
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
-  const lockShortcut = settings.lockShortcut || 'F7';
-  const cycleShortcut = settings.cycleScopeShortcut || 'F8';
+  const lockShortcut = settings.lockShortcut || DEFAULT_OVERLAY_SETTINGS.lockShortcut;
+  const cycleShortcut = settings.cycleScopeShortcut || DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut;
 
   async function handleSaveAndLock() {
     await flushSaveDraft();

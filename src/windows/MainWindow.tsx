@@ -32,6 +32,7 @@ import {
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
   DEFAULT_SHORTCUT_STATUS,
+  DEFAULT_OVERLAY_SETTINGS,
   RIOT_LEGAL_JIBBER_JABBER,
   type AppData,
   type ChampionMemo,
@@ -365,13 +366,22 @@ export function MainWindow() {
     return m.presetStudyTitle;
   }
 
-  async function commitShortcutChange(slot: ShortcutSlotKey, nextShortcut: string) {
-    const nextSettings: OverlaySettings = {
-      ...settingsDraft,
-      language: data.settings.language ?? lang,
+  function commitShortcutChange(slot: ShortcutSlotKey, nextShortcut: string) {
+    return saveShortcuts({
       ...(slot === 'peek' ? { peekShortcut: nextShortcut } : {}),
       ...(slot === 'lock' ? { lockShortcut: nextShortcut } : {}),
       ...(slot === 'cycleScope' ? { cycleScopeShortcut: nextShortcut } : {}),
+    });
+  }
+
+  async function saveShortcuts(shortcuts: Partial<Pick<
+    OverlaySettings,
+    'peekShortcut' | 'lockShortcut' | 'cycleScopeShortcut'
+  >>) {
+    const nextSettings: OverlaySettings = {
+      ...settingsDraft,
+      language: data.settings.language ?? lang,
+      ...shortcuts,
     };
     setSettingsError(null);
     try {
@@ -1948,6 +1958,21 @@ export function MainWindow() {
             <section className="page-section">
               <div className="section-header">
                 <h2 className="section-heading">{m.shortcutsSectionTitle}</h2>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={capturingShortcut}
+                  onClick={() => {
+                    setShortcutWarn(null);
+                    void saveShortcuts({
+                      peekShortcut: DEFAULT_OVERLAY_SETTINGS.peekShortcut,
+                      lockShortcut: DEFAULT_OVERLAY_SETTINGS.lockShortcut,
+                      cycleScopeShortcut: DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut,
+                    });
+                  }}
+                >
+                  {m.btnResetShortcuts}
+                </button>
               </div>
 
               <div className="shortcut-list">

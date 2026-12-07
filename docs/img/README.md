@@ -6,7 +6,7 @@ next to it (search `index.html` for the filename).
 
 | File | Where it is used | Scene | Size |
 |---|---|---|---|
-| `overlay-edit.png` | Hero visual + Screenshots #3 | Overlay in edit mode (`F7`), editing a free-text note | 1280×720 (hero) / 1600×900 |
+| `overlay-edit.png` | Hero visual + Screenshots #3 | Overlay in edit mode (`Ctrl+Shift+2`), editing a free-text note | 1280×720 (hero) / 1600×900 |
 | `overlay-pin.png` | Screenshots #1 | Pin mode, matchup note with the three slot tabs | 1600×900 |
 | `champ-select.png` | Screenshots #2 | Champion select with the matchup note shown (optional pick-screen feature) | 1600×900 |
 | `postgame.png` | Screenshots #4 | Post-game one-line prompt | 1600×900 |

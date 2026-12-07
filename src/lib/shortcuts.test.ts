@@ -62,6 +62,18 @@ describe('shortcut key recorder conversion', () => {
     });
   });
 
+  it.each([
+    ['1', '!'],
+    ['2', '@'],
+    ['3', '#'],
+  ])('records Ctrl+Shift+%s from the physical number key', (digit, key) => {
+    expect(
+      captureShortcutFromKeyEvent(
+        keyEv({ key, code: `Digit${digit}`, ctrlKey: true, shiftKey: true }),
+      ),
+    ).toEqual({ status: 'ok', shortcut: `Ctrl+Shift+${digit}` });
+  });
+
   it('formats modifier + key combinations in canonical Tauri order', () => {
     expect(
       captureShortcutFromKeyEvent(

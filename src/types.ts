@@ -169,15 +169,15 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   y: 120,
   width: 360,
   height: 280,
-  peekShortcut: 'F6',
-  lockShortcut: 'F7',
+  peekShortcut: 'Ctrl+Shift+1',
+  lockShortcut: 'Ctrl+Shift+2',
   peekDurationMs: 2500,
   onboardingDismissed: true,
   language: null,
   preset: 'recommended',
   overlayLayout: 'compact_stack',
   fontSize: 13,
-  cycleScopeShortcut: 'F8',
+  cycleScopeShortcut: 'Ctrl+Shift+3',
   enableChampSelectDetection: false,
 };
 
@@ -202,7 +202,7 @@ export const DEFAULT_MATCH_STATE: MatchState = {
 };
 
 export const DEFAULT_SHORTCUT_STATUS: ShortcutRegistrationStatus = {
-  peek: { shortcut: 'F6', registered: true, error: null },
-  lock: { shortcut: 'F7', registered: true, error: null },
-  cycleScope: { shortcut: 'F8', registered: true, error: null },
+  peek: { shortcut: DEFAULT_OVERLAY_SETTINGS.peekShortcut, registered: true, error: null },
+  lock: { shortcut: DEFAULT_OVERLAY_SETTINGS.lockShortcut, registered: true, error: null },
+  cycleScope: { shortcut: DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut, registered: true, error: null },
 };

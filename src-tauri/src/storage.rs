@@ -34,22 +34,19 @@ pub fn now_iso_timestamp() -> String {
     format!("{}", secs)
 }
 
-/// Migrates untouched v0.1/v0.2 default shortcuts (`Alt+M` / `Alt+L` / `Alt+N`)
-/// to v0.3 conflict-free defaults (`F6` / `F7` / `F8`).
-/// Preserves any user-customized shortcut combination untouched.
+/// Migrates complete previous default sets, including v0.1 files that predate scope switching.
 fn migrate_legacy_default_shortcuts(settings: &mut OverlaySettings, had_cycle_key: bool) -> bool {
-    let is_legacy_peek = settings.peek_shortcut.trim().eq_ignore_ascii_case("Alt+M");
-    let is_legacy_lock = settings.lock_shortcut.trim().eq_ignore_ascii_case("Alt+L");
-    let is_legacy_cycle = if had_cycle_key {
-        settings
-            .cycle_scope_shortcut
-            .trim()
-            .eq_ignore_ascii_case("Alt+N")
-    } else {
-        true
-    };
+    let peek = settings.peek_shortcut.trim();
+    let lock = settings.lock_shortcut.trim();
+    let cycle = settings.cycle_scope_shortcut.trim();
+    let legacy_defaults = peek.eq_ignore_ascii_case("Alt+M")
+        && lock.eq_ignore_ascii_case("Alt+L")
+        && (!had_cycle_key || cycle.eq_ignore_ascii_case("Alt+N"));
+    let function_key_defaults = peek.eq_ignore_ascii_case("F6")
+        && lock.eq_ignore_ascii_case("F7")
+        && cycle.eq_ignore_ascii_case("F8");
 
-    if is_legacy_peek && is_legacy_lock && is_legacy_cycle {
+    if legacy_defaults || function_key_defaults {
         settings.peek_shortcut = DEFAULT_PEEK_SHORTCUT.to_string();
         settings.lock_shortcut = DEFAULT_LOCK_SHORTCUT.to_string();
         settings.cycle_scope_shortcut = DEFAULT_CYCLE_SCOPE_SHORTCUT.to_string();
@@ -383,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn migrates_legacy_default_shortcuts_to_f6_f7_f8_and_persists() {
+    fn migrates_alt_defaults_and_persists() {
         let dir = tempdir().expect("tempdir");
         let v02_json = r#"{
             "version": 2,
@@ -407,17 +404,63 @@ mod tests {
         fs::write(dir.path().join(DATA_FILE_NAME), v02_json).expect("write v0.2 json");
 
         let store = LocalStore::open(dir.path()).expect("open v0.2 store");
-        assert_eq!(store.data().settings.peek_shortcut, "F6");
-        assert_eq!(store.data().settings.lock_shortcut, "F7");
-        assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
+        assert_eq!(store.data().settings.peek_shortcut, "Ctrl+Shift+1");
+        assert_eq!(store.data().settings.lock_shortcut, "Ctrl+Shift+2");
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "Ctrl+Shift+3");
         assert!(!store.data().settings.enable_champ_select_detection);
         assert_eq!(store.data().settings.opacity, 0.9);
         assert_eq!(store.data().settings.x, 40);
 
         let persisted = fs::read_to_string(dir.path().join(DATA_FILE_NAME)).expect("read");
-        assert!(persisted.contains("\"peekShortcut\": \"F6\""));
-        assert!(persisted.contains("\"lockShortcut\": \"F7\""));
-        assert!(persisted.contains("\"cycleScopeShortcut\": \"F8\""));
+        assert!(persisted.contains("\"peekShortcut\": \"Ctrl+Shift+1\""));
+        assert!(persisted.contains("\"lockShortcut\": \"Ctrl+Shift+2\""));
+        assert!(persisted.contains("\"cycleScopeShortcut\": \"Ctrl+Shift+3\""));
+    }
+
+    #[test]
+    fn migrates_v03_function_key_defaults_and_persists() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join(DATA_FILE_NAME);
+        fs::write(
+            &path,
+            r#"{"version":3,"settings":{"peekShortcut":"F6","lockShortcut":"F7","cycleScopeShortcut":"F8"}}"#,
+        )
+        .expect("write v0.3 defaults");
+
+        let store = LocalStore::open(dir.path()).expect("migrate v0.3 defaults");
+        let persisted: AppData =
+            serde_json::from_slice(&fs::read(path).expect("read migrated file")).expect("parse");
+        assert_eq!(store.data().settings, OverlaySettings::default());
+        assert_eq!(persisted.settings, store.data().settings);
+    }
+
+    #[test]
+    fn preserves_each_customized_v03_shortcut_set() {
+        for (peek, lock, cycle) in [
+            ("Ctrl+1", "F7", "F8"),
+            ("F6", "Alt+L", "F8"),
+            ("F6", "F7", ""),
+            ("Alt+M", "Alt+L", "F8"),
+        ] {
+            let dir = tempdir().expect("tempdir");
+            let path = dir.path().join(DATA_FILE_NAME);
+            let original = serde_json::json!({
+                "version": 3,
+                "settings": {
+                    "peekShortcut": peek,
+                    "lockShortcut": lock,
+                    "cycleScopeShortcut": cycle
+                }
+            })
+            .to_string();
+            fs::write(&path, &original).expect("write custom shortcuts");
+
+            let store = LocalStore::open(dir.path()).expect("open custom store");
+            assert_eq!(store.data().settings.peek_shortcut, peek);
+            assert_eq!(store.data().settings.lock_shortcut, lock);
+            assert_eq!(store.data().settings.cycle_scope_shortcut, cycle);
+            assert_eq!(fs::read_to_string(path).expect("read custom store"), original);
+        }
     }
 
     #[test]
@@ -472,9 +515,9 @@ mod tests {
         assert_eq!(store.data().settings.preset, "recommended");
         assert_eq!(store.data().settings.overlay_layout, "compact_stack");
         assert_eq!(store.data().settings.font_size, 13);
-        assert_eq!(store.data().settings.peek_shortcut, "F6");
-        assert_eq!(store.data().settings.lock_shortcut, "F7");
-        assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
+        assert_eq!(store.data().settings.peek_shortcut, "Ctrl+Shift+1");
+        assert_eq!(store.data().settings.lock_shortcut, "Ctrl+Shift+2");
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "Ctrl+Shift+3");
         assert!(!store.data().settings.enable_champ_select_detection);
     }
 

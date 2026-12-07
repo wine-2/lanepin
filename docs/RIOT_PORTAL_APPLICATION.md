@@ -38,8 +38,8 @@ LanePin is a personal study notebook for League of Legends players, displayed as
 - **Free-text notes in three slots.** Players write their own notes, any length with line breaks, in three slots: a *Matchup note* (their champion vs a specific opponent), a *My champion note* (shared across all matchups for their champion), and a *Champion-you-face note* (shared across all games against a given champion). An optional 3-line template is available.
 - **Overlay display.** During the game, LanePin shows the relevant notes in a small, click-through window. *Pin* keeps it visible; *Peek* shows it only when the player presses the display hotkey.
 - **Notes on the pick screen (optional, v0.3.0).** If the player enables it in Settings, LanePin opens the note for the player's own pick and for enemy champions already visible during champion select. It is a convenience only: if the League Client data is unavailable, LanePin silently waits for the game and uses the Live Client Data API alone. See [API Usage](#api-usage).
-- **Edit on the overlay.** Pressing `F7` unlocks the overlay so the player can move/resize it and type into the note. `Ctrl+Enter` or `F7` saves the text to a local file and returns the overlay to click-through. Editing is manual typing by the player.
-- **Hotkeys (v0.3.0).** Defaults are `F6` (show/hide overlay), `F7` (edit/move overlay), `F8` (switch note slot). Each key is registered independently through the standard Windows hotkey API, and the player can record a different key in Settings. Settings shows when a key is already taken by another app.
+- **Edit on the overlay.** Pressing `Ctrl+Shift+2` unlocks the overlay so the player can move/resize it and type into the note. `Ctrl+Enter` or `Ctrl+Shift+2` saves the text to a local file and returns the overlay to click-through. Editing is manual typing by the player.
+- **Hotkeys (v0.3.0).** Defaults are `Ctrl+Shift+1` (show/hide overlay), `Ctrl+Shift+2` (edit/move overlay), `Ctrl+Shift+3` (switch note slot). Each key is registered independently through the standard Windows hotkey API, and the player can record a different key in Settings. Settings shows when a key is already taken by another app.
 - **Three display presets.** Standard (Pin + Matchup and My champion notes), Minimal (Peek + Matchup note only), Detailed (Pin + all three notes). Text size, opacity and hotkeys are customizable.
 - **Windows 11 style interface (v0.3.0).** Native fonts (Segoe UI Variable), a neutral dark palette and a single header row. No functional change to data access.
 - **Post-game one-line note.** When the game ends, a small prompt lets the player add one line for that matchup. All data is stored in local JSON files on the player's PC.
@@ -61,7 +61,7 @@ Everything LanePin shows is static text written by the player (or an author they
 3. Write notes for a matchup, e.g. "Ahri vs Zed", plus optional My champion / Champion-you-face notes. (Optional) Paste a public Google Sheet CSV / JSON pack URL to add a read-only reference sheet.
 4. (Optional) In champion select, if the pick-screen feature is on, LanePin shows the note for the player's pick and the enemy champions already visible on screen. The player can change the matchup by hand.
 5. Start the game. When the Live Client Data API becomes available, LanePin reads the player's own champion and the lane opponent's champion and opens the matching notes. The player can switch the matchup manually with one click.
-6. The notes are shown in a slim transparent overlay (Pin = always visible / Peek = shown on `F6`). Borderless window mode and second-monitor display are supported. To edit, the player presses `F7`, types, and saves with `Ctrl+Enter` / `F7`.
+6. The notes are shown in a slim transparent overlay (Pin = always visible / Peek = shown on `Ctrl+Shift+1`). Borderless window mode and second-monitor display are supported. To edit, the player presses `Ctrl+Shift+2`, types, and saves with `Ctrl+Enter` / `Ctrl+Shift+2`.
 7. When the game ends, a short one-line prompt appears. The line is appended to a local JSON file. The player can dismiss it.
 
 **Trying it without the game:** use the demo button in the main window to simulate a matchup, then end the demo to see the post-game prompt.
@@ -112,7 +112,7 @@ The game serves the Live Client Data API, and the League Client serves its local
 - In game: Live Client Data API on `127.0.0.1:2999`, read-only, local.
 - Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Extracts only the player's own `championId` / `assignedPosition` and already-picked, displayed enemy `championId` / `assignedPosition` (no enemy `championPickIntent`). All other fields, including names, Riot IDs and PUUIDs, are discarded without being displayed, saved, logged or sent. No dodge support. Silent fallback to the Live Client Data API.
 - No Riot Web API, no memory reading, no DirectX hooks, no automation, no opponent cooldown tracking, no real-time advice, no ads.
-- Default hotkeys `F6` / `F7` / `F8`, customizable.
+- Default hotkeys `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3`, customizable.
 - Free, no login, 100% local data.
 - Test without the game: demo button in the main window.
 - Website, Privacy Policy, Terms of Service, and Riot disclaimer are published (URLs above).
