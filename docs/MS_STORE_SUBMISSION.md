@@ -71,7 +71,7 @@ ALSO INCLUDED
 PRIVATE AND LOCAL
 • Native Rust/Tauri app. No other platform required.
 • No memory reading, no DirectX hooks, no game-file changes.
-• The optional pick-screen feature reads only your champion, your position and the enemy champions visible on screen. No player names, Riot IDs or account data.
+• The optional pick-screen feature extracts only your champion, your position and the enemy champions already picked and shown on screen. All other data, including player names and Riot IDs, is discarded without being displayed, saved, logged or sent.
 • No account, no login, no ads, no trackers. Your notes stay on your PC.
 • Free.
 
@@ -147,7 +147,7 @@ LanePin は、自分の対面メモを書きためている League of Legends �
 PC内で完結
 ・Rust/Tauri 製のネイティブアプリで、他のプラットフォームは不要です。
 ・メモリ読み取り、DirectXフック、ゲームファイルの改変は行いません。
-・任意のピック画面機能が読み取るのは、自分のチャンピオン、ポジション、画面に見えている相手チャンピオンだけです。プレイヤー名、Riot ID、アカウント情報は読み取りません。
+・任意のピック画面機能が取り出すのは、自分のチャンピオン、ポジション、選択済みとして画面に表示されている相手チャンピオンだけです。プレイヤー名や Riot ID などそれ以外の情報は破棄し、表示・保存・ログ出力・外部送信は行いません。
 ・アカウント、ログイン、広告、トラッカーはありません。メモはPC内に保存されます。
 ・無料。
 
@@ -189,7 +189,7 @@ The optional pick-screen feature needs a running League Client in champion selec
 
 **Why a full-trust Win32 process is needed**
 
-1. **Local loopback connections.** League of Legends itself serves Riot Games' official, read-only Live Client Data API on `https://127.0.0.1:2999` while a game is running. LanePin polls one endpoint (`/liveclientdata/allgamedata`, read-only GET, every ~2.5 s) to know which matchup note to display. If the user turns on the optional pick-screen feature, LanePin also sends read-only GET requests to one League Client endpoint on the loopback address (`https://127.0.0.1:<port>/lol-champ-select/v1/session`; the port and local credentials come from the client's own lockfile). From it LanePin uses only the user's own champion and position and the enemy champions visible on screen, never player names or account data. LanePin does not open any listening port and does not connect to any other local service.
+1. **Local loopback connections.** League of Legends itself serves Riot Games' official, read-only Live Client Data API on `https://127.0.0.1:2999` while a game is running. LanePin polls one endpoint (`/liveclientdata/allgamedata`, read-only GET, every ~2.5 s) to know which matchup note to display. If the user turns on the optional pick-screen feature, LanePin also sends read-only GET requests to one League Client endpoint on the loopback address (`https://127.0.0.1:<port>/lol-champ-select/v1/session`; the port and local credentials come from the client's own lockfile). From the response LanePin extracts only the user's own champion and position and the enemy champions already picked and shown on screen; all other fields, including player names and account identifiers, are discarded without being displayed, saved, logged or sent. LanePin does not open any listening port and does not connect to any other local service.
 2. **Click-through transparent overlay window.** The overlay is a separate always-on-top, transparent, frameless window that can ignore mouse input so clicks pass through to the window underneath, keeping notes visible over a borderless game window. Global hotkeys (default `F6` show/hide, `F7` edit/lock, `F8` switch note slot; user-configurable) are each registered independently through the standard Windows hotkey API.
 
 LanePin does **not** read or write other processes' memory, inject DLLs, hook DirectX or any graphics API, install drivers or services, or modify game files.
@@ -234,7 +234,7 @@ LanePin is a Win32 desktop application packaged with the Desktop Bridge and decl
   5. デモを終了 → 試合後の1行メモが表示される。
   - 任意のピック画面機能は、起動中の League Client でチャンピオン選択に入っている必要があるため、デモでは確認できない。League Client が起動していなければ、本アプリはそこへ一切リクエストしない。
 - **フルトラストの Win32 プロセスが必要な理由**
-  1. **`127.0.0.1:2999` へのローカル ループバック通信**：試合中、League of Legends 本体が Riot 公式の読み取り専用 Live Client Data API を `https://127.0.0.1:2999` で提供します。表示するメモを決めるため、1つのエンドポイント（`/liveclientdata/allgamedata`）へ約2.5秒ごとに読み取り専用の GET を送ります。任意のピック画面機能をオンにした場合は、League Client の1つのエンドポイント（`https://127.0.0.1:<port>/lol-champ-select/v1/session`。ポートとローカル認証情報はクライアント自身の lockfile から取得）にも読み取り専用の GET を送り、自分のチャンピオン・ポジションと画面に見えている相手チャンピオンだけを使います。プレイヤー名やアカウント情報は使いません。待ち受けポートは開かず、他のローカルサービスにも接続しません。
+  1. **`127.0.0.1:2999` へのローカル ループバック通信**：試合中、League of Legends 本体が Riot 公式の読み取り専用 Live Client Data API を `https://127.0.0.1:2999` で提供します。表示するメモを決めるため、1つのエンドポイント（`/liveclientdata/allgamedata`）へ約2.5秒ごとに読み取り専用の GET を送ります。任意のピック画面機能をオンにした場合は、League Client の1つのエンドポイント（`https://127.0.0.1:<port>/lol-champ-select/v1/session`。ポートとローカル認証情報はクライアント自身の lockfile から取得）にも読み取り専用の GET を送り、応答から自分のチャンピオン・ポジションと選択済みとして画面に表示されている相手チャンピオンだけを取り出します。プレイヤー名やアカウントの識別子を含むそれ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信は行いません。待ち受けポートは開かず、他のローカルサービスにも接続しません。
   2. **クリック透過の透明オーバーレイ**：常に最前面・透明・枠なしの独立ウィンドウで、マウス入力を無視して下のウィンドウへクリックを透過させ、ボーダーレスのゲーム画面上にメモを表示します。グローバルホットキー（初期設定 表示切替=`F6`、編集・固定=`F7`、メモ枠切替=`F8`。変更可）は、標準の Windows ホットキー API で1つずつ独立して登録します。
   - 他プロセスのメモリ読み書き、DLL注入、DirectX 等のグラフィックAPIフック、ドライバ・サービスのインストール、ゲームファイル改変は一切行いません。
 - **ループバック先の証明書の扱い（限定的な例外）**：Live Client Data API と League Client のローカルAPIは自己署名証明書の HTTPS で提供されます。この自己署名証明書を許可するのは、固定URL `https://127.0.0.1:2999/liveclientdata/allgamedata` と `https://127.0.0.1:<port>/lol-champ-select/v1/session` 専用の `reqwest` クライアントだけです。

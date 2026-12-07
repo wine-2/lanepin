@@ -38,8 +38,8 @@
         <p class="eyebrow"><span data-lang-show="en">Version 0.3.0 for Windows 10/11</span><span data-lang-show="ja">バージョン 0.3.0　Windows 10/11 対応</span></p>
         <h1 data-lang-show="en">Your own matchup notes, in a small overlay.</h1>
         <h1 data-lang-show="ja">自分の対面メモを、小さなオーバーレイに。</h1>
-        <p class="lead" data-lang-show="en">LanePin keeps notes for each matchup, your own champion, and the champions you face. The right note opens on the pick screen and in game, and you can edit it on the overlay.</p>
-        <p class="lead" data-lang-show="ja">対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを残せます。ピック画面と試合中に該当するメモが開き、オーバーレイの上でそのまま書き直せます。</p>
+        <p class="lead" data-lang-show="en">LanePin keeps notes for each matchup, your own champion, and the champions you face. The right note opens in game and, if you turn it on, on the pick screen. You can edit it on the overlay.</p>
+        <p class="lead" data-lang-show="ja">対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを残せます。試合中に該当するメモが開き、設定でオンにすればピック画面でも開きます。オーバーレイの上でそのまま書き直せます。</p>
         <div class="cta">
           <a class="btn primary" href="#download"><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></a>
           <a class="btn ghost" href="#features"><span data-lang-show="en">Features</span><span data-lang-show="ja">機能を見る</span></a>
@@ -48,7 +48,8 @@
           <li><span data-lang-show="en">Free</span><span data-lang-show="ja">無料</span></li>
           <li><span data-lang-show="en">No account</span><span data-lang-show="ja">アカウント不要</span></li>
           <li><span data-lang-show="en">Notes stay on your PC</span><span data-lang-show="ja">メモはPC内に保存</span></li>
-          <li><span data-lang-show="en">Read-only Riot APIs</span><span data-lang-show="ja">Riotの読み取り専用APIのみ</span></li>
+          <li><span data-lang-show="en">In game: Riot's official read-only Live Client Data API</span><span data-lang-show="ja">試合中は Riot 公式の読み取り専用 Live Client Data API</span></li>
+          <li><span data-lang-show="en">Pick screen (optional): local League Client, read-only</span><span data-lang-show="ja">ピック画面（任意）は PC内の League Client を読み取り専用で参照</span></li>
         </ul>
       </div>
 
@@ -176,8 +177,8 @@
         </div>
         <div class="item">
           <h3><span data-lang-show="en">On the pick screen (optional)</span><span data-lang-show="ja">ピック画面（任意）</span></h3>
-          <p data-lang-show="en">When enabled, the local League Client's champion select session, read-only. LanePin uses only your champion, your assigned position, and the enemy champions visible on screen. It does not read summoner names, Riot IDs, or account data.</p>
-          <p data-lang-show="ja">有効にしたときだけ、PC内の League Client からチャンピオン選択の情報を読み取り専用で参照します。使うのは自分のチャンピオン、割り当てポジション、画面に見えている相手チャンピオンだけです。サモナー名・Riot ID・アカウント情報は読み取りません。</p>
+          <p data-lang-show="en">When enabled, LanePin sends a read-only request for the champion select session to the League Client on your PC. From the response it extracts only your <code>championId</code> and <code>assignedPosition</code>, and the <code>championId</code> of enemy champions already picked and shown on screen. All other fields, including names, Riot IDs and PUUIDs, are discarded: they are not displayed, saved, logged, or sent anywhere.</p>
+          <p data-lang-show="ja">有効にしたときだけ、PC内の League Client にチャンピオン選択の情報を読み取り専用で問い合わせます。応答から取り出すのは、自分の <code>championId</code> と <code>assignedPosition</code>、および相手チームで選択済みとして画面に表示されている <code>championId</code> だけです。名前・Riot ID・PUUID など、それ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信のいずれも行いません。</p>
         </div>
         <div class="item">
           <h3><span data-lang-show="en">Not used</span><span data-lang-show="ja">行わないこと</span></h3>

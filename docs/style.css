@@ -66,7 +66,7 @@ html[lang="ja"] .hero h1{font-size:clamp(24px,3.2vw,34px);letter-spacing:0;line-
 
 /* overlay mock (hero + screenshots) */
 .stage{position:relative;aspect-ratio:4/3;border-radius:var(--r-panel);border:1px solid var(--line);overflow:hidden;background:#15161a}
-.stage-bg{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 24px),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,transparent 1px 24px)}
+.stage-bg{position:absolute;inset:0;background:#15161a}
 .pop{position:absolute;top:10%;right:7%;width:min(320px,74%);background:rgba(28,29,33,.94);border:1px solid var(--line2);border-radius:var(--r-panel);padding:10px 12px;font-size:13px}
 .pop.editing{border-color:var(--accent)}
 .pop-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}

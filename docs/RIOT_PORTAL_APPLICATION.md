@@ -81,10 +81,10 @@ Everything LanePin shows is static text written by the player (or an author they
 
 - **Endpoint:** `GET https://127.0.0.1:<port>/lol-champ-select/v1/session`. No other LCU endpoint is called, and LanePin never sends `POST`, `PUT`, `PATCH` or `DELETE` to the client.
 - **Connection:** the port and local credentials are read from the League Client's own `lockfile` on the player's PC, as the client provides them for local tools. The credentials are used only for this request and are not stored in LanePin's data files or sent anywhere.
-- **Fields used:**
-  - the local player's hovered or locked-in `championId` and `assignedPosition`;
-  - the `championId` of enemy-team champions that are already visible on the player's pick screen.
-- **Fields not used (explicit):** summoner names, Riot IDs, PUUIDs, summoner/account IDs, or any other player-identifying data. LanePin does not attempt to identify players who are anonymized in champion select, does not look up match history or ranks, and provides no dodge assistance or lobby analysis. This follows Riot's champion-select anonymity rules and Streamer Mode.
+- **Fields extracted from the response (nothing else):**
+  - **Local player only:** the local player's own `championId` (hovered or locked in) and `assignedPosition`. Hover state is used only for the local player's own entry.
+  - **Enemy team:** the `championId` of enemy champions that have already been picked and are displayed on the player's pick screen. Enemy `championPickIntent` (hover) values are not used, and entries with no picked champion (`championId` 0) are ignored.
+- **All other fields are discarded:** every other field in the response, including summoner names, Riot IDs, PUUIDs, summoner/account IDs and any other identifier, is dropped right after parsing. LanePin does not display, save, log, or send any of them, and does not use them for any purpose. LanePin does not look up match history or ranks and has no dodge or lobby-analysis feature.
 - **Fallback:** if the League Client is not running, the request fails, or the response format changes, LanePin stops using it silently (no error dialog, no retries that affect the client) and works from the Live Client Data API only once the game starts.
 - **Storage / transmission:** nothing read from the League Client is written to disk or sent off the device. It only selects which of the player's own notes to display.
 
@@ -110,7 +110,7 @@ The game serves the Live Client Data API, and the League Client serves its local
 
 - Player-written matchup & champion notes (free text, 3 slots) shown in a small overlay, editable on the overlay by the player, plus a one-line post-game note.
 - In game: Live Client Data API on `127.0.0.1:2999`, read-only, local.
-- Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Uses only the player's own `championId` / `assignedPosition` and visible enemy `championId`s. No names, Riot IDs, PUUIDs or account IDs; no de-anonymization; no dodge support. Silent fallback to the Live Client Data API.
+- Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Extracts only the player's own `championId` / `assignedPosition` and already-picked, displayed enemy `championId`s (no enemy `championPickIntent`). All other fields, including names, Riot IDs and PUUIDs, are discarded without being displayed, saved, logged or sent. No dodge support. Silent fallback to the Live Client Data API.
 - No Riot Web API, no memory reading, no DirectX hooks, no automation, no opponent cooldown tracking, no real-time advice, no ads.
 - Default hotkeys `F6` / `F7` / `F8`, customizable.
 - Free, no login, 100% local data.
