@@ -29,6 +29,10 @@ export interface Messages {
   btnDemoEnd: string;
   btnUnlockOverlay: string;
   btnLockOverlay: string;
+  btnOverlayShow: string;
+  btnOverlayHide: string;
+  btnOverlayQuickEdit: string;
+  btnOverlayQuickLock: string;
   langJaLabel: string;
   langEnLabel: string;
   langSwitchAria: string;
@@ -46,6 +50,11 @@ export interface Messages {
 
   // Matchups Sidebar
   savedNotesTitle: string;
+  sidebarCategoryTitle: string;
+  sidebarNavMatchup: string;
+  sidebarNavEnemy: string;
+  sidebarNavSelf: string;
+  btnNewMemo: string;
   btnClearFields: string;
   searchNotesPlaceholder: string;
   emptyNotesHint: string;
@@ -61,6 +70,29 @@ export interface Messages {
   matchupBodyPlaceholder: string;
   selfMemoPlaceholder: string;
   enemyMemoPlaceholder: string;
+  autosaveSaving: string;
+  autosaveSaved: string;
+  deleteConfirmPrompt: string;
+  btnConfirmDelete: string;
+  btnCancel: string;
+  btnUndo: string;
+  faceoffSelfLabel: string;
+  faceoffEnemyLabel: string;
+  slotChipMatchup: string;
+  slotChipEnemy: string;
+  slotChipSelf: string;
+  slotLinkOpenScope: string;
+  enemyTargetPickerLabel: string;
+  relatedMatchupsTitle: string;
+  relatedMatchupsEmpty: string;
+  btnCreateMatchupFromChamp: string;
+  welcomeEmptyTitle: string;
+  welcomeEmptyMatchupDesc: string;
+  welcomeEmptyEnemyDesc: string;
+  welcomeEmptySelfDesc: string;
+  welcomeBorderlessTip: string;
+  btnStartWriting: string;
+  matchupPickBothHint: string;
 
   // Champion Picker
   myChampionLabel: string;
@@ -117,6 +149,14 @@ export interface Messages {
   labelDefaultOtpChamp: string;
   placeholderDefaultOtpChamp: string;
   btnSaveSheet: string;
+  sheetTabUrl: string;
+  sheetTabCsv: string;
+  sheetPreviewTitle: string;
+  sheetPreviewColTarget: string;
+  sheetPreviewColEnemy: string;
+  sheetPreviewColDiff: string;
+  sheetPreviewColNotes: string;
+  sheetPreviewAllChamps: string;
   importedSheetsTitle: string;
   emptyImportedSheets: string;
   matchupCountSuffix: string;
@@ -174,6 +214,7 @@ export interface Messages {
   shortcutRecordingPrompt: string;
   shortcutRecordingPreparing: string;
   shortcutStatusActive: string;
+  shortcutStatusDuplicate: string;
   shortcutStatusConflict: string;
   shortcutStatusUnset: string;
   shortcutWarnF12: string;
@@ -184,7 +225,10 @@ export interface Messages {
   clickThroughLockLabel: string;
   clickThroughLockHint: string;
   enableChampSelectHint: string;
+  borderlessTitle: string;
   borderlessNote: string;
+  settingsAutoSavedNotice: string;
+  btnResetBounds: string;
   btnApplySettings: string;
   btnShowOverlay: string;
   btnHideOverlay: string;
@@ -215,6 +259,12 @@ export interface Messages {
   overlayScopeSelfShort: string;
   overlayScopeEnemyShort: string;
   overlayTemplateShort: string;
+  overlayShortMatchup: string;
+  overlayShortEnemy: string;
+  overlayShortSelf: string;
+  overlayBtnLock: string;
+  overlayOpacityAria: string;
+  overlayEscHint: string;
 
   // Post-Game Quick Note Window
   postgameTitle: string;
@@ -235,6 +285,8 @@ export interface Messages {
   toastNeedBothChamps: string;
   toastNoteSaved: string;
   toastNoteDeleted: string;
+  toastNoteRestored: string;
+  toastBoundsReset: string;
   toastSelfMemoSaved: string;
   toastSelfMemoDeleted: string;
   toastEnemyMemoSaved: string;
@@ -281,6 +333,10 @@ export const MESSAGES: Record<Language, Messages> = {
     btnDemoEnd: 'デモ終了',
     btnUnlockOverlay: 'オーバーレイ編集',
     btnLockOverlay: '編集を終了',
+    btnOverlayShow: 'オーバーレイ表示',
+    btnOverlayHide: 'オーバーレイ非表示',
+    btnOverlayQuickEdit: '編集モード',
+    btnOverlayQuickLock: 'ロック閲覧',
     langJaLabel: '日本語',
     langEnLabel: 'EN',
     langSwitchAria: '表示言語',
@@ -295,9 +351,14 @@ export const MESSAGES: Record<Language, Messages> = {
     badgeLiveEnemies: '試合中の敵',
 
     savedNotesTitle: '保存済みメモ',
+    sidebarCategoryTitle: 'カテゴリ',
+    sidebarNavMatchup: 'マッチアップ',
+    sidebarNavEnemy: '敵対策',
+    sidebarNavSelf: '自分チャンプ',
+    btnNewMemo: '+ 新規',
     btnClearFields: 'クリア',
-    searchNotesPlaceholder: 'チャンプ名・メモを検索',
-    emptyNotesHint: 'メモはまだありません。チャンプを選ぶと編集できます。',
+    searchNotesPlaceholder: 'チャンプ名・メモを横断検索',
+    emptyNotesHint: 'メモはまだありません。「+ 新規」から作成できます。',
     emptyNoteSub: '未記入',
     sidebarFilterAll: '対面',
     sidebarFilterSelf: '自分',
@@ -306,9 +367,36 @@ export const MESSAGES: Record<Language, Messages> = {
     emptyEnemyNotesHint: '敵対策の共通メモはまだありません。',
 
     btnInsertTemplate: 'テンプレ挿入',
-    matchupBodyPlaceholder: '対面メモを入力',
+    matchupBodyPlaceholder: 'Lv1〜3の動き、注意スキル、勝ち筋など',
     selfMemoPlaceholder: 'リソース管理・コンボ・パワースパイクなど',
     enemyMemoPlaceholder: '注意スキル・立ち回り・アイテム対策など',
+    autosaveSaving: '保存中…',
+    autosaveSaved: '自動保存済み',
+    deleteConfirmPrompt: '削除しますか？',
+    btnConfirmDelete: '削除する',
+    btnCancel: 'キャンセル',
+    btnUndo: '元に戻す',
+    faceoffSelfLabel: '自分',
+    faceoffEnemyLabel: '対面',
+    slotChipMatchup: 'マッチアップ',
+    slotChipEnemy: '敵対策・共通',
+    slotChipSelf: '自分チャンプ・共通',
+    slotLinkOpenScope: '一覧で開く',
+    enemyTargetPickerLabel: '対策する敵チャンプ',
+    relatedMatchupsTitle: '関連するマッチアップ',
+    relatedMatchupsEmpty: 'このチャンプを含むマッチアップメモはまだありません。',
+    btnCreateMatchupFromChamp: 'マッチアップを作成',
+    welcomeEmptyTitle: '最初のメモを作成',
+    welcomeEmptyMatchupDesc:
+      '上のピッカーまたは左の「+ 新規」から自分と相手のチャンプを選ぶと、対面・敵対策・自分チャンプの3枠をまとめて編集できます。',
+    welcomeEmptyEnemyDesc:
+      '上のピッカーまたは左の「+ 新規」から敵チャンプを選ぶと、汎用対策メモを書き始められます。',
+    welcomeEmptySelfDesc:
+      '上のピッカーまたは左の「+ 新規」から自分のチャンプを選ぶと、共通メモを書き始められます。',
+    welcomeBorderlessTip:
+      'LoL 試合中にオーバーレイを表示するには、ゲームの画面モードをボーダーレスにしてください。',
+    btnStartWriting: 'チャンプを選ぶ',
+    matchupPickBothHint: '自分と相手のチャンプを両方選ぶと、3枠メモの編集エリアが開きます。',
 
     myChampionLabel: '自分のチャンプ',
     enemyChampionLabel: '相手のチャンプ',
@@ -350,7 +438,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelDifficultyCol: '難易度列',
     labelMyChampCol: '自分チャンプ列',
     optionNone: 'なし',
-    optionUseDefaultChamp: '下の使用チャンプを適用',
+    optionUseDefaultChamp: '下の対象チャンプを適用',
     optionUnnamedCol: '無題列',
     labelSheetTitle: 'シート名',
     placeholderSheetTitle: 'レネクトン対面シート',
@@ -361,6 +449,14 @@ export const MESSAGES: Record<Language, Messages> = {
     labelDefaultOtpChamp: '対象チャンプ',
     placeholderDefaultOtpChamp: '全チャンプ共通',
     btnSaveSheet: 'シートを保存',
+    sheetTabUrl: 'Google シート URL',
+    sheetTabCsv: 'CSV 貼り付け',
+    sheetPreviewTitle: '取り込みプレビュー・先頭{count}件',
+    sheetPreviewColTarget: '対象チャンプ',
+    sheetPreviewColEnemy: '相手チャンプ',
+    sheetPreviewColDiff: '難易度',
+    sheetPreviewColNotes: '対策メモ',
+    sheetPreviewAllChamps: '共通',
     importedSheetsTitle: '取り込み済みシート',
     emptyImportedSheets: '取り込み済みの外部シートはありません。',
     matchupCountSuffix: '{count}件',
@@ -395,7 +491,7 @@ export const MESSAGES: Record<Language, Messages> = {
     modePinDesc: '試合中はオーバーレイを最前面に表示します。',
     modePeekDesc: '普段は非表示にし、ショートカットキーで一時表示します。',
     labelOverlayLayout: 'クリック透過中の表示内容',
-    layoutCompactStack: '対面と自分共通',
+    layoutCompactStack: '標準・3枠コンパクト',
     layoutMatchupOnly: '対面のみ',
     layoutAllStack: 'すべて表示',
     layoutTabs: 'タブ切替',
@@ -416,6 +512,7 @@ export const MESSAGES: Record<Language, Messages> = {
     shortcutRecordingPrompt: 'キーを入力・Escで取消',
     shortcutRecordingPreparing: 'キー入力を準備中…',
     shortcutStatusActive: '有効',
+    shortcutStatusDuplicate: '他のショートカットと重複しています',
     shortcutStatusConflict: '他アプリと競合中',
     shortcutStatusUnset: '未設定',
     shortcutWarnF12: 'F12 は Windows で予約されているため単独では割り当てできません。',
@@ -426,8 +523,11 @@ export const MESSAGES: Record<Language, Messages> = {
     clickThroughLockLabel: 'クリック透過ロック（試合中の誤クリック防止）',
     clickThroughLockHint: '{shortcut} で一時的に移動・編集できます。',
     enableChampSelectHint: 'LoL クライアントのピック画面から自分と敵のチャンプを読み取ります。',
+    borderlessTitle: '表示の前提条件',
     borderlessNote:
-      'LoL の画面モードがボーダーレスまたはウィンドウのときにオーバーレイが表示されます。',
+      'LoL の画面モードがボーダーレスまたはウィンドウのときにオーバーレイが表示されます。排他フルスクリーンでは最前面に出ません。',
+    settingsAutoSavedNotice: '設定は変更と同時に自動保存されます',
+    btnResetBounds: '位置・サイズをリセット',
     btnApplySettings: '設定を保存',
     btnShowOverlay: '表示',
     btnHideOverlay: '非表示',
@@ -455,6 +555,12 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayScopeSelfShort: '自分のチャンプ',
     overlayScopeEnemyShort: '相手チャンプ対策',
     overlayTemplateShort: 'テンプレ',
+    overlayShortMatchup: '対面',
+    overlayShortEnemy: '敵対策',
+    overlayShortSelf: '自分',
+    overlayBtnLock: 'ロック',
+    overlayOpacityAria: '背景の不透明度',
+    overlayEscHint: 'Esc で閲覧へ',
 
     postgameTitle: '試合後メモ',
     postgamePrompt: 'vs {enemy} のメモ',
@@ -472,6 +578,8 @@ export const MESSAGES: Record<Language, Messages> = {
     toastNeedBothChamps: '自分と相手のチャンプを選択してください。',
     toastNoteSaved: '{my} vs {enemy} を保存しました',
     toastNoteDeleted: '{my} vs {enemy} を削除しました',
+    toastNoteRestored: 'メモを元に戻しました',
+    toastBoundsReset: 'オーバーレイの位置とサイズを初期化しました',
     toastSelfMemoSaved: '{champ} の共通メモを保存しました',
     toastSelfMemoDeleted: '{champ} の共通メモを削除しました',
     toastEnemyMemoSaved: 'vs {champ} の対策メモを保存しました',
@@ -517,6 +625,10 @@ export const MESSAGES: Record<Language, Messages> = {
     btnDemoEnd: 'End Demo',
     btnUnlockOverlay: 'Edit Overlay',
     btnLockOverlay: 'Done Editing',
+    btnOverlayShow: 'Show Overlay',
+    btnOverlayHide: 'Hide Overlay',
+    btnOverlayQuickEdit: 'Edit Mode',
+    btnOverlayQuickLock: 'Lock View',
     langJaLabel: '日本語',
     langEnLabel: 'EN',
     langSwitchAria: 'Language',
@@ -531,9 +643,14 @@ export const MESSAGES: Record<Language, Messages> = {
     badgeLiveEnemies: 'Enemies',
 
     savedNotesTitle: 'Saved Notes',
+    sidebarCategoryTitle: 'Categories',
+    sidebarNavMatchup: 'Matchups',
+    sidebarNavEnemy: 'Enemy Counter',
+    sidebarNavSelf: 'My Champion',
+    btnNewMemo: '+ New',
     btnClearFields: 'Clear',
-    searchNotesPlaceholder: 'Search champions or notes',
-    emptyNotesHint: 'No notes yet. Select champions to start writing.',
+    searchNotesPlaceholder: 'Search all champions or notes',
+    emptyNotesHint: 'No notes yet. Click "+ New" to start writing.',
     emptyNoteSub: 'Empty',
     sidebarFilterAll: 'Matchup',
     sidebarFilterSelf: 'Self',
@@ -542,9 +659,36 @@ export const MESSAGES: Record<Language, Messages> = {
     emptyEnemyNotesHint: 'No enemy counter notes yet.',
 
     btnInsertTemplate: 'Insert Template',
-    matchupBodyPlaceholder: 'Write matchup notes',
+    matchupBodyPlaceholder: 'Lv1-3 plan, key threat, win condition',
     selfMemoPlaceholder: 'Resource management, combos, power spikes',
     enemyMemoPlaceholder: 'Key threats, spacing, itemization',
+    autosaveSaving: 'Saving…',
+    autosaveSaved: 'Auto-saved',
+    deleteConfirmPrompt: 'Delete this note?',
+    btnConfirmDelete: 'Delete',
+    btnCancel: 'Cancel',
+    btnUndo: 'Undo',
+    faceoffSelfLabel: 'Self',
+    faceoffEnemyLabel: 'Enemy',
+    slotChipMatchup: 'Matchup',
+    slotChipEnemy: 'Enemy Counter',
+    slotChipSelf: 'Self Champion',
+    slotLinkOpenScope: 'Open list',
+    enemyTargetPickerLabel: 'Enemy Champion',
+    relatedMatchupsTitle: 'Related Matchups',
+    relatedMatchupsEmpty: 'No matchup notes include this champion yet.',
+    btnCreateMatchupFromChamp: 'Create Matchup',
+    welcomeEmptyTitle: 'Create your first note',
+    welcomeEmptyMatchupDesc:
+      'Pick both champions above or click "+ New" on the left to edit matchup, enemy counter, and self champion notes together.',
+    welcomeEmptyEnemyDesc:
+      'Pick an enemy champion above or click "+ New" on the left to start writing counter notes.',
+    welcomeEmptySelfDesc:
+      'Pick your champion above or click "+ New" on the left to start writing champion notes.',
+    welcomeBorderlessTip:
+      'Set LoL Video Mode to Borderless so the overlay appears above the game.',
+    btnStartWriting: 'Pick Champion',
+    matchupPickBothHint: 'Select both champions above to start editing all three note slots.',
 
     myChampionLabel: 'My Champion',
     enemyChampionLabel: 'Enemy Champion',
@@ -585,7 +729,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelDifficultyCol: 'Difficulty Column',
     labelMyChampCol: 'My Champion Column',
     optionNone: 'None',
-    optionUseDefaultChamp: 'Use default champion below',
+    optionUseDefaultChamp: 'Use target champion below',
     optionUnnamedCol: 'Unnamed',
     labelSheetTitle: 'Sheet Name',
     placeholderSheetTitle: 'Renekton Matchup Sheet',
@@ -596,6 +740,14 @@ export const MESSAGES: Record<Language, Messages> = {
     labelDefaultOtpChamp: 'Target Champion',
     placeholderDefaultOtpChamp: 'All champions',
     btnSaveSheet: 'Save Sheet',
+    sheetTabUrl: 'Google Sheet URL',
+    sheetTabCsv: 'Paste CSV',
+    sheetPreviewTitle: 'Import Preview, first {count} rows',
+    sheetPreviewColTarget: 'Target',
+    sheetPreviewColEnemy: 'Enemy',
+    sheetPreviewColDiff: 'Difficulty',
+    sheetPreviewColNotes: 'Notes',
+    sheetPreviewAllChamps: 'Any',
     importedSheetsTitle: 'Imported Sheets',
     emptyImportedSheets: 'No sheets imported yet.',
     matchupCountSuffix: '{count} rows',
@@ -630,7 +782,7 @@ export const MESSAGES: Record<Language, Messages> = {
     modePinDesc: 'Keeps the overlay visible above the game.',
     modePeekDesc: 'Hidden by default and shown briefly when you press the shortcut.',
     labelOverlayLayout: 'Click-through Layout',
-    layoutCompactStack: 'Matchup and Self',
+    layoutCompactStack: 'Standard 3-Slot Compact',
     layoutMatchupOnly: 'Matchup Only',
     layoutAllStack: 'Show All',
     layoutTabs: 'Tabs',
@@ -651,6 +803,7 @@ export const MESSAGES: Record<Language, Messages> = {
     shortcutRecordingPrompt: 'Press a key, Esc to cancel',
     shortcutRecordingPreparing: 'Preparing key capture…',
     shortcutStatusActive: 'Active',
+    shortcutStatusDuplicate: 'Duplicate with another shortcut',
     shortcutStatusConflict: 'Conflict with another app',
     shortcutStatusUnset: 'Not set',
     shortcutWarnF12: 'F12 is reserved by Windows and cannot be assigned alone.',
@@ -661,8 +814,11 @@ export const MESSAGES: Record<Language, Messages> = {
     clickThroughLockLabel: 'Click-through lock (prevent accidental clicks in game)',
     clickThroughLockHint: 'Press {shortcut} to move or edit temporarily.',
     enableChampSelectHint: 'Reads your pick and visible enemy picks from the LoL client.',
+    borderlessTitle: 'Display Requirement',
     borderlessNote:
-      'Overlay displays when LoL Video Mode is set to Borderless or Windowed.',
+      'Overlay displays when LoL Video Mode is set to Borderless or Windowed. Exclusive Fullscreen hides overlays.',
+    settingsAutoSavedNotice: 'Settings save automatically',
+    btnResetBounds: 'Reset Position & Size',
     btnApplySettings: 'Save Settings',
     btnShowOverlay: 'Show',
     btnHideOverlay: 'Hide',
@@ -690,6 +846,12 @@ export const MESSAGES: Record<Language, Messages> = {
     overlayScopeSelfShort: 'Your Champion',
     overlayScopeEnemyShort: 'Enemy Champion Tips',
     overlayTemplateShort: 'Template',
+    overlayShortMatchup: 'Matchup',
+    overlayShortEnemy: 'Enemy',
+    overlayShortSelf: 'Self',
+    overlayBtnLock: 'Lock',
+    overlayOpacityAria: 'Background opacity',
+    overlayEscHint: 'Esc to view',
 
     postgameTitle: 'Post-Game Note',
     postgamePrompt: 'Note for vs {enemy}',
@@ -707,6 +869,8 @@ export const MESSAGES: Record<Language, Messages> = {
     toastNeedBothChamps: 'Select both champions.',
     toastNoteSaved: 'Saved {my} vs {enemy}',
     toastNoteDeleted: 'Deleted {my} vs {enemy}',
+    toastNoteRestored: 'Note restored',
+    toastBoundsReset: 'Overlay position and size reset',
     toastSelfMemoSaved: 'Saved {champ} note',
     toastSelfMemoDeleted: 'Deleted {champ} note',
     toastEnemyMemoSaved: 'Saved vs {champ} note',

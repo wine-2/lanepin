@@ -846,6 +846,43 @@ fn set_overlay_locked(
     Ok(data)
 }
 
+fn reset_settings_bounds(settings: &mut OverlaySettings) {
+    let defaults = OverlaySettings::default();
+    settings.x = defaults.x;
+    settings.y = defaults.y;
+    settings.width = defaults.width;
+    settings.height = defaults.height;
+}
+
+#[tauri::command]
+fn reset_overlay_bounds(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<AppData, String> {
+    let data = {
+        let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        let mut settings = store.data().settings.clone();
+        reset_settings_bounds(&mut settings);
+        store.update_settings(settings)?
+    };
+    if let Some(win) = app.get_webview_window("overlay") {
+        if let Err(e) = win.set_position(Position::Logical(LogicalPosition::new(
+            data.settings.x as f64,
+            data.settings.y as f64,
+        ))) {
+            log_event(&app, "WINDOW", &format!("reset set_position failed: {}", e));
+        }
+        if let Err(e) = win.set_size(Size::Logical(LogicalSize::new(
+            data.settings.width as f64,
+            data.settings.height as f64,
+        ))) {
+            log_event(&app, "WINDOW", &format!("reset set_size failed: {}", e));
+        }
+    }
+    emit_data_updated(&app, &data);
+    Ok(data)
+}
+
 #[tauri::command]
 fn set_overlay_visible(app: AppHandle, visible: bool) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("overlay") {
@@ -1191,6 +1228,7 @@ pub fn run() {
             start_demo_match,
             end_demo_match,
             set_overlay_locked,
+            reset_overlay_bounds,
             set_overlay_visible,
             trigger_overlay_peek,
             fetch_csv_url,
@@ -1205,9 +1243,30 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        should_register_shortcuts, FetchCsvResult, OverlaySettings, Shortcut,
-        ShortcutRegistrationStatus,
+        reset_settings_bounds, should_register_shortcuts, FetchCsvResult, OverlaySettings,
+        Shortcut, ShortcutRegistrationStatus,
     };
+
+    #[test]
+    fn reset_settings_bounds_restores_default_position_and_size_only() {
+        let mut settings = OverlaySettings {
+            x: 1920,
+            y: -400,
+            width: 600,
+            height: 500,
+            opacity: 0.72,
+            font_size: 16,
+            ..OverlaySettings::default()
+        };
+        reset_settings_bounds(&mut settings);
+        let defaults = OverlaySettings::default();
+        assert_eq!(settings.x, defaults.x);
+        assert_eq!(settings.y, defaults.y);
+        assert_eq!(settings.width, defaults.width);
+        assert_eq!(settings.height, defaults.height);
+        assert_eq!(settings.opacity, 0.72);
+        assert_eq!(settings.font_size, 16);
+    }
 
     #[test]
     fn default_shortcuts_parse_for_global_registration() {

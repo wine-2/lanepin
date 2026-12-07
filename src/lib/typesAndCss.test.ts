@@ -6,9 +6,9 @@ import {
   type MatchState,
 } from '../types';
 
-describe('v0.3.0 version, settings defaults, and MatchState types', () => {
-  it('uses v0.3.0 defaults with Ctrl+Shift+1/Ctrl+Shift+2/Ctrl+Shift+3 shortcuts and champ_select opt-in false', () => {
-    expect(APP_VERSION).toBe('0.3.0');
+describe('v0.4.0 version, settings defaults, and MatchState types', () => {
+  it('uses v0.4.0 defaults with Ctrl+Shift+1/Ctrl+Shift+2/Ctrl+Shift+3 shortcuts and champ_select opt-in false', () => {
+    expect(APP_VERSION).toBe('0.4.0');
     expect(DEFAULT_OVERLAY_SETTINGS.peekShortcut).toBe('Ctrl+Shift+1');
     expect(DEFAULT_OVERLAY_SETTINGS.lockShortcut).toBe('Ctrl+Shift+2');
     expect(DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut).toBe('Ctrl+Shift+3');
@@ -43,7 +43,7 @@ describe('v0.3.0 version, settings defaults, and MatchState types', () => {
   });
 });
 
-describe('anti-AI native Windows 11 stylesheet rules', () => {
+describe('Modern Hextech v0.4.0 stylesheet and anti-AI rules', () => {
   it('forbids 700/800 weights, gradients, backdrop-filter, 999px pills, and subpixel font sizes', async () => {
     const fsModuleName = 'node:fs';
     const fs = (await import(/* @vite-ignore */ fsModuleName)) as {
@@ -54,13 +54,20 @@ describe('anti-AI native Windows 11 stylesheet rules', () => {
     expect(stylesCss.length).toBeGreaterThan(1000);
     expect(stylesCss).not.toMatch(/font-weight:\s*(700|800)\b/);
     expect(stylesCss).not.toMatch(/linear-gradient\s*\(/);
+    expect(stylesCss).not.toMatch(/radial-gradient\s*\(/);
     expect(stylesCss).not.toMatch(/backdrop-filter\s*:/);
     expect(stylesCss).not.toMatch(/border-radius:\s*999px/);
     expect(stylesCss).not.toMatch(/-webkit-font-smoothing\s*:/);
     expect(stylesCss).not.toMatch(/font-size:\s*\d+\.5px/);
     expect(stylesCss).toContain('Segoe UI Variable Text');
     expect(stylesCss).toContain('tabular-nums');
-    expect(stylesCss).toContain('#18191c');
-    expect(stylesCss).toContain('#c8aa6e');
+    // Option A Modern Hextech Deep Navy + 3 semantic color anchors
+    expect(stylesCss).toContain('#0c121c');
+    expect(stylesCss).toContain('#131d2b');
+    expect(stylesCss).toContain('#e0b86a');
+    expect(stylesCss).toContain('#e86570');
+    expect(stylesCss).toContain('#4ca6ee');
+    // Dark file selector button styling
+    expect(stylesCss).toContain('::file-selector-button');
   });
 });

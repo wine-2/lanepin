@@ -352,6 +352,18 @@ export const api = {
     return invoke<AppData>('set_overlay_locked', { locked });
   },
 
+  async resetOverlayBounds(): Promise<AppData> {
+    if (!isTauriRuntime()) {
+      const data = loadBrowserFallback();
+      data.settings.x = DEFAULT_APP_DATA.settings.x;
+      data.settings.y = DEFAULT_APP_DATA.settings.y;
+      data.settings.width = DEFAULT_APP_DATA.settings.width;
+      data.settings.height = DEFAULT_APP_DATA.settings.height;
+      return saveBrowserFallback(data);
+    }
+    return invoke<AppData>('reset_overlay_bounds');
+  },
+
   async setOverlayVisible(visible: boolean): Promise<void> {
     if (!isTauriRuntime()) return;
     return invoke<void>('set_overlay_visible', { visible });
