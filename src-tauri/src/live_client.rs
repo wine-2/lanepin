@@ -81,6 +81,9 @@ impl LivePollOutcome {
 pub fn build_local_live_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
+        .https_only(true)
+        // Keep this certificate-verification exception scoped to Riot's loopback endpoint.
+        .redirect(reqwest::redirect::Policy::none())
         .danger_accept_invalid_certs(true)
         .timeout(Duration::from_millis(1800))
         .build()

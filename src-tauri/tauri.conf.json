@@ -22,7 +22,7 @@
         "resizable": true,
         "decorations": true,
         "visible": true,
-        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI"
       },
       {
         "label": "overlay",
@@ -40,7 +40,7 @@
         "resizable": true,
         "shadow": false,
         "visible": false,
-        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI"
       },
       {
         "label": "postgame",
@@ -56,7 +56,7 @@
         "resizable": false,
         "shadow": false,
         "visible": false,
-        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI"
       }
     ],
     "security": {

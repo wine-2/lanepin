@@ -166,6 +166,8 @@ pub fn discover_lcu_lockfile() -> Option<LcuLockfile> {
 pub fn build_local_lcu_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
         .danger_accept_invalid_certs(true)
         .timeout(Duration::from_millis(1500))
         .build()
