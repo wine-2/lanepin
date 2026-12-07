@@ -477,6 +477,11 @@ export function OverlayWindow() {
             </div>
           )}
 
+          {activeScope === 'matchup' && firstQuickText && (
+            <div className="overlay-quick">{firstQuickText}</div>
+          )}
+          {activeScope === 'matchup' && !matchupBody && !firstQuickText && renderSheetRefBlock()}
+
           {hasMatchupPair ? (
             <textarea
               ref={textareaRef}

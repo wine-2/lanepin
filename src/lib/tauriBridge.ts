@@ -276,7 +276,7 @@ export const api = {
     return invoke<AppData>('import_json_pack', { notes, selfNotes, enemyNotes });
   },
 
-  async updateSettings(settings: OverlaySettings): Promise<AppData> {
+  async updateSettings(settings: OverlaySettings, resizeOverlay = false): Promise<AppData> {
     if (!isTauriRuntime()) {
       const data = loadBrowserFallback();
       data.settings = {
@@ -287,7 +287,7 @@ export const api = {
       };
       return saveBrowserFallback(data);
     }
-    return invoke<AppData>('update_settings', { settings });
+    return invoke<AppData>('update_settings', { settings, resizeOverlay });
   },
 
   async getMatchState(): Promise<MatchState> {

@@ -418,7 +418,7 @@ export function MainWindow() {
       presetId,
     );
     try {
-      const updated = await api.updateSettings(applied);
+      const updated = await api.updateSettings(applied, true);
       setData(updated);
       setSettingsDraft(updated.settings);
       toast.success(fmt(m.toastPresetApplied, { name: presetTitle(presetId) }));

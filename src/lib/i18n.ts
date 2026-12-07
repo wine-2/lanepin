@@ -57,14 +57,9 @@ export interface Messages {
   emptyEnemyNotesHint: string;
 
   // 3-Slot Scope & Editor
-  scopeMatchup: string;
-  scopeSelf: string;
-  scopeEnemy: string;
   btnInsertTemplate: string;
   matchupBodyPlaceholder: string;
-  selfMemoTitle: string;
   selfMemoPlaceholder: string;
-  enemyMemoTitle: string;
   enemyMemoPlaceholder: string;
 
   // Champion Picker
@@ -207,7 +202,6 @@ export interface Messages {
 
   // Overlay Window
   overlayWaiting: string;
-  overlayEditBarTitle: string;
   overlayBtnDone: string;
   overlayBtnSave: string;
   overlayEditKeyHint: string;
@@ -218,7 +212,6 @@ export interface Messages {
   overlaySectionEnemy: string;
   overlayCycleHint: string;
   overlayInlinePlaceholder: string;
-  overlayScopeMatchupShort: string;
   overlayScopeSelfShort: string;
   overlayScopeEnemyShort: string;
   overlayTemplateShort: string;
@@ -312,14 +305,9 @@ export const MESSAGES: Record<Language, Messages> = {
     emptySelfNotesHint: '自分チャンプの共通メモはまだありません。',
     emptyEnemyNotesHint: '敵対策の共通メモはまだありません。',
 
-    scopeMatchup: '対面',
-    scopeSelf: '自分共通',
-    scopeEnemy: '敵対策',
     btnInsertTemplate: 'テンプレ挿入',
     matchupBodyPlaceholder: '対面メモを入力',
-    selfMemoTitle: '{champ} 共通メモ',
     selfMemoPlaceholder: 'リソース管理・コンボ・パワースパイクなど',
-    enemyMemoTitle: 'vs {champ} 対策メモ',
     enemyMemoPlaceholder: '注意スキル・立ち回り・アイテム対策など',
 
     myChampionLabel: '自分のチャンプ',
@@ -404,7 +392,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelOverlayMode: '表示方式',
     btnModePin: '常時表示',
     btnModePeek: 'キー押下時のみ表示',
-    modePinDesc: '試合中は最前面に表示し、マウス操作はゲームへ透過します。',
+    modePinDesc: '試合中はオーバーレイを最前面に表示します。',
     modePeekDesc: '普段は非表示にし、ショートカットキーで一時表示します。',
     labelOverlayLayout: 'クリック透過中の表示内容',
     layoutCompactStack: '対面と自分共通',
@@ -454,7 +442,6 @@ export const MESSAGES: Record<Language, Messages> = {
     aboutVersionLabel: 'バージョン',
 
     overlayWaiting: '試合待機中',
-    overlayEditBarTitle: '移動・編集',
     overlayBtnDone: '完了',
     overlayBtnSave: '保存',
     overlayEditKeyHint: '{shortcut} 編集',
@@ -465,7 +452,6 @@ export const MESSAGES: Record<Language, Messages> = {
     overlaySectionEnemy: '{champ}対策',
     overlayCycleHint: '{shortcut} 切替',
     overlayInlinePlaceholder: 'メモを入力',
-    overlayScopeMatchupShort: '対面',
     overlayScopeSelfShort: '自分のチャンプ',
     overlayScopeEnemyShort: '相手チャンプ対策',
     overlayTemplateShort: 'テンプレ',
@@ -555,14 +541,9 @@ export const MESSAGES: Record<Language, Messages> = {
     emptySelfNotesHint: 'No self champion notes yet.',
     emptyEnemyNotesHint: 'No enemy counter notes yet.',
 
-    scopeMatchup: 'Matchup',
-    scopeSelf: 'Self',
-    scopeEnemy: 'Enemy',
     btnInsertTemplate: 'Insert Template',
     matchupBodyPlaceholder: 'Write matchup notes',
-    selfMemoTitle: '{champ} Notes',
     selfMemoPlaceholder: 'Resource management, combos, power spikes',
-    enemyMemoTitle: 'vs {champ} Notes',
     enemyMemoPlaceholder: 'Key threats, spacing, itemization',
 
     myChampionLabel: 'My Champion',
@@ -646,7 +627,7 @@ export const MESSAGES: Record<Language, Messages> = {
     labelOverlayMode: 'Display Mode',
     btnModePin: 'Always On',
     btnModePeek: 'Show on Keypress',
-    modePinDesc: 'Stays visible above the game and passes mouse clicks through.',
+    modePinDesc: 'Keeps the overlay visible above the game.',
     modePeekDesc: 'Hidden by default and shown briefly when you press the shortcut.',
     labelOverlayLayout: 'Click-through Layout',
     layoutCompactStack: 'Matchup and Self',
@@ -696,7 +677,6 @@ export const MESSAGES: Record<Language, Messages> = {
     aboutVersionLabel: 'Version',
 
     overlayWaiting: 'Waiting for match',
-    overlayEditBarTitle: 'Move & Edit',
     overlayBtnDone: 'Done',
     overlayBtnSave: 'Save',
     overlayEditKeyHint: '{shortcut} Edit',
@@ -707,7 +687,6 @@ export const MESSAGES: Record<Language, Messages> = {
     overlaySectionEnemy: '{champ} Tips',
     overlayCycleHint: '{shortcut} Switch',
     overlayInlinePlaceholder: 'Write a note',
-    overlayScopeMatchupShort: 'Matchup',
     overlayScopeSelfShort: 'Your Champion',
     overlayScopeEnemyShort: 'Enemy Champion Tips',
     overlayTemplateShort: 'Template',

@@ -1396,13 +1396,19 @@ body.window-postgame {
   font-variant-numeric: tabular-nums;
 }
 
-/* Unlocked Overlay Inline Editor (2 clean rows max) */
 .overlay-edit-shell {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
   gap: 8px;
+}
+
+.overlay-edit-shell .overlay-quick,
+.overlay-edit-shell .overlay-ref-body {
+  max-height: 3em;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 
 .overlay-edit-bar {

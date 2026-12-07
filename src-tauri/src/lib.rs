@@ -151,13 +151,6 @@ fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) 
     };
 
     if let Some(win) = app.get_webview_window("overlay") {
-        if let Err(e) = win.set_ignore_cursor_events(settings.locked) {
-            log_event(
-                app,
-                "WINDOW",
-                &format!("sync set_ignore_cursor_events failed: {}", e),
-            );
-        }
         match match_state.status {
             GameStatus::InGame | GameStatus::ChampSelect => {
                 if settings.mode == OverlayMode::Pin || overlay_temporarily_unlocked(&settings) {
@@ -683,6 +676,7 @@ fn update_settings(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     mut settings: OverlaySettings,
+    resize_overlay: Option<bool>,
 ) -> Result<AppData, String> {
     let current_sc_status = state
         .shortcut_status
@@ -700,7 +694,7 @@ fn update_settings(
         };
         settings.x = prev.x;
         settings.y = prev.y;
-        if prev.preset == settings.preset || settings.preset == "custom" {
+        if !resize_overlay.unwrap_or(false) {
             settings.width = prev.width;
             settings.height = prev.height;
         }
@@ -718,9 +712,15 @@ fn update_settings(
     }
 
     if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.set_ignore_cursor_events(data.settings.locked);
-        if (prev_settings.width, prev_settings.height) != (data.settings.width, data.settings.height) {
-            let _ = win.set_size(LogicalSize::new(data.settings.width, data.settings.height));
+        if prev_settings.locked != data.settings.locked {
+            if let Err(err) = win.set_ignore_cursor_events(data.settings.locked) {
+                log_event(&app, "WINDOW", &format!("update click-through failed: {err}"));
+            }
+        }
+        if resize_overlay.unwrap_or(false) {
+            if let Err(err) = win.set_size(LogicalSize::new(data.settings.width, data.settings.height)) {
+                log_event(&app, "WINDOW", &format!("apply preset size failed: {err}"));
+            }
         }
     }
     let match_state = state
@@ -865,10 +865,7 @@ fn trigger_overlay_peek(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn save_overlay_bounds(
-    app: &AppHandle,
-    state: &AppState,
-) -> Result<(), String> {
+fn save_overlay_bounds(app: &AppHandle, state: &AppState) -> Result<(), String> {
     let Some(win) = app.get_webview_window("overlay") else {
         return Err("Overlay window not found".to_string());
     };

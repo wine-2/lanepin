@@ -308,8 +308,11 @@ impl LocalStore {
             Some("en") => Some("en".to_string()),
             _ => None,
         };
-        self.data.settings = settings;
-        self.persist()?;
+        let previous = std::mem::replace(&mut self.data.settings, settings);
+        if let Err(err) = self.persist() {
+            self.data.settings = previous;
+            return Err(err);
+        }
         Ok(self.data.clone())
     }
 }
