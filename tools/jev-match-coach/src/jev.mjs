@@ -124,7 +124,7 @@ export function formatDigestForJevInput(digest, index) {
   const deaths = Array.isArray(digest?.deaths) ? digest.deaths : [];
   if (deaths.length > 0) {
     lines.push('deaths:');
-    for (const d of deaths.slice(0, 15)) {
+    for (const d of deaths) {
       const enemies = (d.involvedEnemies || []).map((e) => `${e.champion}(${e.role})`).join('+');
       lines.push(
         `  #${d.index} ${d.timeLabel} Lv${d.myLevel}${d.enemyLevel ? `/vsLv${d.enemyLevel}` : ''} [${d.category}] @${d.areaLabel} by ${enemies || d.killer?.champion || 'Unknown'}`,
@@ -286,7 +286,7 @@ export function evaluateMatchDecision(digest, index, answers, rawThresholds = DE
   const scoreAns = answers?.[keys.lanePerformanceScore];
 
   const issueChoice =
-    typeof issueAns?.choice === 'string' && issueAns.choice.trim() in PRIMARY_ISSUE_CRITERIA
+    typeof issueAns?.choice === 'string' && Object.hasOwn(PRIMARY_ISSUE_CRITERIA, issueAns.choice.trim())
       ? issueAns.choice.trim()
       : null;
   const gankProb = finiteOrNull(gankAns?.noul);

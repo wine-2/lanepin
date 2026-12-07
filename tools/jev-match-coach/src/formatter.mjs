@@ -239,8 +239,8 @@ export function buildCoachReviewMarkdown({
     `- LanePin JSON パック出力: 対面メモ **${packResult.counts.matchupNotes}件** / 自チャンプメモ **${packResult.counts.selfNotes}件**`,
     '',
     '> **LanePin への取り込み方法**:',
-    '> 1. `lanepin-pack.json` が出力されている場合、LanePin 本体の「インポート（JSONパック）」へ貼り付けて取り込めます。',
-    '> 2. 手動で追記したい場合は、各試合の「LanePin コピペ用メモ」コードブロックをそのまま貼り付けてください。',
+    '> 既存のメモへ追記する場合は「LanePin コピペ用メモ」から必要な行を貼り付けてください。',
+    '> `lanepin-pack.json` を LanePin のインポート欄に貼ると、同じ対面のメモは置き換わります。',
     '',
   ];
 
