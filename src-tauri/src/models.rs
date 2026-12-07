@@ -133,6 +133,55 @@ pub const DEFAULT_PEEK_SHORTCUT: &str = "Ctrl+Shift+1";
 pub const DEFAULT_LOCK_SHORTCUT: &str = "Ctrl+Shift+2";
 pub const DEFAULT_CYCLE_SCOPE_SHORTCUT: &str = "Ctrl+Shift+3";
 
+pub const LEGACY_DEFAULT_OVERLAY_X: i32 = 24;
+pub const LEGACY_DEFAULT_OVERLAY_Y: i32 = 120;
+pub const DEFAULT_OVERLAY_WIDTH: u32 = 360;
+pub const DEFAULT_OVERLAY_HEIGHT: u32 = 280;
+pub const FALLBACK_DEFAULT_OVERLAY_X: i32 = 1536;
+pub const FALLBACK_DEFAULT_OVERLAY_Y: i32 = 140;
+pub const OVERLAY_RIGHT_MARGIN: i32 = 24;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogicalWorkArea {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Computes the default overlay position along the right-middle edge of the primary monitor,
+/// avoiding LoL Practice Tool (top-left), scoreboard/FPS (top-right), minimap (bottom-right),
+/// chat (bottom-left), and the center combat area.
+pub fn compute_default_overlay_position(
+    work_area: Option<LogicalWorkArea>,
+    overlay_width: u32,
+    overlay_height: u32,
+) -> (i32, i32) {
+    let Some(area) = work_area else {
+        return (FALLBACK_DEFAULT_OVERLAY_X, FALLBACK_DEFAULT_OVERLAY_Y);
+    };
+    if area.width == 0 || area.height == 0 {
+        return (FALLBACK_DEFAULT_OVERLAY_X, FALLBACK_DEFAULT_OVERLAY_Y);
+    }
+
+    let ow = overlay_width as i32;
+    let oh = overlay_height as i32;
+    let aw = area.width as i32;
+    let ah = area.height as i32;
+
+    let min_x = area.x;
+    let max_x = (area.x + aw - ow).max(min_x);
+    let desired_x = area.x + aw - ow - OVERLAY_RIGHT_MARGIN;
+    let x = desired_x.clamp(min_x, max_x);
+
+    let min_y = area.y;
+    let max_y = (area.y + ah - oh).max(min_y);
+    let desired_y = area.y + FALLBACK_DEFAULT_OVERLAY_Y;
+    let y = desired_y.clamp(min_y, max_y);
+
+    (x, y)
+}
+
 fn default_preset() -> String {
     "recommended".to_string()
 }
@@ -190,6 +239,8 @@ pub struct OverlaySettings {
     pub cycle_scope_shortcut: String,
     #[serde(default = "default_enable_champ_select_detection")]
     pub enable_champ_select_detection: bool,
+    #[serde(default)]
+    pub tutorial_completed: bool,
 }
 
 impl Default for OverlaySettings {
@@ -199,10 +250,10 @@ impl Default for OverlaySettings {
             opacity: 0.96,
             click_through_lock: false,
             locked: false,
-            x: 24,
-            y: 120,
-            width: 360,
-            height: 280,
+            x: FALLBACK_DEFAULT_OVERLAY_X,
+            y: FALLBACK_DEFAULT_OVERLAY_Y,
+            width: DEFAULT_OVERLAY_WIDTH,
+            height: DEFAULT_OVERLAY_HEIGHT,
             peek_shortcut: default_peek_shortcut(),
             lock_shortcut: default_lock_shortcut(),
             peek_duration_ms: 2500,
@@ -213,6 +264,7 @@ impl Default for OverlaySettings {
             font_size: default_font_size(),
             cycle_scope_shortcut: default_cycle_scope_shortcut(),
             enable_champ_select_detection: default_enable_champ_select_detection(),
+            tutorial_completed: false,
         }
     }
 }
@@ -498,6 +550,7 @@ mod tests {
                 "fontSize",
                 "cycleScopeShortcut",
                 "enableChampSelectDetection",
+                "tutorialCompleted",
             ])
         );
 
@@ -642,6 +695,61 @@ mod tests {
         assert_eq!(parsed.settings.font_size, 13);
         assert_eq!(parsed.settings.cycle_scope_shortcut, "Ctrl+Shift+3");
         assert!(!parsed.settings.enable_champ_select_detection);
+        assert!(!parsed.settings.tutorial_completed);
         assert_eq!(parsed.settings.language, None);
+    }
+
+    #[test]
+    fn computes_right_middle_default_overlay_position_across_resolutions() {
+        // Fallback without monitor info assumes 1920x1080
+        assert_eq!(
+            compute_default_overlay_position(None, DEFAULT_OVERLAY_WIDTH, DEFAULT_OVERLAY_HEIGHT),
+            (1536, 140)
+        );
+
+        // Standard 1920x1080 work area (with 40px taskbar)
+        assert_eq!(
+            compute_default_overlay_position(
+                Some(LogicalWorkArea {
+                    x: 0,
+                    y: 0,
+                    width: 1920,
+                    height: 1040,
+                }),
+                360,
+                280,
+            ),
+            (1536, 140)
+        );
+
+        // 2560x1440 QHD display
+        assert_eq!(
+            compute_default_overlay_position(
+                Some(LogicalWorkArea {
+                    x: 0,
+                    y: 0,
+                    width: 2560,
+                    height: 1400,
+                }),
+                360,
+                280,
+            ),
+            (2176, 140)
+        );
+
+        // Monitor with non-zero origin and tight height clamps cleanly inside work area
+        assert_eq!(
+            compute_default_overlay_position(
+                Some(LogicalWorkArea {
+                    x: 100,
+                    y: 50,
+                    width: 400,
+                    height: 300,
+                }),
+                360,
+                280,
+            ),
+            (116, 70)
+        );
     }
 }

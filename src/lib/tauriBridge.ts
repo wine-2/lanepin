@@ -55,6 +55,10 @@ function loadBrowserFallback(): AppData {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppData>;
       const settings = { ...DEFAULT_APP_DATA.settings, ...parsed.settings };
+      if (settings.x === 24 && settings.y === 120) {
+        settings.x = DEFAULT_APP_DATA.settings.x;
+        settings.y = DEFAULT_APP_DATA.settings.y;
+      }
       if (parsed.settings?.clickThroughLock === undefined) {
         settings.locked = false;
         if (settings.opacity === 0.88 && settings.preset !== 'custom') {

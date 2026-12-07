@@ -226,24 +226,78 @@ export function buildSheetPreviewRows(
   }));
 }
 
+export const EMPTY_OVERLAY_FORCED_OPACITY = 0.32;
+
+export interface OverlayEmptyCheckInput {
+  hasMatchupContent: boolean;
+  enemyBody: string;
+  selfBody: string;
+  sheetCount: number;
+}
+
+/**
+ * Returns true if at least one memo slot or imported sheet reference has displayable content.
+ */
+export function hasAnyOverlayMemoContent(input: OverlayEmptyCheckInput): boolean {
+  return (
+    input.hasMatchupContent ||
+    input.enemyBody.trim().length > 0 ||
+    input.selfBody.trim().length > 0 ||
+    input.sheetCount > 0
+  );
+}
+
+/**
+ * Returns true only for brand-new users (tutorial not completed AND 0 saved notes/sheets)
+ * so existing users upgrading with saved memos are never interrupted.
+ */
+export function shouldAutoOpenTutorial(data: AppData): boolean {
+  if (data.settings?.tutorialCompleted) {
+    return false;
+  }
+  const noteCount =
+    Object.keys(data.notes ?? {}).length +
+    Object.keys(data.enemyNotes ?? {}).length +
+    Object.keys(data.selfNotes ?? {}).length +
+    (Array.isArray(data.sheets) ? data.sheets.length : 0);
+  return noteCount === 0;
+}
+
 /**
  * Computes background-only RGBA color (keeping text 100% opaque) and whether
  * a subtle legibility text-shadow should be applied (< 90% opacity).
+ * When locked in view mode with zero displayable memos, forces a subtle translucent
+ * background (0.32) regardless of user opacity preference; immediately restores
+ * configured opacity when unlocked for editing or once any memo is added.
  */
 export function computeOverlayAppearance(
   rawOpacity: number | null | undefined,
   unlocked: boolean,
-): { backgroundColor: string; opacity: number; needsTextShadow: boolean } {
+  forceEmptyTranslucent = false,
+): {
+  backgroundColor: string;
+  opacity: number;
+  effectiveOpacity: number;
+  needsTextShadow: boolean;
+  isForcedEmptyTranslucent: boolean;
+} {
   const opacity = Math.min(1, Math.max(0.3, rawOpacity ?? 0.96));
-  const effectiveAlpha = unlocked ? Math.min(1, Number((opacity + 0.04).toFixed(2))) : opacity;
+  const isForcedEmptyTranslucent = !unlocked && forceEmptyTranslucent;
+  const effectiveOpacity = isForcedEmptyTranslucent
+    ? EMPTY_OVERLAY_FORCED_OPACITY
+    : unlocked
+      ? Math.min(1, Number((opacity + 0.04).toFixed(2)))
+      : opacity;
   // Modern Hextech Deep Navy: locked #0C121C (12, 18, 28), unlocked slightly brighter #131D2B (19, 29, 43)
   const backgroundColor = unlocked
-    ? `rgba(19, 29, 43, ${effectiveAlpha})`
-    : `rgba(12, 18, 28, ${effectiveAlpha})`;
+    ? `rgba(19, 29, 43, ${effectiveOpacity})`
+    : `rgba(12, 18, 28, ${effectiveOpacity})`;
   return {
     backgroundColor,
     opacity,
-    needsTextShadow: opacity < 0.9,
+    effectiveOpacity,
+    needsTextShadow: isForcedEmptyTranslucent || opacity < 0.9,
+    isForcedEmptyTranslucent,
   };
 }
 

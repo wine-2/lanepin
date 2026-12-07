@@ -108,6 +108,7 @@ export interface OverlaySettings {
   fontSize: number;
   cycleScopeShortcut: string;
   enableChampSelectDetection: boolean;
+  tutorialCompleted?: boolean;
 }
 
 export interface AppData {
@@ -157,7 +158,7 @@ export interface FetchCsvResult {
   csvText: string;
 }
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 export const RIOT_LEGAL_JIBBER_JABBER =
   "LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
@@ -167,8 +168,8 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   opacity: 0.96,
   clickThroughLock: false,
   locked: false,
-  x: 24,
-  y: 120,
+  x: 1536,
+  y: 140,
   width: 360,
   height: 280,
   peekShortcut: 'Ctrl+Shift+1',
@@ -181,6 +182,7 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   fontSize: 13,
   cycleScopeShortcut: 'Ctrl+Shift+3',
   enableChampSelectDetection: false,
+  tutorialCompleted: false,
 };
 
 export const DEFAULT_APP_DATA: AppData = {

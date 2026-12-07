@@ -8,7 +8,11 @@ import {
   resolveMatchupDisplay,
 } from '../lib/notesLogic';
 import { api } from '../lib/tauriBridge';
-import { computeOverlayAppearance, resolveCompactStackBlocks } from '../lib/uiLogic';
+import {
+  computeOverlayAppearance,
+  hasAnyOverlayMemoContent,
+  resolveCompactStackBlocks,
+} from '../lib/uiLogic';
 import {
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
@@ -276,11 +280,24 @@ export function OverlayWindow() {
   const selfBody = (resolved.selfNote?.body ?? '').trim();
   const enemyBody = (resolved.enemyNote?.body ?? '').trim();
 
-  const appearance = computeOverlayAppearance(settings.opacity, unlocked);
+  const hasMatchupContent = Boolean(firstQuickText || matchupBody);
+  const hasAnyOverlayContent = hasAnyOverlayMemoContent({
+    hasMatchupContent,
+    enemyBody,
+    selfBody,
+    sheetCount: resolved.sheetReferences.length,
+  });
+  const appearance = computeOverlayAppearance(settings.opacity, unlocked, !hasAnyOverlayContent);
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
-  const lockShortcut = settings.lockShortcut || DEFAULT_OVERLAY_SETTINGS.lockShortcut;
-  const cycleShortcut = settings.cycleScopeShortcut || DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut;
+  const lockShortcut = (settings.lockShortcut ?? '').trim();
+  const cycleShortcut = (settings.cycleScopeShortcut ?? '').trim();
+  const emptyHintText = lockShortcut
+    ? fmt(m.overlayEmptyForcedHint, { shortcut: lockShortcut })
+    : m.overlayEmptyForcedHintUnset;
+  const emptyQuickHintText = lockShortcut
+    ? fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })
+    : m.overlayEmptyForcedHintUnset;
 
   async function handleLockAndView() {
     await flushSaveDraft();
@@ -352,11 +369,7 @@ export function OverlayWindow() {
     const hasContent = Boolean(firstQuickText || matchupBody);
     if (!hasContent) {
       if (!showEmptyHint) return null;
-      return (
-        <div className="overlay-empty">
-          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-        </div>
-      );
+      return <div className="overlay-empty">{emptyQuickHintText}</div>;
     }
     return (
       <div className={`overlay-slot-card overlay-slot-matchup ${compact ? 'compact' : ''}`}>
@@ -372,11 +385,7 @@ export function OverlayWindow() {
   function renderEnemyCard(showEmptyHint: boolean, compact = false) {
     if (!enemyBody) {
       if (!showEmptyHint) return null;
-      return (
-        <div className="overlay-empty">
-          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-        </div>
-      );
+      return <div className="overlay-empty">{emptyQuickHintText}</div>;
     }
     return (
       <div className={`overlay-slot-card overlay-slot-enemy ${compact ? 'compact' : ''}`}>
@@ -391,11 +400,7 @@ export function OverlayWindow() {
   function renderSelfCard(showEmptyHint: boolean, compact = false) {
     if (!selfBody) {
       if (!showEmptyHint) return null;
-      return (
-        <div className="overlay-empty">
-          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-        </div>
-      );
+      return <div className="overlay-empty">{emptyQuickHintText}</div>;
     }
     return (
       <div className={`overlay-slot-card overlay-slot-self ${compact ? 'compact' : ''}`}>
@@ -425,18 +430,13 @@ export function OverlayWindow() {
     );
   }
 
-  const hasMatchupContent = Boolean(firstQuickText || matchupBody);
   const compactBlocks = resolveCompactStackBlocks({
     hasMatchupContent,
     enemyBody,
     selfBody,
     sheetCount: resolved.sheetReferences.length,
   });
-  const hasAnyAllStack =
-    hasMatchupContent ||
-    Boolean(enemyBody) ||
-    Boolean(selfBody) ||
-    resolved.sheetReferences.length > 0;
+  const hasAnyAllStack = hasAnyOverlayContent;
 
   const canEditCurrentScope =
     (activeScope === 'matchup' && Boolean(myChamp && enemyChamp)) ||
@@ -449,7 +449,7 @@ export function OverlayWindow() {
     <div
       className={`overlay-root ${unlocked ? 'unlocked' : 'locked'} ${
         appearance.needsTextShadow ? 'low-opacity' : ''
-      }`}
+      } ${appearance.isForcedEmptyTranslucent ? 'empty-translucent' : ''}`}
       style={
         {
           backgroundColor: appearance.backgroundColor,
@@ -634,14 +634,20 @@ export function OverlayWindow() {
             <span className="overlay-hover-matchup" data-tauri-drag-region>
               {memoLabels.matchup}
             </span>
-            <span className="overlay-key-hint">
-              {fmt(m.overlayEditKeyHint, { shortcut: lockShortcut })}
-            </span>
+            {lockShortcut && (
+              <span className="overlay-key-hint">
+                {fmt(m.overlayEditKeyHint, { shortcut: lockShortcut })}
+              </span>
+            )}
           </div>
 
           <div className="overlay-locked-body">
             {!hasMatchupPair ? (
-              <div className="overlay-empty">{m.overlayWaiting}</div>
+              <div className="overlay-empty overlay-empty-compact">{m.overlayWaiting}</div>
+            ) : appearance.isForcedEmptyTranslucent && !scopePreview ? (
+              <div className="overlay-empty overlay-empty-compact" title={emptyHintText}>
+                {emptyHintText}
+              </div>
             ) : (
               <>
                 {layout === 'matchup_only' &&
@@ -668,7 +674,7 @@ export function OverlayWindow() {
                       }
                       return (
                         <div key="empty" className="overlay-empty">
-                          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
+                          {emptyQuickHintText}
                         </div>
                       );
                     })}
@@ -678,9 +684,7 @@ export function OverlayWindow() {
                 {layout === 'all_stack' && (
                   <>
                     {!hasAnyAllStack ? (
-                      <div className="overlay-empty">
-                        {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-                      </div>
+                      <div className="overlay-empty">{emptyQuickHintText}</div>
                     ) : (
                       <>
                         {hasMatchupContent && renderMatchupCard(false, false)}
@@ -716,7 +720,9 @@ export function OverlayWindow() {
                       >
                         {m.overlayShortSelf}
                       </span>
-                      <span className="overlay-cycle-hint">{cycleShortcut}</span>
+                      {cycleShortcut && (
+                        <span className="overlay-cycle-hint">{cycleShortcut}</span>
+                      )}
                     </div>
 
                     {activeScope === 'matchup' && renderMatchupCard(true, false)}

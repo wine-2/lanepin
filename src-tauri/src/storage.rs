@@ -1,6 +1,8 @@
 use crate::models::{
-    AppData, ChampionMemo, ImportedSheet, MatchupNote, OverlaySettings, QuickNoteEntry,
-    DEFAULT_CYCLE_SCOPE_SHORTCUT, DEFAULT_LOCK_SHORTCUT, DEFAULT_PEEK_SHORTCUT,
+    compute_default_overlay_position, AppData, ChampionMemo, ImportedSheet, LogicalWorkArea,
+    MatchupNote, OverlaySettings, QuickNoteEntry, DEFAULT_CYCLE_SCOPE_SHORTCUT,
+    DEFAULT_LOCK_SHORTCUT, DEFAULT_PEEK_SHORTCUT, FALLBACK_DEFAULT_OVERLAY_X,
+    FALLBACK_DEFAULT_OVERLAY_Y, LEGACY_DEFAULT_OVERLAY_X, LEGACY_DEFAULT_OVERLAY_Y,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -56,9 +58,20 @@ fn migrate_legacy_default_shortcuts(settings: &mut OverlaySettings, had_cycle_ke
     }
 }
 
+fn migrate_legacy_default_position(settings: &mut OverlaySettings) -> bool {
+    if settings.x == LEGACY_DEFAULT_OVERLAY_X && settings.y == LEGACY_DEFAULT_OVERLAY_Y {
+        settings.x = FALLBACK_DEFAULT_OVERLAY_X;
+        settings.y = FALLBACK_DEFAULT_OVERLAY_Y;
+        true
+    } else {
+        false
+    }
+}
+
 pub struct LocalStore {
     file_path: PathBuf,
     data: AppData,
+    needs_monitor_position_init: bool,
 }
 
 impl LocalStore {
@@ -67,6 +80,7 @@ impl LocalStore {
             .map_err(|e| format!("Failed to create app data directory {:?}: {}", dir, e))?;
         let file_path = dir.join(DATA_FILE_NAME);
         let mut migrated = false;
+        let mut needs_monitor_position_init = false;
         let data = if file_path.exists() {
             let raw = fs::read_to_string(&file_path)
                 .map_err(|e| format!("Failed to read local store: {}", e))?;
@@ -77,6 +91,10 @@ impl LocalStore {
             let mut parsed = serde_json::from_value::<AppData>(json)
                 .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
             migrated = migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key);
+            if migrate_legacy_default_position(&mut parsed.settings) {
+                migrated = true;
+                needs_monitor_position_init = true;
+            }
             // Legacy slider edits set the preset to "custom", even at the old default value.
             if legacy_overlay
                 && parsed.settings.opacity == 0.88
@@ -88,13 +106,46 @@ impl LocalStore {
             parsed.settings.locked = parsed.settings.click_through_lock;
             parsed
         } else {
+            needs_monitor_position_init = true;
             AppData::default()
         };
-        let store = Self { file_path, data };
+        let store = Self {
+            file_path,
+            data,
+            needs_monitor_position_init,
+        };
         if migrated {
             let _ = store.persist();
         }
         Ok(store)
+    }
+
+    pub fn needs_monitor_position_init(&self) -> bool {
+        self.needs_monitor_position_init
+    }
+
+    /// Computes and persists monitor-aware right-middle placement for brand-new installs
+    /// or stores migrated away from the legacy (24, 120) position.
+    pub fn apply_initial_monitor_position(
+        &mut self,
+        work_area: Option<LogicalWorkArea>,
+    ) -> Result<bool, String> {
+        if !self.needs_monitor_position_init {
+            return Ok(false);
+        }
+        self.needs_monitor_position_init = false;
+        let (x, y) = compute_default_overlay_position(
+            work_area,
+            self.data.settings.width,
+            self.data.settings.height,
+        );
+        if self.data.settings.x == x && self.data.settings.y == y {
+            return Ok(false);
+        }
+        self.data.settings.x = x;
+        self.data.settings.y = y;
+        self.persist()?;
+        Ok(true)
     }
 
     pub fn data(&self) -> &AppData {
@@ -683,5 +734,80 @@ mod tests {
             fs::read_to_string(dir.path().join(DATA_FILE_NAME)).expect("read persisted json");
         assert!(persisted_raw.contains("\"lv1_3\": \"Legacy Lv1-3 plan\""));
         assert!(!persisted_raw.contains("\"lv13\""));
+    }
+
+    #[test]
+    fn migrates_legacy_top_left_default_position_to_right_middle_and_preserves_custom_positions() {
+        // Legacy untouched (24, 120) migrates to fallback (1536, 140) and flags monitor init
+        let dir_legacy = tempdir().expect("tempdir legacy");
+        let legacy_path = dir_legacy.path().join(DATA_FILE_NAME);
+        fs::write(
+            &legacy_path,
+            r#"{"version":3,"settings":{"x":24,"y":120,"width":360,"height":280,"clickThroughLock":false}}"#,
+        )
+        .expect("write legacy pos");
+
+        let mut store = LocalStore::open(dir_legacy.path()).expect("open legacy");
+        assert_eq!(store.data().settings.x, FALLBACK_DEFAULT_OVERLAY_X);
+        assert_eq!(store.data().settings.y, FALLBACK_DEFAULT_OVERLAY_Y);
+        assert!(store.needs_monitor_position_init());
+
+        // Applying a 2560x1440 monitor updates and persists to (2176, 140)
+        let changed = store
+            .apply_initial_monitor_position(Some(LogicalWorkArea {
+                x: 0,
+                y: 0,
+                width: 2560,
+                height: 1400,
+            }))
+            .expect("apply monitor pos");
+        assert!(changed);
+        assert_eq!((store.data().settings.x, store.data().settings.y), (2176, 140));
+        assert!(!store.needs_monitor_position_init());
+
+        let reopened = LocalStore::open(dir_legacy.path()).expect("reopen migrated");
+        assert_eq!((reopened.data().settings.x, reopened.data().settings.y), (2176, 140));
+        assert!(!reopened.needs_monitor_position_init());
+
+        // Custom user position near old default (24, 121) is NOT overwritten
+        let dir_custom = tempdir().expect("tempdir custom");
+        fs::write(
+            dir_custom.path().join(DATA_FILE_NAME),
+            r#"{"version":3,"settings":{"x":24,"y":121,"width":360,"height":280,"clickThroughLock":false}}"#,
+        )
+        .expect("write custom pos");
+        let mut custom_store = LocalStore::open(dir_custom.path()).expect("open custom");
+        assert_eq!((custom_store.data().settings.x, custom_store.data().settings.y), (24, 121));
+        assert!(!custom_store.needs_monitor_position_init());
+        let custom_changed = custom_store
+            .apply_initial_monitor_position(Some(LogicalWorkArea {
+                x: 0,
+                y: 0,
+                width: 2560,
+                height: 1400,
+            }))
+            .expect("noop custom");
+        assert!(!custom_changed);
+        assert_eq!((custom_store.data().settings.x, custom_store.data().settings.y), (24, 121));
+    }
+
+    #[test]
+    fn persists_tutorial_completed_setting_and_defaults_false_for_legacy_data() {
+        let dir = tempdir().expect("tempdir");
+        fs::write(
+            dir.path().join(DATA_FILE_NAME),
+            r#"{"version":3,"notes":{},"sheets":[],"settings":{"clickThroughLock":false}}"#,
+        )
+        .expect("write v0.4.0 json");
+
+        let mut store = LocalStore::open(dir.path()).expect("open");
+        assert!(!store.data().settings.tutorial_completed);
+
+        let mut updated = store.data().settings.clone();
+        updated.tutorial_completed = true;
+        store.update_settings(updated).expect("save tutorialCompleted");
+
+        let reopened = LocalStore::open(dir.path()).expect("reopen");
+        assert!(reopened.data().settings.tutorial_completed);
     }
 }

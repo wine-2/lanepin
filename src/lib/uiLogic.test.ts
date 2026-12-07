@@ -6,12 +6,15 @@ import {
   computeOverlayAppearance,
   createNoteAutoSaveQueue,
   createPendingPatchAccumulator,
+  EMPTY_OVERLAY_FORCED_OPACITY,
   getChampionMonogram,
   getInitialChampionSelection,
   getRelatedMatchupsForChampion,
+  hasAnyOverlayMemoContent,
   resolveCompactStackBlocks,
   resolveLockHintDisplay,
   searchAllCategories,
+  shouldAutoOpenTutorial,
   type SlotFlushSnapshot,
 } from './uiLogic';
 
@@ -244,6 +247,75 @@ describe('computeOverlayAppearance & getChampionMonogram', () => {
     const unlocked = computeOverlayAppearance(0.9, true);
     expect(unlocked.needsTextShadow).toBe(false);
     expect(unlocked.backgroundColor).toBe('rgba(19, 29, 43, 0.94)');
+  });
+
+  it('forces 0.32 translucent background in locked view when no notes exist, and restores user opacity in edit mode or with content', () => {
+    expect(
+      hasAnyOverlayMemoContent({
+        hasMatchupContent: false,
+        enemyBody: '   ',
+        selfBody: '',
+        sheetCount: 0,
+      }),
+    ).toBe(false);
+    expect(
+      hasAnyOverlayMemoContent({
+        hasMatchupContent: false,
+        enemyBody: 'W中心を避ける',
+        selfBody: '',
+        sheetCount: 0,
+      }),
+    ).toBe(true);
+    expect(
+      hasAnyOverlayMemoContent({
+        hasMatchupContent: false,
+        enemyBody: '',
+        selfBody: '',
+        sheetCount: 1,
+      }),
+    ).toBe(true);
+
+    // Locked + empty forces 0.32 regardless of 96% setting
+    const forced = computeOverlayAppearance(0.96, false, true);
+    expect(forced.isForcedEmptyTranslucent).toBe(true);
+    expect(forced.effectiveOpacity).toBe(EMPTY_OVERLAY_FORCED_OPACITY);
+    expect(forced.backgroundColor).toBe('rgba(12, 18, 28, 0.32)');
+    expect(forced.needsTextShadow).toBe(true);
+    expect(forced.opacity).toBe(0.96);
+
+    // Switching to edit mode (unlocked) immediately restores full configured opacity
+    const editMode = computeOverlayAppearance(0.96, true, true);
+    expect(editMode.isForcedEmptyTranslucent).toBe(false);
+    expect(editMode.effectiveOpacity).toBe(1);
+    expect(editMode.backgroundColor).toBe('rgba(19, 29, 43, 1)');
+
+    // Once any memo is written, locked view restores configured opacity (96%)
+    const populatedLocked = computeOverlayAppearance(0.96, false, false);
+    expect(populatedLocked.isForcedEmptyTranslucent).toBe(false);
+    expect(populatedLocked.effectiveOpacity).toBe(0.96);
+    expect(populatedLocked.backgroundColor).toBe('rgba(12, 18, 28, 0.96)');
+  });
+
+  it('auto-opens tutorial only for first-time users with zero notes and respects tutorialCompleted', () => {
+    const fresh = structuredClone(DEFAULT_APP_DATA);
+    expect(shouldAutoOpenTutorial(fresh)).toBe(true);
+
+    // Once dismissed/completed, never auto-opens even with 0 notes
+    fresh.settings.tutorialCompleted = true;
+    expect(shouldAutoOpenTutorial(fresh)).toBe(false);
+
+    // Existing users with saved notes or sheets are not interrupted even if tutorialCompleted is false/undefined
+    const existingWithNotes = makeSampleData();
+    existingWithNotes.settings.tutorialCompleted = false;
+    expect(shouldAutoOpenTutorial(existingWithNotes)).toBe(false);
+
+    const existingWithEnemyOnly = structuredClone(DEFAULT_APP_DATA);
+    existingWithEnemyOnly.enemyNotes.sett = {
+      champion: 'Sett',
+      body: 'Dodge W',
+      updatedAt: '1700000000',
+    };
+    expect(shouldAutoOpenTutorial(existingWithEnemyOnly)).toBe(false);
   });
 
   it('generates clean 2-character monograms', () => {

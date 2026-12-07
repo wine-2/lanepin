@@ -12,8 +12,9 @@ use crate::live_client::{
     build_local_live_client, fetch_live_game_data, LiveClientTracker, LivePollOutcome,
 };
 use crate::models::{
-    AppData, ChampionMemo, GameStatus, ImportedSheet, MatchEndedPayload, MatchState, MatchupNote,
-    OverlayMode, OverlaySettings, ShortcutRegistrationStatus, ShortcutSlotStatus,
+    compute_default_overlay_position, AppData, ChampionMemo, GameStatus, ImportedSheet,
+    LogicalWorkArea, MatchEndedPayload, MatchState, MatchupNote, OverlayMode, OverlaySettings,
+    ShortcutRegistrationStatus, ShortcutSlotStatus, DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH,
 };
 use crate::storage::LocalStore;
 use serde::Serialize;
@@ -846,12 +847,29 @@ fn set_overlay_locked(
     Ok(data)
 }
 
-fn reset_settings_bounds(settings: &mut OverlaySettings) {
-    let defaults = OverlaySettings::default();
-    settings.x = defaults.x;
-    settings.y = defaults.y;
-    settings.width = defaults.width;
-    settings.height = defaults.height;
+fn primary_monitor_work_area(app: &AppHandle) -> Option<LogicalWorkArea> {
+    let monitor = app
+        .get_webview_window("overlay")
+        .and_then(|win| win.primary_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())?;
+    let scale = monitor.scale_factor().max(0.5);
+    let work = monitor.work_area();
+    let pos: LogicalPosition<f64> = work.position.to_logical(scale);
+    let size: LogicalSize<f64> = work.size.to_logical(scale);
+    Some(LogicalWorkArea {
+        x: pos.x.round() as i32,
+        y: pos.y.round() as i32,
+        width: size.width.round().max(0.0) as u32,
+        height: size.height.round().max(0.0) as u32,
+    })
+}
+
+fn reset_settings_bounds(settings: &mut OverlaySettings, work_area: Option<LogicalWorkArea>) {
+    settings.width = DEFAULT_OVERLAY_WIDTH;
+    settings.height = DEFAULT_OVERLAY_HEIGHT;
+    let (x, y) = compute_default_overlay_position(work_area, settings.width, settings.height);
+    settings.x = x;
+    settings.y = y;
 }
 
 #[tauri::command]
@@ -859,10 +877,11 @@ fn reset_overlay_bounds(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<AppData, String> {
+    let work_area = primary_monitor_work_area(&app);
     let data = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
         let mut settings = store.data().settings.clone();
-        reset_settings_bounds(&mut settings);
+        reset_settings_bounds(&mut settings, work_area);
         store.update_settings(settings)?
     };
     if let Some(win) = app.get_webview_window("overlay") {
@@ -997,7 +1016,11 @@ pub fn run() {
                 .app_data_dir()
                 .map_err(|e| format!("Failed to resolve app_data_dir: {}", e))?;
             logger::install_panic_hook(app_data_dir.clone());
-            let store = LocalStore::open(&app_data_dir)?;
+            let mut store = LocalStore::open(&app_data_dir)?;
+            if store.needs_monitor_position_init() {
+                let work_area = primary_monitor_work_area(app.handle());
+                let _ = store.apply_initial_monitor_position(work_area);
+            }
             let initial_settings = store.data().settings.clone();
 
             let _ = logger::append_log_entry(
@@ -1243,12 +1266,12 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        reset_settings_bounds, should_register_shortcuts, FetchCsvResult, OverlaySettings,
-        Shortcut, ShortcutRegistrationStatus,
+        reset_settings_bounds, should_register_shortcuts, FetchCsvResult, LogicalWorkArea,
+        OverlaySettings, Shortcut, ShortcutRegistrationStatus,
     };
 
     #[test]
-    fn reset_settings_bounds_restores_default_position_and_size_only() {
+    fn reset_settings_bounds_restores_right_middle_position_and_size_only() {
         let mut settings = OverlaySettings {
             x: 1920,
             y: -400,
@@ -1258,7 +1281,7 @@ mod tests {
             font_size: 16,
             ..OverlaySettings::default()
         };
-        reset_settings_bounds(&mut settings);
+        reset_settings_bounds(&mut settings, None);
         let defaults = OverlaySettings::default();
         assert_eq!(settings.x, defaults.x);
         assert_eq!(settings.y, defaults.y);
@@ -1266,10 +1289,26 @@ mod tests {
         assert_eq!(settings.height, defaults.height);
         assert_eq!(settings.opacity, 0.72);
         assert_eq!(settings.font_size, 16);
+
+        // With explicit 2560x1440 monitor work area, resets to right-middle of that display
+        reset_settings_bounds(
+            &mut settings,
+            Some(LogicalWorkArea {
+                x: 0,
+                y: 0,
+                width: 2560,
+                height: 1400,
+            }),
+        );
+        assert_eq!(settings.x, 2176);
+        assert_eq!(settings.y, 140);
+        assert_eq!(settings.width, 360);
+        assert_eq!(settings.height, 280);
+        assert_eq!(settings.opacity, 0.72);
     }
 
     #[test]
-    fn default_shortcuts_parse_for_global_registration() {
+    fn default_and_conflict_avoid_shortcuts_parse_for_global_registration() {
         let defaults = OverlaySettings::default();
         let shortcuts = [
             defaults.peek_shortcut.parse::<Shortcut>().expect("display toggle"),
@@ -1279,6 +1318,15 @@ mod tests {
         assert_ne!(shortcuts[0], shortcuts[1]);
         assert_ne!(shortcuts[0], shortcuts[2]);
         assert_ne!(shortcuts[1], shortcuts[2]);
+
+        let alt_shortcuts = [
+            "Ctrl+Alt+1".parse::<Shortcut>().expect("alt display toggle"),
+            "Ctrl+Alt+2".parse::<Shortcut>().expect("alt edit toggle"),
+            "Ctrl+Alt+3".parse::<Shortcut>().expect("alt note slot switch"),
+        ];
+        assert_ne!(alt_shortcuts[0], alt_shortcuts[1]);
+        assert_ne!(alt_shortcuts[0], alt_shortcuts[2]);
+        assert_ne!(alt_shortcuts[1], alt_shortcuts[2]);
     }
 
     #[test]
