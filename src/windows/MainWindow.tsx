@@ -29,9 +29,13 @@ import { api } from '../lib/tauriBridge';
 import {
   buildSheetPreviewRows,
   classifyShortcutSlotState,
+  createNoteAutoSaveQueue,
+  createPendingPatchAccumulator,
   getInitialChampionSelection,
   getRelatedMatchupsForChampion,
+  resolveLockHintDisplay,
   searchAllCategories,
+  type SlotFlushSnapshot,
 } from '../lib/uiLogic';
 import {
   APP_VERSION,
@@ -56,7 +60,7 @@ import {
 
 type TabKey = 'matchups' | 'sheets' | 'pack' | 'settings';
 type ShortcutSlotKey = 'peek' | 'lock' | 'cycleScope';
-type SaveStatus = 'idle' | 'saving' | 'saved';
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 type SheetSourceMode = 'url' | 'csv';
 
 function CheckIcon() {
@@ -111,15 +115,22 @@ export function MainWindow() {
   const dataRef = useRef<AppData>(data);
   dataRef.current = data;
 
-  const dirtyRef = useRef<Record<MemoScope, boolean>>({
-    matchup: false,
-    enemy: false,
-    self: false,
-  });
-  const draftsRef = useRef({ matchup: '', enemy: '', self: '' });
+  const autoSaveQueueRef = useRef<ReturnType<typeof createNoteAutoSaveQueue> | null>(null);
+  if (!autoSaveQueueRef.current) {
+    autoSaveQueueRef.current = createNoteAutoSaveQueue((slot, err) => {
+      setSaveState((prev) => ({ ...prev, [slot]: 'error' }));
+      const activeLang = resolveLanguage(dataRef.current.settings?.language);
+      toast.error(
+        fmt(getMessages(activeLang).toastAutoSaveFailed, {
+          error: localizeKnownError(err, activeLang),
+        }),
+      );
+    });
+  }
   const targetChampsRef = useRef({ my: '', enemy: '' });
   const debounceTimersRef = useRef<Partial<Record<MemoScope, number>>>({});
-  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const flushAllDirtyRef = useRef<() => Promise<boolean>>(async () => true);
+  const matchSyncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   // Public Sheet import state
   const [sheetSourceMode, setSheetSourceMode] = useState<SheetSourceMode>('url');
@@ -149,6 +160,7 @@ export function MainWindow() {
   // Settings live sliders & shortcut recorder state (auto-saved directly)
   const [sliderOpacity, setSliderOpacity] = useState<number>(DEFAULT_OVERLAY_SETTINGS.opacity);
   const [sliderFontSize, setSliderFontSize] = useState<number>(DEFAULT_OVERLAY_SETTINGS.fontSize);
+  const pendingSliderPatchRef = useRef(createPendingPatchAccumulator());
   const sliderSaveTimerRef = useRef<number | undefined>(undefined);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [recordingSlot, setRecordingSlot] = useState<ShortcutSlotKey | null>(null);
@@ -168,10 +180,14 @@ export function MainWindow() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Keep local slider mirrors synced when settings change externally (e.g. preset or overlay bar)
+  // Keep local slider mirrors synced when settings change externally (without clobbering active debounced drags)
   useEffect(() => {
-    setSliderOpacity(data.settings.opacity);
-    setSliderFontSize(data.settings.fontSize ?? DEFAULT_OVERLAY_SETTINGS.fontSize);
+    if (!pendingSliderPatchRef.current.has('opacity')) {
+      setSliderOpacity(data.settings.opacity);
+    }
+    if (!pendingSliderPatchRef.current.has('fontSize')) {
+      setSliderFontSize(data.settings.fontSize ?? DEFAULT_OVERLAY_SETTINGS.fontSize);
+    }
   }, [data.settings.opacity, data.settings.fontSize]);
 
   useEffect(() => {
@@ -182,12 +198,31 @@ export function MainWindow() {
     let unlistenShortcuts: (() => void) | undefined;
 
     const applyMatchChampions = (state: MatchState) => {
-      if (state.status === 'in_game' || state.status === 'champ_select') {
-        if (state.myChampion) setMyChamp(toCanonicalChampionName(state.myChampion));
-        if (state.selectedEnemy) setEnemyChamp(toCanonicalChampionName(state.selectedEnemy));
-        else if (state.matchedEnemy) setEnemyChamp(toCanonicalChampionName(state.matchedEnemy));
-        setOverlayVisible(true);
+      if (state.status !== 'in_game' && state.status !== 'champ_select') {
+        return;
       }
+      const nextMy = state.myChampion
+        ? toCanonicalChampionName(state.myChampion)
+        : targetChampsRef.current.my;
+      const nextEnemy = state.selectedEnemy
+        ? toCanonicalChampionName(state.selectedEnemy)
+        : state.matchedEnemy
+          ? toCanonicalChampionName(state.matchedEnemy)
+          : targetChampsRef.current.enemy;
+
+      matchSyncChainRef.current = matchSyncChainRef.current.then(async () => {
+        if (disposed) return;
+        const willChange =
+          nextMy !== targetChampsRef.current.my || nextEnemy !== targetChampsRef.current.enemy;
+        if (willChange) {
+          // Flush any pending unsaved draft to the OLD champions before switching selection.
+          const flushed = await flushAllDirtyRef.current();
+          if (disposed || !flushed) return;
+        }
+        if (state.myChampion) setMyChamp(nextMy);
+        if (state.selectedEnemy || state.matchedEnemy) setEnemyChamp(nextEnemy);
+        setOverlayVisible(true);
+      });
     };
 
     void (async () => {
@@ -271,93 +306,90 @@ export function MainWindow() {
   const existingEnemyNote = enemyNormKey ? (enemyNotesMap[enemyNormKey] ?? null) : null;
 
   // ==================== AUTO-SAVE ENGINE ====================
-  const flushSlot = useCallback((slot: MemoScope): Promise<void> => {
-    window.clearTimeout(debounceTimersRef.current[slot]);
-    delete debounceTimersRef.current[slot];
+  const persistSlotSnapshot = useCallback(async (snap: SlotFlushSnapshot): Promise<void> => {
+    const { slot, target, body } = snap;
+    const { my, enemy } = target;
+    const trimmedBody = body.trim();
+    const latestData = dataRef.current;
+    let updated: AppData | null = null;
 
-    if (!dirtyRef.current[slot]) {
-      return saveChainRef.current;
+    if (slot === 'matchup') {
+      if (!my || !enemy) return;
+      const key = makeMatchupKey(my, enemy);
+      const existing = latestData.notes?.[key] ?? null;
+      const quickNotes = Array.isArray(existing?.quickNotes) ? existing.quickNotes : [];
+      if (!trimmedBody && !existing) {
+        setSaveState((prev) => ({ ...prev, matchup: 'idle' }));
+        return;
+      }
+      updated = await api.saveMatchupNote({
+        myChampion: my,
+        enemyChampion: enemy,
+        body: trimmedBody,
+        lv1_3: '',
+        keyThreat: '',
+        winCon: '',
+        quickNotes,
+        updatedAt: '',
+      });
+    } else if (slot === 'enemy') {
+      if (!enemy) return;
+      const key = normalizeChampionName(enemy);
+      const existing = latestData.enemyNotes?.[key] ?? null;
+      if (!trimmedBody && !existing) {
+        setSaveState((prev) => ({ ...prev, enemy: 'idle' }));
+        return;
+      }
+      updated = await api.saveEnemyNote({
+        champion: enemy,
+        body: trimmedBody,
+        updatedAt: '',
+      });
+    } else {
+      if (!my) return;
+      const key = normalizeChampionName(my);
+      const existing = latestData.selfNotes?.[key] ?? null;
+      if (!trimmedBody && !existing) {
+        setSaveState((prev) => ({ ...prev, self: 'idle' }));
+        return;
+      }
+      updated = await api.saveSelfNote({
+        champion: my,
+        body: trimmedBody,
+        updatedAt: '',
+      });
     }
-    dirtyRef.current[slot] = false;
 
-    const { my, enemy } = targetChampsRef.current;
-    const rawBody = draftsRef.current[slot];
-    const trimmedBody = rawBody.trim();
-
-    const task = async () => {
-      const latestData = dataRef.current;
-      let updated: AppData | null = null;
-
-      if (slot === 'matchup') {
-        if (!my || !enemy) return;
-        const key = makeMatchupKey(my, enemy);
-        const existing = latestData.notes?.[key] ?? null;
-        const quickNotes = Array.isArray(existing?.quickNotes) ? existing.quickNotes : [];
-        if (!trimmedBody && !existing) {
-          setSaveState((prev) => ({ ...prev, matchup: 'idle' }));
-          return;
-        }
-        updated = await api.saveMatchupNote({
-          myChampion: my,
-          enemyChampion: enemy,
-          body: trimmedBody,
-          lv1_3: '',
-          keyThreat: '',
-          winCon: '',
-          quickNotes,
-          updatedAt: '',
-        });
-      } else if (slot === 'enemy') {
-        if (!enemy) return;
-        const key = normalizeChampionName(enemy);
-        const existing = latestData.enemyNotes?.[key] ?? null;
-        if (!trimmedBody && !existing) {
-          setSaveState((prev) => ({ ...prev, enemy: 'idle' }));
-          return;
-        }
-        updated = await api.saveEnemyNote({
-          champion: enemy,
-          body: trimmedBody,
-          updatedAt: '',
-        });
-      } else {
-        if (!my) return;
-        const key = normalizeChampionName(my);
-        const existing = latestData.selfNotes?.[key] ?? null;
-        if (!trimmedBody && !existing) {
-          setSaveState((prev) => ({ ...prev, self: 'idle' }));
-          return;
-        }
-        updated = await api.saveSelfNote({
-          champion: my,
-          body: trimmedBody,
-          updatedAt: '',
-        });
-      }
-
-      if (updated) {
-        dataRef.current = updated;
-        setData(updated);
-        setSaveState((prev) => ({ ...prev, [slot]: 'saved' }));
-      }
-    };
-
-    const next = saveChainRef.current.then(task, task).catch(() => {
-      setSaveState((prev) => ({ ...prev, [slot]: 'idle' }));
-    });
-    saveChainRef.current = next;
-    return next;
+    if (updated) {
+      dataRef.current = updated;
+      setData(updated);
+      setSaveState((prev) => ({ ...prev, [slot]: 'saved' }));
+    }
   }, []);
 
-  const flushAllDirty = useCallback(async () => {
-    await flushSlot('matchup');
-    await flushSlot('enemy');
-    await flushSlot('self');
-  }, [flushSlot]);
+  const flushSlot = useCallback(
+    (slot: MemoScope): Promise<boolean> => {
+      window.clearTimeout(debounceTimersRef.current[slot]);
+      delete debounceTimersRef.current[slot];
+      return autoSaveQueueRef.current!.flushSlot(slot, persistSlotSnapshot);
+    },
+    [persistSlotSnapshot],
+  );
+
+  const flushAllDirty = useCallback((): Promise<boolean> => {
+    window.clearTimeout(debounceTimersRef.current.matchup);
+    window.clearTimeout(debounceTimersRef.current.enemy);
+    window.clearTimeout(debounceTimersRef.current.self);
+    delete debounceTimersRef.current.matchup;
+    delete debounceTimersRef.current.enemy;
+    delete debounceTimersRef.current.self;
+    return autoSaveQueueRef.current!.flushAll(persistSlotSnapshot);
+  }, [persistSlotSnapshot]);
+
+  flushAllDirtyRef.current = flushAllDirty;
 
   function scheduleSlotAutoSave(slot: MemoScope, nextText: string) {
-    draftsRef.current[slot] = nextText;
-    dirtyRef.current[slot] = true;
+    autoSaveQueueRef.current!.markDirty(slot, nextText, targetChampsRef.current);
     setSaveState((prev) => ({ ...prev, [slot]: 'saving' }));
     window.clearTimeout(debounceTimersRef.current[slot]);
     debounceTimersRef.current[slot] = window.setTimeout(() => {
@@ -368,60 +400,72 @@ export function MainWindow() {
   // Sync loaded texts from store when champion key changes or external update arrives (only when not dirty)
   const prevMatchupKeyRef = useRef(currentKey);
   useEffect(() => {
+    const queue = autoSaveQueueRef.current!;
     const keyChanged = prevMatchupKeyRef.current !== currentKey;
     prevMatchupKeyRef.current = currentKey;
     if (keyChanged) {
+      if (queue.isDirty('matchup')) {
+        void flushSlot('matchup');
+      }
       setConfirmDeleteSlot((prev) => (prev === 'matchup' ? null : prev));
       setSaveState((prev) => ({ ...prev, matchup: 'idle' }));
     }
-    if (keyChanged || !dirtyRef.current.matchup) {
+    if (keyChanged || !queue.isDirty('matchup')) {
       const loaded = existingNote ? getMatchupNoteBody(existingNote, lang) : '';
-      draftsRef.current.matchup = loaded;
+      queue.syncLoaded('matchup', loaded, { my: canonicalMy, enemy: canonicalEnemy });
       setMatchupBody(loaded);
     }
-  }, [currentKey, existingNote?.updatedAt, lang]);
+  }, [currentKey, existingNote?.updatedAt, lang, canonicalMy, canonicalEnemy, flushSlot]);
 
   const prevSelfKeyRef = useRef(myNormKey);
   useEffect(() => {
+    const queue = autoSaveQueueRef.current!;
     const keyChanged = prevSelfKeyRef.current !== myNormKey;
     prevSelfKeyRef.current = myNormKey;
     if (keyChanged) {
+      if (queue.isDirty('self')) {
+        void flushSlot('self');
+      }
       setConfirmDeleteSlot((prev) => (prev === 'self' ? null : prev));
       setSaveState((prev) => ({ ...prev, self: 'idle' }));
     }
-    if (keyChanged || !dirtyRef.current.self) {
+    if (keyChanged || !queue.isDirty('self')) {
       const loaded = existingSelfNote?.body ?? '';
-      draftsRef.current.self = loaded;
+      queue.syncLoaded('self', loaded, { my: canonicalMy, enemy: canonicalEnemy });
       setSelfBody(loaded);
     }
-  }, [myNormKey, existingSelfNote?.updatedAt]);
+  }, [myNormKey, existingSelfNote?.updatedAt, canonicalMy, canonicalEnemy, flushSlot]);
 
   const prevEnemyKeyRef = useRef(enemyNormKey);
   useEffect(() => {
+    const queue = autoSaveQueueRef.current!;
     const keyChanged = prevEnemyKeyRef.current !== enemyNormKey;
     prevEnemyKeyRef.current = enemyNormKey;
     if (keyChanged) {
+      if (queue.isDirty('enemy')) {
+        void flushSlot('enemy');
+      }
       setConfirmDeleteSlot((prev) => (prev === 'enemy' ? null : prev));
       setSaveState((prev) => ({ ...prev, enemy: 'idle' }));
     }
-    if (keyChanged || !dirtyRef.current.enemy) {
+    if (keyChanged || !queue.isDirty('enemy')) {
       const loaded = existingEnemyNote?.body ?? '';
-      draftsRef.current.enemy = loaded;
+      queue.syncLoaded('enemy', loaded, { my: canonicalMy, enemy: canonicalEnemy });
       setEnemyBody(loaded);
     }
-  }, [enemyNormKey, existingEnemyNote?.updatedAt]);
+  }, [enemyNormKey, existingEnemyNote?.updatedAt, canonicalMy, canonicalEnemy, flushSlot]);
 
-  // Safe transition wrappers that flush pending edits before changing selection/scope/tab
+  // Safe transition wrappers that flush pending edits and abort if autosave fails
   async function switchTab(nextTab: TabKey) {
     if (nextTab === tab) return;
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     setTab(nextTab);
   }
 
   async function switchScope(nextScope: MemoScope) {
     if (nextScope === activeScope) return;
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     setActiveScope(nextScope);
   }
@@ -429,7 +473,7 @@ export function MainWindow() {
   async function selectMyChamp(nextMy: string) {
     const canon = nextMy ? toCanonicalChampionName(nextMy) : '';
     if (canon === canonicalMy) return;
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     setMyChamp(canon);
   }
@@ -437,13 +481,13 @@ export function MainWindow() {
   async function selectEnemyChamp(nextEnemy: string) {
     const canon = nextEnemy ? toCanonicalChampionName(nextEnemy) : '';
     if (canon === canonicalEnemy) return;
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     setEnemyChamp(canon);
   }
 
   async function selectMatchupPair(nextMy: string, nextEnemy: string) {
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     setMyChamp(toCanonicalChampionName(nextMy));
     setEnemyChamp(toCanonicalChampionName(nextEnemy));
@@ -451,7 +495,7 @@ export function MainWindow() {
   }
 
   async function handleSwapChampions() {
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     const oldMy = canonicalMy;
     const oldEnemy = canonicalEnemy;
@@ -460,7 +504,7 @@ export function MainWindow() {
   }
 
   async function handleNewMemoClick() {
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     setConfirmDeleteSlot(null);
     if (activeScope === 'enemy') {
       setEnemyPickerSignal((n) => n + 1);
@@ -479,14 +523,27 @@ export function MainWindow() {
   const commitSettingsPatch = useCallback(
     async (
       patch: Partial<OverlaySettings>,
-      options?: { resizeOverlay?: boolean; refreshShortcuts?: boolean; toastMessage?: string },
+      options?: {
+        resizeOverlay?: boolean;
+        refreshShortcuts?: boolean;
+        toastMessage?: string;
+        discardPendingSliders?: boolean;
+      },
     ) => {
       setSettingsError(null);
+      window.clearTimeout(sliderSaveTimerRef.current);
+      const pendingSliders = options?.discardPendingSliders
+        ? (pendingSliderPatchRef.current.clear(), {})
+        : pendingSliderPatchRef.current.take();
+      const mergedPatch = { ...pendingSliders, ...patch };
       const current = dataRef.current.settings;
       const nextSettings: OverlaySettings = {
         ...current,
-        ...patch,
-        language: patch.language !== undefined ? patch.language : (current.language ?? resolveLanguage(current.language)),
+        ...mergedPatch,
+        language:
+          mergedPatch.language !== undefined
+            ? mergedPatch.language
+            : (current.language ?? resolveLanguage(current.language)),
       };
       try {
         const updated = await api.updateSettings(nextSettings, options?.resizeOverlay ?? false);
@@ -507,9 +564,13 @@ export function MainWindow() {
   );
 
   function scheduleSliderSettingSave(patch: Partial<OverlaySettings>) {
+    pendingSliderPatchRef.current.add(patch);
     window.clearTimeout(sliderSaveTimerRef.current);
     sliderSaveTimerRef.current = window.setTimeout(() => {
-      void commitSettingsPatch({ ...patch, preset: 'custom' });
+      const merged = pendingSliderPatchRef.current.take();
+      if (Object.keys(merged).length > 0) {
+        void commitSettingsPatch({ ...merged, preset: 'custom' }, { discardPendingSliders: true });
+      }
     }, 180);
   }
 
@@ -663,6 +724,7 @@ export function MainWindow() {
     );
     await commitSettingsPatch(applied, {
       resizeOverlay: true,
+      discardPendingSliders: true,
       toastMessage: fmt(m.toastPresetApplied, { name: presetTitle(presetId) }),
     });
   }
@@ -671,7 +733,7 @@ export function MainWindow() {
   async function handleConfirmDelete(slot: MemoScope) {
     window.clearTimeout(debounceTimersRef.current[slot]);
     delete debounceTimersRef.current[slot];
-    dirtyRef.current[slot] = false;
+    autoSaveQueueRef.current!.clearDirty(slot);
     setConfirmDeleteSlot(null);
 
     if (slot === 'matchup' && existingNote) {
@@ -679,7 +741,7 @@ export function MainWindow() {
       const updated = await api.deleteMatchupNote(snapshot.myChampion, snapshot.enemyChampion);
       dataRef.current = updated;
       setData(updated);
-      draftsRef.current.matchup = '';
+      autoSaveQueueRef.current!.syncLoaded('matchup', '', targetChampsRef.current);
       setMatchupBody('');
       setSaveState((prev) => ({ ...prev, matchup: 'idle' }));
       toast.info(
@@ -706,7 +768,7 @@ export function MainWindow() {
       const updated = await api.deleteEnemyNote(snapshot.champion);
       dataRef.current = updated;
       setData(updated);
-      draftsRef.current.enemy = '';
+      autoSaveQueueRef.current!.syncLoaded('enemy', '', targetChampsRef.current);
       setEnemyBody('');
       setSaveState((prev) => ({ ...prev, enemy: 'idle' }));
       toast.info(
@@ -732,7 +794,7 @@ export function MainWindow() {
       const updated = await api.deleteSelfNote(snapshot.champion);
       dataRef.current = updated;
       setData(updated);
-      draftsRef.current.self = '';
+      autoSaveQueueRef.current!.syncLoaded('self', '', targetChampsRef.current);
       setSelfBody('');
       setSaveState((prev) => ({ ...prev, self: 'idle' }));
       toast.info(
@@ -757,7 +819,7 @@ export function MainWindow() {
   }
 
   function handleInsertTemplate() {
-    const next = insertThreeLineTemplate(draftsRef.current.matchup, lang);
+    const next = insertThreeLineTemplate(autoSaveQueueRef.current!.getDraft('matchup'), lang);
     setMatchupBody(next);
     scheduleSlotAutoSave('matchup', next);
     window.setTimeout(() => {
@@ -769,7 +831,7 @@ export function MainWindow() {
     e.preventDefault();
     const trimmed = newQuickLine.trim();
     if (!trimmed || !canonicalMy || !canonicalEnemy) return;
-    await flushSlot('matchup');
+    if (!(await flushSlot('matchup'))) return;
     const updated = await api.appendQuickNote(canonicalMy, canonicalEnemy, trimmed);
     dataRef.current = updated;
     setData(updated);
@@ -779,7 +841,7 @@ export function MainWindow() {
 
   async function handleRemoveQuickNote(index: number) {
     if (!existingNote) return;
-    await flushSlot('matchup');
+    if (!(await flushSlot('matchup'))) return;
     const nextQuick = existingQuickNotes.filter((_, i) => i !== index);
     const updated = await api.saveMatchupNote({
       ...existingNote,
@@ -794,7 +856,7 @@ export function MainWindow() {
   }
 
   async function handleSelectLiveEnemy(enemyName: string) {
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     const canon = toCanonicalChampionName(enemyName);
     setEnemyChamp(canon);
     if (matchState.status === 'in_game' || matchState.status === 'champ_select') {
@@ -809,7 +871,7 @@ export function MainWindow() {
   }
 
   async function handleStartDemo(my = demoMy, enemy = demoEnemy) {
-    await flushAllDirty();
+    if (!(await flushAllDirty())) return;
     const canonMy = toCanonicalChampionName(my || 'Renekton') || 'Renekton';
     const canonEnemy = toCanonicalChampionName(enemy || 'Sett') || 'Sett';
     const state = await api.startDemoMatch(canonMy, canonEnemy);
@@ -1104,6 +1166,13 @@ export function MainWindow() {
         <span className="autosave-badge autosave-saved">
           <CheckIcon />
           <span>{m.autosaveSaved}</span>
+        </span>
+      );
+    }
+    if (st === 'error') {
+      return (
+        <span className="autosave-badge autosave-error" role="alert">
+          {m.autosaveFailed}
         </span>
       );
     }
@@ -2551,7 +2620,19 @@ export function MainWindow() {
                 <span className="toggle-copy">
                   <span className="toggle-title">{m.clickThroughLockLabel}</span>
                   <span className="toggle-hint">
-                    {fmt(m.clickThroughLockHint, { shortcut: data.settings.lockShortcut })}
+                    {(() => {
+                      const lockHint = resolveLockHintDisplay(
+                        data.settings.lockShortcut,
+                        shortcutStatus.lock,
+                      );
+                      if (lockHint.kind === 'unset') return m.clickThroughLockHintUnset;
+                      if (lockHint.kind === 'unavailable') {
+                        return fmt(m.clickThroughLockHintUnavailable, {
+                          shortcut: lockHint.shortcut,
+                        });
+                      }
+                      return fmt(m.clickThroughLockHint, { shortcut: lockHint.shortcut });
+                    })()}
                   </span>
                 </span>
               </label>

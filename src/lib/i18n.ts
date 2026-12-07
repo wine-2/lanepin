@@ -72,6 +72,8 @@ export interface Messages {
   enemyMemoPlaceholder: string;
   autosaveSaving: string;
   autosaveSaved: string;
+  autosaveFailed: string;
+  toastAutoSaveFailed: string;
   deleteConfirmPrompt: string;
   btnConfirmDelete: string;
   btnCancel: string;
@@ -224,6 +226,8 @@ export interface Messages {
   enableChampSelectLabel: string;
   clickThroughLockLabel: string;
   clickThroughLockHint: string;
+  clickThroughLockHintUnset: string;
+  clickThroughLockHintUnavailable: string;
   enableChampSelectHint: string;
   borderlessTitle: string;
   borderlessNote: string;
@@ -372,6 +376,8 @@ export const MESSAGES: Record<Language, Messages> = {
     enemyMemoPlaceholder: '注意スキル・立ち回り・アイテム対策など',
     autosaveSaving: '保存中…',
     autosaveSaved: '自動保存済み',
+    autosaveFailed: '保存失敗',
+    toastAutoSaveFailed: 'メモの保存に失敗しました: {error}',
     deleteConfirmPrompt: '削除しますか？',
     btnConfirmDelete: '削除する',
     btnCancel: 'キャンセル',
@@ -522,6 +528,8 @@ export const MESSAGES: Record<Language, Messages> = {
     enableChampSelectLabel: 'ピック画面の自動読み取り',
     clickThroughLockLabel: 'クリック透過ロック（試合中の誤クリック防止）',
     clickThroughLockHint: '{shortcut} で一時的に移動・編集できます。',
+    clickThroughLockHintUnset: '下の「オーバーレイ移動・編集」でショートカットを設定すると一時的に移動・編集できます。',
+    clickThroughLockHintUnavailable: '「オーバーレイ移動・編集」のショートカット {shortcut} が無効のため、下のショートカット設定を確認してください。',
     enableChampSelectHint: 'LoL クライアントのピック画面から自分と敵のチャンプを読み取ります。',
     borderlessTitle: '表示の前提条件',
     borderlessNote:
@@ -664,6 +672,8 @@ export const MESSAGES: Record<Language, Messages> = {
     enemyMemoPlaceholder: 'Key threats, spacing, itemization',
     autosaveSaving: 'Saving…',
     autosaveSaved: 'Auto-saved',
+    autosaveFailed: 'Save failed',
+    toastAutoSaveFailed: 'Failed to save note: {error}',
     deleteConfirmPrompt: 'Delete this note?',
     btnConfirmDelete: 'Delete',
     btnCancel: 'Cancel',
@@ -813,6 +823,8 @@ export const MESSAGES: Record<Language, Messages> = {
     enableChampSelectLabel: 'Champ Select auto-detection',
     clickThroughLockLabel: 'Click-through lock (prevent accidental clicks in game)',
     clickThroughLockHint: 'Press {shortcut} to move or edit temporarily.',
+    clickThroughLockHintUnset: 'Assign a key under Move & Edit Overlay below to move or edit temporarily.',
+    clickThroughLockHintUnavailable: 'Move & Edit Overlay shortcut {shortcut} is inactive. Check the shortcut settings below.',
     enableChampSelectHint: 'Reads your pick and visible enemy picks from the LoL client.',
     borderlessTitle: 'Display Requirement',
     borderlessNote:

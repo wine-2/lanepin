@@ -4,11 +4,15 @@ import {
   buildSheetPreviewRows,
   classifyShortcutSlotState,
   computeOverlayAppearance,
+  createNoteAutoSaveQueue,
+  createPendingPatchAccumulator,
   getChampionMonogram,
   getInitialChampionSelection,
   getRelatedMatchupsForChampion,
   resolveCompactStackBlocks,
+  resolveLockHintDisplay,
   searchAllCategories,
+  type SlotFlushSnapshot,
 } from './uiLogic';
 
 function makeSampleData(): AppData {
@@ -247,5 +251,134 @@ describe('computeOverlayAppearance & getChampionMonogram', () => {
     expect(getChampionMonogram('Lee Sin')).toBe('LS');
     expect(getChampionMonogram("K'Sante")).toBe('KS');
     expect(getChampionMonogram('')).toBe('?');
+  });
+});
+
+describe('createNoteAutoSaveQueue (failure dirty preservation & external switch flush)', () => {
+  it('preserves dirty state, reports error, blocks transitions on failure, and retries cleanly', async () => {
+    const errors: Array<{ slot: string; err: unknown }> = [];
+    const queue = createNoteAutoSaveQueue((slot, err) => errors.push({ slot, err }));
+
+    queue.markDirty('matchup', '強化Wでシールド破壊', { my: 'Renekton', enemy: 'Sett' });
+    expect(queue.isDirty('matchup')).toBe(true);
+
+    // First flush rejects (e.g., AppData write error)
+    const firstOk = await queue.flushSlot('matchup', async () => {
+      throw new Error('Disk write denied');
+    });
+    expect(firstOk).toBe(false);
+    expect(queue.isDirty('matchup')).toBe(true);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].slot).toBe('matchup');
+
+    // Retry succeeds and clears dirty
+    const saved: SlotFlushSnapshot[] = [];
+    const retryOk = await queue.flushAll(async (snap) => {
+      saved.push(snap);
+    });
+    expect(retryOk).toBe(true);
+    expect(queue.isDirty('matchup')).toBe(false);
+    expect(saved).toEqual([
+      {
+        slot: 'matchup',
+        target: { my: 'Renekton', enemy: 'Sett' },
+        body: '強化Wでシールド破壊',
+      },
+    ]);
+  });
+
+  it('reports failure to a concurrent transition flush awaiting an in-flight save that rejects', async () => {
+    const queue = createNoteAutoSaveQueue();
+    queue.markDirty('enemy', 'セトWに注意', { my: 'Renekton', enemy: 'Sett' });
+
+    let rejectSave!: (err: Error) => void;
+    const p1 = queue.flushSlot(
+      'enemy',
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectSave = reject;
+        }),
+    );
+    // Second caller arrives while first save is still in-flight
+    const p2 = queue.flushSlot('enemy', async () => {});
+
+    await Promise.resolve();
+    rejectSave(new Error('IO failure'));
+    const [ok1, ok2] = await Promise.all([p1, p2]);
+    expect(ok1).toBe(false);
+    expect(ok2).toBe(false);
+    expect(queue.isDirty('enemy')).toBe(true);
+  });
+
+  it('flushes pending draft to the ORIGINAL champions before an external live match switch', async () => {
+    const queue = createNoteAutoSaveQueue();
+    queue.markDirty('matchup', 'Lv1は我慢', { my: 'Renekton', enemy: 'Sett' });
+
+    const persisted: SlotFlushSnapshot[] = [];
+    const ok = await queue.flushAll(async (snap) => {
+      persisted.push(snap);
+    });
+    expect(ok).toBe(true);
+    expect(persisted).toEqual([
+      {
+        slot: 'matchup',
+        target: { my: 'Renekton', enemy: 'Sett' },
+        body: 'Lv1は我慢',
+      },
+    ]);
+
+    // After flush completes, loading the newly matched pair does not lose the old edit
+    queue.syncLoaded('matchup', 'Darius notes', { my: 'Renekton', enemy: 'Darius' });
+    expect(queue.isDirty('matchup')).toBe(false);
+    expect(queue.getDraft('matchup')).toBe('Darius notes');
+  });
+});
+
+describe('createPendingPatchAccumulator (settings slider patch merging)', () => {
+  it('merges fontSize and opacity adjusted within the same debounce window', () => {
+    const acc = createPendingPatchAccumulator();
+    acc.add({ fontSize: 16 });
+    acc.add({ opacity: 0.8 });
+
+    expect(acc.has('fontSize')).toBe(true);
+    expect(acc.has('opacity')).toBe(true);
+
+    const merged = acc.take();
+    expect(merged).toEqual({ fontSize: 16, opacity: 0.8 });
+    expect(acc.has('fontSize')).toBe(false);
+    expect(acc.take()).toEqual({});
+  });
+
+  it('discards pending slider patches when cleared by a preset switch', () => {
+    const acc = createPendingPatchAccumulator();
+    acc.add({ opacity: 0.72 });
+    acc.clear();
+    expect(acc.take()).toEqual({});
+  });
+});
+
+describe('resolveLockHintDisplay (click-through lock shortcut hint)', () => {
+  it('shows active move/edit shortcut (Ctrl+Shift+2) when registered', () => {
+    expect(
+      resolveLockHintDisplay('Ctrl+Shift+2', {
+        shortcut: 'Ctrl+Shift+2',
+        registered: true,
+        error: null,
+      }),
+    ).toEqual({ kind: 'active', shortcut: 'Ctrl+Shift+2' });
+  });
+
+  it('distinguishes unset and unavailable/duplicated lock shortcuts', () => {
+    expect(
+      resolveLockHintDisplay('', { shortcut: '', registered: false, error: null }),
+    ).toEqual({ kind: 'unset' });
+
+    expect(
+      resolveLockHintDisplay('Ctrl+Shift+1', {
+        shortcut: 'Ctrl+Shift+1',
+        registered: false,
+        error: "Duplicate shortcut 'Ctrl+Shift+1'",
+      }),
+    ).toEqual({ kind: 'unavailable', shortcut: 'Ctrl+Shift+1' });
   });
 });

@@ -3,6 +3,8 @@ import type {
   ChampionMemo,
   MatchState,
   MatchupNote,
+  MemoScope,
+  OverlaySettings,
   ShortcutSlotStatus,
 } from '../types';
 import { championMatchesQuery, normalizeChampionName, toCanonicalChampionName } from './champions';
@@ -257,3 +259,157 @@ export function getChampionMonogram(canonicalName: string): string {
   }
   return cleaned.slice(0, 2).toUpperCase();
 }
+
+export type LockHintResolution =
+  | { kind: 'active'; shortcut: string }
+  | { kind: 'unset' }
+  | { kind: 'unavailable'; shortcut: string };
+
+/**
+ * Resolves the accurate shortcut hint for the Click-through Lock setting.
+ * Never claims a duplicated, conflicted, or unset shortcut will unlock move/edit mode.
+ */
+export function resolveLockHintDisplay(
+  lockShortcut: string | null | undefined,
+  lockStatus: ShortcutSlotStatus | null | undefined,
+): LockHintResolution {
+  const trimmed = (lockShortcut ?? '').trim();
+  if (!trimmed) {
+    return { kind: 'unset' };
+  }
+  if (lockStatus && !lockStatus.registered) {
+    return { kind: 'unavailable', shortcut: trimmed };
+  }
+  return { kind: 'active', shortcut: trimmed };
+}
+
+/**
+ * Accumulates debounced settings slider patches (e.g. fontSize + opacity adjusted
+ * within the same debounce window) so earlier fields are never dropped.
+ */
+export function createPendingPatchAccumulator<T extends Partial<OverlaySettings>>() {
+  let pending: Partial<OverlaySettings> = {};
+  return {
+    add(patch: T): Partial<OverlaySettings> {
+      pending = { ...pending, ...patch };
+      return pending;
+    },
+    peek(): Partial<OverlaySettings> {
+      return pending;
+    },
+    take(): Partial<OverlaySettings> {
+      const current = pending;
+      pending = {};
+      return current;
+    },
+    clear(): void {
+      pending = {};
+    },
+    has(key: keyof OverlaySettings): boolean {
+      return Object.prototype.hasOwnProperty.call(pending, key);
+    },
+  };
+}
+
+export interface DraftTarget {
+  my: string;
+  enemy: string;
+}
+
+export interface SlotFlushSnapshot {
+  slot: MemoScope;
+  target: DraftTarget;
+  body: string;
+}
+
+/**
+ * Serialized auto-save queue for the 3 memo slots.
+ * - Captures target champions at edit time so external match changes can never overwrite or misdirect saves.
+ * - Preserves `dirty` on persist failure and returns `false` so callers can abort navigation/transitions and retry.
+ */
+export function createNoteAutoSaveQueue(onError?: (slot: MemoScope, err: unknown) => void) {
+  const dirty: Record<MemoScope, boolean> = { matchup: false, enemy: false, self: false };
+  const lastOk: Record<MemoScope, boolean> = { matchup: true, enemy: true, self: true };
+  const drafts: Record<MemoScope, string> = { matchup: '', enemy: '', self: '' };
+  const targets: Record<MemoScope, DraftTarget> = {
+    matchup: { my: '', enemy: '' },
+    enemy: { my: '', enemy: '' },
+    self: { my: '', enemy: '' },
+  };
+  let chain: Promise<void> = Promise.resolve();
+
+  function sameTarget(a: DraftTarget, b: DraftTarget): boolean {
+    return a.my === b.my && a.enemy === b.enemy;
+  }
+
+  async function flushSlot(
+    slot: MemoScope,
+    persist: (snap: SlotFlushSnapshot) => Promise<void>,
+  ): Promise<boolean> {
+    if (!dirty[slot]) {
+      await chain;
+      return !dirty[slot] && lastOk[slot];
+    }
+
+    dirty[slot] = false;
+    const snap: SlotFlushSnapshot = {
+      slot,
+      target: { ...targets[slot] },
+      body: drafts[slot],
+    };
+
+    let succeeded = true;
+    const run = async () => {
+      try {
+        await persist(snap);
+        lastOk[slot] = true;
+      } catch (err) {
+        succeeded = false;
+        lastOk[slot] = false;
+        if (sameTarget(targets[slot], snap.target) && drafts[slot] === snap.body) {
+          dirty[slot] = true;
+        }
+        onError?.(slot, err);
+      }
+    };
+
+    const next = chain.then(run, run);
+    chain = next;
+    await next;
+    return succeeded;
+  }
+
+  return {
+    markDirty(slot: MemoScope, body: string, target: DraftTarget) {
+      drafts[slot] = body;
+      targets[slot] = { ...target };
+      dirty[slot] = true;
+    },
+    syncLoaded(slot: MemoScope, body: string, target: DraftTarget) {
+      drafts[slot] = body;
+      targets[slot] = { ...target };
+      if (!dirty[slot]) {
+        lastOk[slot] = true;
+      }
+    },
+    clearDirty(slot: MemoScope) {
+      dirty[slot] = false;
+      lastOk[slot] = true;
+    },
+    isDirty(slot: MemoScope): boolean {
+      return dirty[slot];
+    },
+    getDraft(slot: MemoScope): string {
+      return drafts[slot];
+    },
+    flushSlot,
+    async flushAll(persist: (snap: SlotFlushSnapshot) => Promise<void>): Promise<boolean> {
+      const mOk = await flushSlot('matchup', persist);
+      const eOk = await flushSlot('enemy', persist);
+      const sOk = await flushSlot('self', persist);
+      return mOk && eOk && sOk;
+    },
+  };
+}
+
+

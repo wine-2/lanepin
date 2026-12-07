@@ -1230,6 +1230,11 @@ body.window-postgame {
   color: var(--status-ok);
 }
 
+.autosave-error {
+  color: var(--status-error);
+  font-weight: 500;
+}
+
 /* Inline 2-step Delete Confirmation */
 .delete-confirm-inline {
   display: inline-flex;
