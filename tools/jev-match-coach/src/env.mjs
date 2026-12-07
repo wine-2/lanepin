@@ -44,7 +44,7 @@ export function loadEnvKey(
       const out = execFileSyncImpl(
         'powershell.exe',
         ['-NoProfile', '-Command', `[Environment]::GetEnvironmentVariable('${varName}', 'User')`],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, timeout: 5000 },
       );
       const trimmed = typeof out === 'string' ? out.trim() : '';
       if (trimmed) return trimmed;

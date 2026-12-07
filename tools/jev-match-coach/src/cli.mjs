@@ -447,7 +447,7 @@ async function main() {
   try {
     opts = parseCliArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`引数エラー: ${err.message}`);
+    console.error(`引数エラー: ${maskSecret(err.message, [process.env.GEMINI_API_KEY, process.env.RIOT_API_KEY])}`);
     process.exitCode = 1;
     return;
   }

@@ -121,11 +121,20 @@ test('runs offline CLI pipeline, validates pack, falls back safely and removes s
   const args = [`--bundle-file=${bundleFile}`, '--champion=Renekton', `--out-dir=${outDir}`, '--json'];
   let memo = 0.1;
   let enhanceCalls = 0;
+  let enhanceSucceeds = false;
   const deps = {
     geminiApiKey: 'test-key',
     fetchImpl: async (url, { body }) => {
       if (url.endsWith(':generateContent')) {
         enhanceCalls++;
+        if (enhanceSucceeds) {
+          const text = JSON.stringify({
+            lv1_3: '序盤は短い交換で体力を残す',
+            keyThreat: '押す前に川の視界を取る',
+            winCon: '味方が合流してから仕掛ける',
+          });
+          return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+        }
         return new Response('test-key', { status: 400 });
       }
       return decisionResponse(JSON.parse(body), memo);
@@ -151,6 +160,42 @@ test('runs offline CLI pipeline, validates pack, falls back safely and removes s
   await runPipeline(parseCliArgs(args), deps);
   await assert.rejects(readFile(force.packPath), { code: 'ENOENT' });
   memo = 0.99;
-  const qualifies = await runPipeline(parseCliArgs(args), deps);
+  enhanceSucceeds = true;
+  const qualifies = await runPipeline(parseCliArgs([...args, '--enhance-with-gemini']), deps);
   assert.equal(qualifies.packImportable, true);
+  const enhanced = JSON.parse(await readFile(qualifies.packPath, 'utf8')).notes[0];
+  assert.match(enhanced.lv1_3, /3:15.*序盤は短い交換で体力を残す/);
+  assert.match(enhanced.winCon, /味方が合流してから仕掛ける/);
+  assert.equal(enhanced.quickNotes[0].text, pack.notes[0].quickNotes[0].text);
+});
+
+test('online pipeline resolves Riot ID, fetches its match and timeline, then diagnoses offline from them', async () => {
+  const { match, timeline } = makeBundle();
+  const calls = [];
+  const opts = parseCliArgs(['--riot-id=Sample#JP1', '--region=asia', '--count=1', '--dry-run']);
+  const result = await runPipeline(opts, {
+    geminiApiKey: 'mock-gemini',
+    riotApiKey: 'mock-riot',
+    fetchImpl: async (url, { headers, body }) => {
+      const { hostname, pathname, searchParams } = new URL(url);
+      if (hostname === 'generativelanguage.googleapis.com') return decisionResponse(JSON.parse(body));
+      assert.equal(hostname, 'asia.api.riotgames.com');
+      assert.equal(headers['X-Riot-Token'], 'mock-riot');
+      calls.push(pathname);
+      if (pathname.endsWith('/by-riot-id/Sample/JP1')) {
+        return Response.json({ puuid: 'fixture-1', gameName: 'Sample', tagLine: 'JP1' });
+      }
+      if (pathname.endsWith('/by-puuid/fixture-1/ids')) {
+        assert.equal(searchParams.get('count'), '1');
+        return Response.json([match.metadata.matchId]);
+      }
+      if (pathname.endsWith('/timeline')) return Response.json(timeline);
+      assert.ok(pathname.endsWith(`/${match.metadata.matchId}`));
+      return Response.json(match);
+    },
+  });
+  assert.equal(calls.length, 4);
+  assert.equal(result.source.sourceType, 'riot-api');
+  assert.equal(result.digests[0].meta.myChampion, 'Renekton');
+  assert.equal(result.diagnosisResult.results[0].valid, true);
 });
