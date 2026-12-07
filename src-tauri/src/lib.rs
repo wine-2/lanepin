@@ -42,6 +42,7 @@ struct AppState {
     shortcut_status: Mutex<ShortcutRegistrationStatus>,
     shortcut_capture: AtomicBool,
     peek_generation: AtomicU64,
+    overlay_bounds_generation: AtomicU64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -135,10 +136,11 @@ fn apply_overlay_window_settings(app: &AppHandle, settings: &OverlaySettings) {
         ))) {
             log_event(app, "WINDOW", &format!("overlay set_size failed: {}", e));
         }
-        if !settings.locked {
-            let _ = win.show();
-        }
     }
+}
+
+fn overlay_temporarily_unlocked(settings: &OverlaySettings) -> bool {
+    settings.click_through_lock && !settings.locked
 }
 
 fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) {
@@ -149,16 +151,9 @@ fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) 
     };
 
     if let Some(win) = app.get_webview_window("overlay") {
-        if let Err(e) = win.set_ignore_cursor_events(settings.locked) {
-            log_event(
-                app,
-                "WINDOW",
-                &format!("sync set_ignore_cursor_events failed: {}", e),
-            );
-        }
         match match_state.status {
             GameStatus::InGame | GameStatus::ChampSelect => {
-                if settings.mode == OverlayMode::Pin || !settings.locked {
+                if settings.mode == OverlayMode::Pin || overlay_temporarily_unlocked(&settings) {
                     if let Err(e) = win.set_always_on_top(true) {
                         log_event(app, "WINDOW", &format!("sync set_always_on_top failed: {}", e));
                     }
@@ -170,7 +165,7 @@ fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) 
                 }
             }
             GameStatus::Idle | GameStatus::PostGame => {
-                if settings.locked {
+                if !overlay_temporarily_unlocked(&settings) {
                     if let Err(e) = win.hide() {
                         log_event(app, "WINDOW", &format!("sync idle hide failed: {}", e));
                     }
@@ -391,7 +386,10 @@ fn handle_peek_action(app: &AppHandle) {
     }
     log_event(app, "SHORTCUT", "peek triggered -> visible");
 
-    if settings.mode == OverlayMode::Peek && settings.peek_duration_ms > 0 && settings.locked {
+    if settings.mode == OverlayMode::Peek
+        && settings.peek_duration_ms > 0
+        && !overlay_temporarily_unlocked(&settings)
+    {
         let gen = state.peek_generation.fetch_add(1, Ordering::SeqCst) + 1;
         let duration_ms = settings.peek_duration_ms;
         let app_handle = app.clone();
@@ -404,7 +402,10 @@ fn handle_peek_action(app: &AppHandle) {
             let should_hide = state
                 .store
                 .lock()
-                .map(|g| g.data().settings.mode == OverlayMode::Peek && g.data().settings.locked)
+                .map(|g| {
+                    let settings = &g.data().settings;
+                    settings.mode == OverlayMode::Peek && !overlay_temporarily_unlocked(settings)
+                })
                 .unwrap_or(false);
             if should_hide {
                 if let Some(overlay) = app_handle.get_webview_window("overlay") {
@@ -465,10 +466,8 @@ fn handle_toggle_lock_action(app: &AppHandle) {
             return;
         };
         let mut settings = store.data().settings.clone();
-        if !settings.locked {
-            if let Some(win) = app.get_webview_window("overlay") {
-                capture_overlay_logical_bounds(&win, &mut settings);
-            }
+        if !settings.click_through_lock {
+            return;
         }
         settings.locked = !settings.locked;
         store.update_settings(settings)
@@ -676,22 +675,31 @@ fn import_json_pack(
 fn update_settings(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
-    settings: OverlaySettings,
+    mut settings: OverlaySettings,
+    resize_overlay: Option<bool>,
 ) -> Result<AppData, String> {
-    let prev_settings = {
-        let store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
-        store.data().settings.clone()
-    };
-
     let current_sc_status = state
         .shortcut_status
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
 
-    let data = {
+    let (prev_settings, data) = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
-        store.update_settings(settings)?
+        let prev = store.data().settings.clone();
+        settings.locked = if prev.click_through_lock == settings.click_through_lock {
+            prev.locked
+        } else {
+            settings.click_through_lock
+        };
+        settings.x = prev.x;
+        settings.y = prev.y;
+        if !resize_overlay.unwrap_or(false) {
+            settings.width = prev.width;
+            settings.height = prev.height;
+        }
+        let data = store.update_settings(settings)?;
+        (prev, data)
     };
 
     if should_register_shortcuts(
@@ -703,7 +711,18 @@ fn update_settings(
         register_configured_shortcuts(&app, &data.settings);
     }
 
-    apply_overlay_window_settings(&app, &data.settings);
+    if let Some(win) = app.get_webview_window("overlay") {
+        if prev_settings.locked != data.settings.locked {
+            if let Err(err) = win.set_ignore_cursor_events(data.settings.locked) {
+                log_event(&app, "WINDOW", &format!("update click-through failed: {err}"));
+            }
+        }
+        if resize_overlay.unwrap_or(false) {
+            if let Err(err) = win.set_size(LogicalSize::new(data.settings.width, data.settings.height)) {
+                log_event(&app, "WINDOW", &format!("apply preset size failed: {err}"));
+            }
+        }
+    }
     let match_state = state
         .tracker
         .lock()
@@ -811,10 +830,8 @@ fn set_overlay_locked(
     let data = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
         let mut settings = store.data().settings.clone();
-        if locked && !settings.locked {
-            if let Some(win) = app.get_webview_window("overlay") {
-                capture_overlay_logical_bounds(&win, &mut settings);
-            }
+        if !settings.click_through_lock {
+            return Ok(store.data().clone());
         }
         settings.locked = locked;
         store.update_settings(settings)?
@@ -848,11 +865,7 @@ fn trigger_overlay_peek(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn save_overlay_bounds(
-    app: AppHandle,
-    state: tauri::State<'_, AppState>,
-) -> Result<AppData, String> {
+fn save_overlay_bounds(app: &AppHandle, state: &AppState) -> Result<(), String> {
     let Some(win) = app.get_webview_window("overlay") else {
         return Err("Overlay window not found".to_string());
     };
@@ -861,10 +874,13 @@ fn save_overlay_bounds(
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
         let mut settings = store.data().settings.clone();
         capture_overlay_logical_bounds(&win, &mut settings);
+        if settings == store.data().settings {
+            return Ok(());
+        }
         store.update_settings(settings)?
     };
-    emit_data_updated(&app, &data);
-    Ok(data)
+    emit_data_updated(app, &data);
+    Ok(())
 }
 
 #[tauri::command]
@@ -972,6 +988,7 @@ pub fn run() {
                 shortcut_status: Mutex::new(ShortcutRegistrationStatus::default()),
                 shortcut_capture: AtomicBool::new(false),
                 peek_generation: AtomicU64::new(0),
+                overlay_bounds_generation: AtomicU64::new(0),
             });
 
             apply_overlay_window_settings(app.handle(), &initial_settings);
@@ -1122,8 +1139,33 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "overlay"
+                && matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_))
+            {
+                let app = window.app_handle().clone();
+                let Some(state) = app.try_state::<AppState>() else {
+                    return;
+                };
+                let generation = state.overlay_bounds_generation.fetch_add(1, Ordering::Relaxed) + 1;
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        let state = handle.state::<AppState>();
+                        if state.overlay_bounds_generation.load(Ordering::Relaxed) == generation {
+                            if let Err(err) = save_overlay_bounds(&handle, &state) {
+                                log_event(&handle, "WINDOW", &err);
+                            }
+                        }
+                    });
+                });
+            }
             if window.label() == "main" {
                 if let WindowEvent::CloseRequested { .. } = event {
+                    let app = window.app_handle();
+                    if let Some(state) = app.try_state::<AppState>() {
+                        let _ = save_overlay_bounds(app, &state);
+                    }
                     window.app_handle().exit(0);
                 }
             }
@@ -1151,7 +1193,6 @@ pub fn run() {
             set_overlay_locked,
             set_overlay_visible,
             trigger_overlay_peek,
-            save_overlay_bounds,
             fetch_csv_url,
             show_postgame_popup,
             hide_postgame_popup,

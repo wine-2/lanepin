@@ -3,9 +3,43 @@ import {
   MESSAGES,
   detectSystemLanguage,
   fmt,
+  getMemoScopeLabels,
   localizeKnownError,
   resolveLanguage,
 } from './i18n';
+
+describe('memo scope labels', () => {
+  it('names both champions in the matchup and identifies each champion memo', () => {
+    expect(getMemoScopeLabels('ja', 'オーン', 'カ・サンテ')).toEqual({
+      matchup: 'オーン vs カ・サンテ',
+      self: 'オーン（自分）',
+      enemy: 'カ・サンテ対策',
+    });
+    expect(getMemoScopeLabels('en', 'Ornn', "K'Sante")).toEqual({
+      matchup: "Ornn vs K'Sante",
+      self: 'Ornn (Self)',
+      enemy: "K'Sante Tips",
+    });
+  });
+
+  it('uses the known champion and clear fallbacks for missing picks', () => {
+    expect(getMemoScopeLabels('ja', '', 'オーン')).toEqual({
+      matchup: 'vs オーン',
+      self: '自分のチャンプ',
+      enemy: 'オーン対策',
+    });
+    expect(getMemoScopeLabels('en', 'Sett', '')).toEqual({
+      matchup: 'This Matchup',
+      self: 'Sett (Self)',
+      enemy: 'Enemy Champion Tips',
+    });
+    expect(getMemoScopeLabels('ja', '', '')).toEqual({
+      matchup: 'このマッチアップ',
+      self: '自分のチャンプ',
+      enemy: '相手チャンプ対策',
+    });
+  });
+});
 
 describe('i18n dictionary integrity', () => {
   it('has 100% identical keys between ja and en dictionaries', () => {
@@ -51,20 +85,24 @@ describe('i18n dictionary integrity', () => {
       /しましょう/,
       /絶対忘れない/,
       /30秒|15秒|迷ったらこれ|1クリック体験|無料/,
-      /[（）()]/,
     ];
     const forbiddenEn = [
-      /[()]/,
       /30-Sec|15-Sec|1-Click|Zero Distraction/i,
     ];
 
     for (const [key, val] of Object.entries(MESSAGES.ja)) {
+      if (key !== 'clickThroughLockLabel' && key !== 'overlaySectionSelf') {
+        expect(val, `ja.${key} contains parentheses`).not.toMatch(/[（）()]/);
+      }
       for (const rx of [...forbiddenCommon, ...forbiddenJa]) {
         expect(val, `ja.${key} matched forbidden pattern ${rx}`).not.toMatch(rx);
       }
     }
 
     for (const [key, val] of Object.entries(MESSAGES.en)) {
+      if (key !== 'clickThroughLockLabel' && key !== 'overlaySectionSelf') {
+        expect(val, `en.${key} contains parentheses`).not.toMatch(/[()]/);
+      }
       for (const rx of [...forbiddenCommon, ...forbiddenEn]) {
         expect(val, `en.${key} matched forbidden pattern ${rx}`).not.toMatch(rx);
       }

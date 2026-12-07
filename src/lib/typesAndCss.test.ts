@@ -13,6 +13,9 @@ describe('v0.3.0 version, settings defaults, and MatchState types', () => {
     expect(DEFAULT_OVERLAY_SETTINGS.lockShortcut).toBe('Ctrl+Shift+2');
     expect(DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut).toBe('Ctrl+Shift+3');
     expect(DEFAULT_OVERLAY_SETTINGS.fontSize).toBe(13);
+    expect(DEFAULT_OVERLAY_SETTINGS.opacity).toBe(0.96);
+    expect(DEFAULT_OVERLAY_SETTINGS.clickThroughLock).toBe(false);
+    expect(DEFAULT_OVERLAY_SETTINGS.locked).toBe(false);
     expect(DEFAULT_OVERLAY_SETTINGS.enableChampSelectDetection).toBe(false);
     expect(DEFAULT_OVERLAY_SETTINGS.onboardingDismissed).toBe(true);
   });

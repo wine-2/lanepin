@@ -9,7 +9,7 @@ import {
   normalizeChampionName,
   toCanonicalChampionName,
 } from '../lib/champions';
-import { fmt, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
+import { fmt, getMemoScopeLabels, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
 import {
   exportJsonPack,
   getMatchupNoteBody,
@@ -136,7 +136,6 @@ export function MainWindow() {
       unlistenData = await api.listenDataUpdated((updated) => {
         if (!disposed) {
           setData(updated);
-          setSettingsDraft(updated.settings);
         }
       });
       unlistenMatch = await api.listenMatchState((updated) => {
@@ -419,7 +418,7 @@ export function MainWindow() {
       presetId,
     );
     try {
-      const updated = await api.updateSettings(applied);
+      const updated = await api.updateSettings(applied, true);
       setData(updated);
       setSettingsDraft(updated.settings);
       toast.success(fmt(m.toastPresetApplied, { name: presetTitle(presetId) }));
@@ -618,8 +617,18 @@ export function MainWindow() {
     const nextLocked = !data.settings.locked;
     const updated = await api.setOverlayLocked(nextLocked);
     setData(updated);
-    setSettingsDraft(updated.settings);
     toast.info(nextLocked ? m.toastOverlayLocked : m.toastOverlayUnlocked);
+  }
+
+  async function handleClickThroughLock(enabled: boolean) {
+    setSettingsError(null);
+    try {
+      const updated = await api.updateSettings({ ...data.settings, clickThroughLock: enabled });
+      setData(updated);
+      setSettingsDraft((prev) => ({ ...prev, clickThroughLock: enabled }));
+    } catch (err) {
+      setSettingsError(localizeKnownError(err, lang));
+    }
   }
 
   // ==================== PUBLIC SHEET IMPORT ====================
@@ -811,6 +820,7 @@ export function MainWindow() {
   const isDemoActive = matchState.status === 'in_game' && matchState.isDemo;
   const myCompactLabel = formatChampionName(canonicalMy, lang, 'compact');
   const enemyCompactLabel = formatChampionName(canonicalEnemy, lang, 'compact');
+  const memoLabels = getMemoScopeLabels(lang, myCompactLabel, enemyCompactLabel);
 
   const statusKind =
     matchState.status === 'in_game'
@@ -1189,7 +1199,7 @@ export function MainWindow() {
                       className={`scope-tab ${editorScope === 'matchup' ? 'active' : ''}`}
                       onClick={() => setEditorScope('matchup')}
                     >
-                      <span>{m.scopeMatchup}</span>
+                      <span>{memoLabels.matchup}</span>
                       {resolved.hasPersonalContent && <span className="has-content-dot" />}
                     </button>
                     <button
@@ -1199,7 +1209,7 @@ export function MainWindow() {
                       className={`scope-tab ${editorScope === 'self' ? 'active' : ''}`}
                       onClick={() => setEditorScope('self')}
                     >
-                      <span>{m.scopeSelf}</span>
+                      <span>{memoLabels.self}</span>
                       {resolved.hasSelfContent && <span className="has-content-dot" />}
                     </button>
                     <button
@@ -1209,7 +1219,7 @@ export function MainWindow() {
                       className={`scope-tab ${editorScope === 'enemy' ? 'active' : ''}`}
                       onClick={() => setEditorScope('enemy')}
                     >
-                      <span>{m.scopeEnemy}</span>
+                      <span>{memoLabels.enemy}</span>
                       {resolved.hasEnemyContent && <span className="has-content-dot" />}
                     </button>
                   </div>
@@ -1218,7 +1228,7 @@ export function MainWindow() {
                     <form onSubmit={handleSaveNote}>
                       <div className="section-header">
                         <h2 className="section-heading">
-                          {myCompactLabel} <span className="vs-sep">vs</span> {enemyCompactLabel}
+                          {memoLabels.matchup}
                         </h2>
                         <div className="action-group">
                           <button
@@ -1263,7 +1273,7 @@ export function MainWindow() {
                     <form onSubmit={handleSaveSelfNote}>
                       <div className="section-header">
                         <h2 className="section-heading">
-                          {fmt(m.selfMemoTitle, { champ: myCompactLabel })}
+                          {memoLabels.self}
                         </h2>
                         <div className="action-group">
                           {existingSelfNote && (
@@ -1299,7 +1309,7 @@ export function MainWindow() {
                     <form onSubmit={handleSaveEnemyNote}>
                       <div className="section-header">
                         <h2 className="section-heading">
-                          {fmt(m.enemyMemoTitle, { champ: enemyCompactLabel })}
+                          {memoLabels.enemy}
                         </h2>
                         <div className="action-group">
                           {existingEnemyNote && (
@@ -1907,6 +1917,20 @@ export function MainWindow() {
                 </span>
               </label>
 
+              <label className="toggle-row">
+                <input
+                  type="checkbox"
+                  checked={data.settings.clickThroughLock}
+                  onChange={(e) => void handleClickThroughLock(e.target.checked)}
+                />
+                <span className="toggle-copy">
+                  <span className="toggle-title">{m.clickThroughLockLabel}</span>
+                  <span className="toggle-hint">
+                    {fmt(m.clickThroughLockHint, { shortcut: data.settings.lockShortcut })}
+                  </span>
+                </span>
+              </label>
+
               <p className="field-hint borderless-note">{m.borderlessNote}</p>
 
               {settingsError && <div className="error-text">{settingsError}</div>}
@@ -1939,9 +1963,11 @@ export function MainWindow() {
                 >
                   {m.btnHideOverlay}
                 </button>
-                <button type="button" className="btn" onClick={() => void handleToggleLock()}>
-                  {data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
-                </button>
+                {data.settings.clickThroughLock && (
+                  <button type="button" className="btn" onClick={() => void handleToggleLock()}>
+                    {data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
+                  </button>
+                )}
               </div>
 
               <div className="muted-text bounds-text">

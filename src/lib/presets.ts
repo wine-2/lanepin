@@ -1,4 +1,4 @@
-import type { OverlayLayout, OverlayMode, OverlaySettings, PresetId } from '../types';
+import { DEFAULT_OVERLAY_SETTINGS, type OverlayLayout, type OverlayMode, type OverlaySettings, type PresetId } from '../types';
 
 export interface OverlayPresetSpec {
   id: PresetId;
@@ -16,7 +16,7 @@ export const OVERLAY_PRESETS: Record<PresetId, OverlayPresetSpec> = {
     mode: 'pin',
     overlayLayout: 'compact_stack',
     fontSize: 13,
-    opacity: 0.88,
+    opacity: DEFAULT_OVERLAY_SETTINGS.opacity,
     width: 360,
     height: 280,
   },
