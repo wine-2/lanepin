@@ -4,18 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terms of Service — LanePin</title>
-<meta name="description" content="LanePin Terms of Service. Free, unofficial fan tool provided as is.">
-<meta name="theme-color" content="#1a1b1e">
+<meta name="description" content="LanePin Terms of Service. Free, unofficial fan-made matchup notes tool for League of Legends, provided as is.">
+<meta name="theme-color" content="#0c121c">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html"><img src="img/icon-300.png" width="22" height="22" alt="">LanePin</a>
+    <a class="brand" href="index.html"><img src="img/icon-300.png" width="24" height="24" alt="">LanePin<span class="ver">v0.4.1</span></a>
     <nav class="links" aria-label="Main">
       <a href="index.html">Home</a>
       <a href="privacy.html">Privacy</a>
+      <a href="terms.html" aria-current="page">Terms</a>
+      <a href="support.html">Support</a>
       <a href="#ja">日本語</a>
     </nav>
   </div>
@@ -23,97 +25,107 @@
 
 <main class="doc">
   <h1>Terms of Service</h1>
-  <p class="updated">Effective date: December 6, 2026 · Last updated: December 7, 2026 (v0.3.0)</p>
+  <p class="updated">Effective date: December 6, 2026 · Last updated: December 8, 2026 (v0.4.1)</p>
 
-  <p>These Terms of Service ("Terms") govern your use of LanePin ("the App") and this website, published by an independent developer under the GitHub account <a href="https://github.com/wine-2" rel="noopener">wine-2</a> ("we", "us"). By installing or using the App, you agree to these Terms.</p>
+  <p>These Terms of Service ("Terms") govern your use of LanePin ("the App") and this companion website, published by an independent developer under the GitHub account <a href="https://github.com/wine-2" rel="noopener">wine-2</a> ("we", "us"). By installing or using the App, you agree to these Terms.</p>
 
-  <h2>1. Free of charge</h2>
-  <p>The App is provided free of charge. There are no paid tiers, subscriptions, in-app purchases, or advertisements. If this ever changes, the core features described on the website will remain available for free, and these Terms will be updated in advance.</p>
+  <h2>1. Free of Charge</h2>
+  <p>The App is provided free of charge. There are no paid tiers, subscriptions, in-app purchases, or advertisements. If this ever changes, the core note-taking and overlay features described on the website will remain free, and these Terms will be updated in advance.</p>
 
-  <h2>2. Unofficial fan tool</h2>
-  <p>The App is an unofficial, fan-made tool. It is not affiliated with, sponsored by, or endorsed by Riot Games, Inc.</p>
-  <p class="box">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  <h2>2. Unofficial Fan Tool &amp; Riot Games Disclaimers</h2>
+  <p>The App is an unofficial, fan-made tool for League of Legends. It is not affiliated with, sponsored by, or endorsed by Riot Games, Inc. Automatic live matchup detection requires League of Legends (Riot Games) to be installed and running in an active match; manual notes and Demo mode work without the game.</p>
+  <div class="box">
+    <p style="margin:0 0 8px;">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <p style="margin:0;">LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+  </div>
 
-  <h2>3. What the App does</h2>
-  <p>The App displays your personal matchup &amp; champion notes (free-form text you write yourself, which you can also edit directly on the overlay when you unlock it), or notes that an author you chose published. To open the matching note, it reads Riot's official, read-only Live Client Data API on your own computer (<code>127.0.0.1:2999</code>) during a game. If you turn on the optional pick-screen feature, it also reads, read-only, the champion select session of the League Client on your own computer (<code>127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>), extracting only your own champion and assigned position, and the champion and assigned position of enemy champions already picked and shown on your screen (the enemy position is used only to find your lane opponent). All other fields, including player names and account identifiers, are discarded without being displayed, saved, logged, or sent, and there are no dodge or lobby-analysis features. It does not read game memory, inject code, hook DirectX, modify game files, track enemy cooldowns, give in-game advice, or automate any in-game action. See the <a href="privacy.html">Privacy Policy</a> for details.</p>
+  <h2>3. What the App Does</h2>
+  <p>The App displays your personal matchup and champion notes (Matchup, Enemy Counterplay, and My Champion — free-form text you write yourself, editable in the main window or directly on the unlocked overlay), or public reference sheets that you choose to import. To open the matching note during a match, it reads Riot Games' official, read-only Live Client Data API on your own PC (<code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>).</p>
+  <p>If you explicitly enable the optional pick-screen feature in Settings (disabled by default), it also sends read-only <code>GET</code> requests to the local League Client's champion select session (<code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>), extracting only your own champion/position and already-picked visible enemy champions/positions (used solely to identify your lane opponent). All other fields, including player names, Riot IDs, and PUUIDs, are discarded without being displayed, saved, logged, or sent, and there are no dodge or lobby-analysis features.</p>
+  <p>LanePin does not read game memory, inject code, hook DirectX, modify game files, track enemy ability/ultimate/summoner-spell cooldowns, give real-time in-game advice, or automate any input. See the <a href="privacy.html">Privacy Policy</a> for full details.</p>
 
-  <h2>4. Your responsibilities</h2>
+  <h2>4. Your Responsibilities</h2>
   <ul>
-    <li>Use the App in accordance with Riot Games' <a href="https://www.riotgames.com/en/terms-of-service" rel="noopener">Terms of Service</a> and policies, and any rules of events or tournaments you take part in. Some events may prohibit any overlay; it is your responsibility to turn the App off where required.</li>
-    <li>Do not use the App to harass others, or to store or share content you do not have the right to share.</li>
-    <li>Do not reverse engineer the App for the purpose of distributing modified copies that misrepresent their origin.</li>
+    <li>Use the App in compliance with Riot Games' <a href="https://www.riotgames.com/en/terms-of-service" rel="noopener">Terms of Service</a> and policies, as well as any tournament or event rules. Some competitive events prohibit all overlays; it is your responsibility to close the App where required.</li>
+    <li>Do not use the App to harass others or to store or redistribute content you do not have permission to use.</li>
+    <li>Do not distribute modified copies that misrepresent their origin or impersonate LanePin or Riot Games.</li>
   </ul>
 
-  <h2>5. Third-party spreadsheets and JSON packs</h2>
-  <p>The App can load public Google Sheets (CSV) and JSON packs from URLs that <strong>you</strong> enter. The App does not bundle any third-party sheet.</p>
+  <h2>5. Third-Party Spreadsheets and JSON Packs</h2>
+  <p>The App lets you import public Google Sheets (CSV) or JSON note packs from URLs or files that <strong>you</strong> provide. No third-party sheet is bundled with the App.</p>
   <ul>
-    <li>All rights to the content of a third-party sheet or pack belong to its respective author. The App shows the author's name and patch label where provided.</li>
-    <li>We do not review, endorse, or take responsibility for the accuracy, legality, or availability of third-party content.</li>
-    <li>You are responsible for respecting the author's wishes and any license they attach. Do not redistribute their content without permission.</li>
-    <li>Authors who want their sheet excluded from any sample list or documentation can contact us via GitHub Issues.</li>
+    <li>All rights to third-party sheets or packs remain with their respective authors. Where provided, LanePin displays the author's name and patch label in read-only mode.</li>
+    <li>We do not review, endorse, or guarantee the accuracy, legality, or availability of third-party content.</li>
+    <li>You are responsible for respecting each author's terms and permissions. Do not redistribute third-party content without permission.</li>
+    <li>Authors with requests regarding third-party references or documentation may contact us at <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a> or via GitHub Issues.</li>
   </ul>
 
-  <h2>6. Your content</h2>
-  <p>Notes and post-game notes you write belong to you and are stored only on your PC. We have no access to them.</p>
+  <h2>6. Your Content</h2>
+  <p>Notes and post-game one-line entries you write belong to you and remain strictly on your PC. We cannot access them.</p>
 
   <h2>7. Provided "AS IS"</h2>
-  <p>THE APP IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. We do not guarantee that the App will be error-free, uninterrupted, or compatible with future game updates. Riot Games may change or remove the Live Client Data API or the League Client interfaces at any time, which may stop the App, or its optional pick-screen feature, from working.</p>
+  <p>THE APP IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. We do not guarantee uninterrupted operation or compatibility with future Windows or League of Legends updates. Riot Games may modify or discontinue the Live Client Data API or League Client local interfaces at any time, which may affect live detection or the optional pick-screen feature.</p>
 
-  <h2>8. Limitation of liability</h2>
-  <p>To the maximum extent permitted by applicable law, we are not liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of data, arising from your use of or inability to use the App. Nothing in these Terms limits liability that cannot be limited under applicable law.</p>
+  <h2>8. Limitation of Liability</h2>
+  <p>To the maximum extent permitted by applicable law, we are not liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of data, arising from your use of or inability to use the App. Nothing in these Terms limits liability that cannot be excluded under applicable law.</p>
 
-  <h2>9. Changes and termination</h2>
-  <p>We may update these Terms by posting a new version on this page. We may stop distributing the App at any time. You may stop using the App at any time by uninstalling it.</p>
+  <h2>9. Changes and Termination</h2>
+  <p>We may update these Terms by posting a revised version on this page, and we may discontinue distribution of the App at any time. You may stop using the App at any time by uninstalling it.</p>
 
   <h2>10. Contact</h2>
-  <p>Questions about these Terms can be posted at <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a>.</p>
+  <p>Questions about these Terms can be sent to <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a> or posted at <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a>.</p>
 
   <section class="ja" id="ja" lang="ja">
     <h1>利用規約（日本語）</h1>
-    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月7日（v0.3.0）／ 英語版と内容が異なる場合は英語版を優先します。</p>
+    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月8日（v0.4.1）／ 英語版と内容が異なる場合は英語版を優先します。</p>
 
-    <p>本利用規約（以下「本規約」）は、GitHubアカウント <a href="https://github.com/wine-2" rel="noopener">wine-2</a> の個人開発者（以下「開発者」）が公開する LanePin（以下「本アプリ」）および本Webサイトの利用条件を定めるものです。本アプリをインストールまたは利用した時点で、本規約に同意したものとみなします。</p>
+    <p>本利用規約（以下「本規約」）は、GitHub アカウント <a href="https://github.com/wine-2" rel="noopener">wine-2</a> の個人開発者（以下「開発者」）が公開する LanePin（以下「本アプリ」）および本公式サイトの利用条件を定めるものです。本アプリをインストールまたは利用した時点で、本規約に同意したものとみなします。</p>
 
     <h2>1. 無料提供</h2>
-    <p>本アプリは無料で提供されます。有料プラン、サブスクリプション、アプリ内課金、広告はありません。将来変更する場合でも、Webサイトに記載のコア機能は無料で提供を続け、事前に本規約を更新します。</p>
+    <p>本アプリは無料で提供されます。有料プラン、サブスクリプション、アプリ内課金、広告はありません。将来変更する場合でも、Web サイトに記載のコア機能は無料で提供を続け、事前に本規約を更新します。</p>
 
-    <h2>2. 非公式ファンツール</h2>
-    <p>本アプリは非公式のファンメイドツールであり、Riot Games, Inc. とは提携・後援・承認の関係にありません。</p>
-    <p class="box" lang="en">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <h2>2. 非公式ファンツールおよび Riot Games 免責表記</h2>
+    <p>本アプリは League of Legends 向けの非公式ファンメイドツールであり、Riot Games, Inc. とは提携・後援・承認の関係にありません。試合中の自動対面検出には League of Legends のインストールと試合開始が必要ですが、手動メモ管理およびデモ表示はゲーム未起動でも動作します。</p>
+    <div class="box" lang="en">
+      <p style="margin:0 0 8px;">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+      <p style="margin:0;">LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+    </div>
 
     <h2>3. 本アプリの機能</h2>
-    <p>本アプリは、あなた自身が書いた個人の対面メモ・チャンピオンメモ（自由記述のテキスト。ロックを解除すればオーバーレイ上で直接編集もできます）、またはあなたが選んだ著者が公開したメモを表示するツールです。該当メモを開くため、試合中はあなたのPC内で提供される Riot公式の読み取り専用 Live Client Data API（<code>127.0.0.1:2999</code>）を参照します。任意のピック画面機能をオンにした場合は、PC内の League Client のチャンピオン選択情報（<code>127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>）も読み取り専用で参照し、自分のチャンピオンと割り当てポジション、および選択済みとして画面に表示されている相手チャンピオンとその割り当てポジション（対面の判定にのみ使用）だけを取り出します。プレイヤー名やアカウントの識別子を含むそれ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信は行いません。ドッジやロビー分析の機能もありません。メモリ読み取り、コード注入、DirectXフック、ゲームファイルの改変、相手のクールダウン計測、試合中の助言、ゲーム内操作の自動化は行いません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
+    <p>本アプリは、あなた自身が書いた対面メモ・敵対策メモ・自分チャンプメモ（自由記述のテキスト。メイン画面および編集モードのオーバーレイ上で編集可能）、またはあなたが選んだ著者の公開シートを表示するツールです。試合中は PC 内の Riot 公式・読み取り専用 Live Client Data API（<code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>）を参照します。</p>
+    <p>設定で任意のピック画面機能（初期設定はオフ）をオンにした場合に限り、PC 内の League Client のチャンピオン選択情報（<code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>）も読み取り専用 <code>GET</code> で参照し、自分のチャンピオン・ポジションおよび選択済みとして画面に表示されている相手チャンピオン・ポジション（対面判定用）だけを取り出します。プレイヤー名・Riot ID・PUUID 等は破棄し、表示・保存・ログ出力・外部送信は行いません。ドッジ機能やロビー分析機能もありません。</p>
+    <p>メモリ読み取り、コード注入、DirectX フック、ゲームファイルの改変、敵スキル・ウルト・サモナースペルのクールダウン計測、試合中のリアルタイム助言、操作の自動化は行いません。詳細は<a href="privacy.html">プライバシーポリシー</a>をご確認ください。</p>
 
     <h2>4. 利用者の責任</h2>
     <ul>
-      <li>Riot Gamesの<a href="https://www.riotgames.com/en/terms-of-service" rel="noopener">利用規約</a>・各種ポリシー、および参加する大会・イベントのルールを守って利用してください。オーバーレイ自体を禁止する大会等では、利用者の責任で本アプリを停止してください。</li>
-      <li>他者への嫌がらせ、または権利のないコンテンツの保存・共有に本アプリを使用しないでください。</li>
-      <li>出所を偽った改変版を配布する目的でのリバースエンジニアリングを禁止します。</li>
+      <li>Riot Games の<a href="https://www.riotgames.com/en/terms-of-service" rel="noopener">利用規約</a>・各種ポリシーおよび参加する大会・イベントのルールを遵守してください。オーバーレイを禁止する大会等では利用者の責任で本アプリを終了してください。</li>
+      <li>他者への嫌がらせ、または権利・許可のないコンテンツの保存・再配布に本アプリを使用しないでください。</li>
+      <li>出所を偽った改変版の配布や、LanePin・Riot Games を詐称する行為を禁止します。</li>
     </ul>
 
-    <h2>5. 第三者のスプレッドシート・JSONパック</h2>
-    <p>本アプリは、<strong>あなたが入力したURL</strong>から公開Google Sheet（CSV）やJSONパックを読み込めます。第三者のシートを本アプリに同梱することはありません。</p>
+    <h2>5. 第三者のスプレッドシート・JSON パック</h2>
+    <p>本アプリは、<strong>あなたが指定した URL またはファイル</strong>から公開 Google スプレッドシート（CSV）や JSON パックを読み込めます。第三者のシートを本アプリに同梱することはありません。</p>
     <ul>
-      <li>第三者のシート・パックの内容に関する権利は、すべて各著者に帰属します。本アプリは、提供されている場合は著者名とパッチ表記を表示します。</li>
+      <li>第三者シート・パックの権利は各著者に帰属します。提供されている場合は著者名・パッチ表記を閲覧専用で表示します。</li>
       <li>開発者は第三者コンテンツの正確性・適法性・可用性を審査・保証せず、責任を負いません。</li>
-      <li>著者の意向や付与されたライセンスを尊重してください。許可なく再配布しないでください。</li>
-      <li>サンプル一覧やドキュメントからの除外を希望する著者は、GitHub Issuesでご連絡ください。</li>
+      <li>著者の利用条件や許可を尊重し、無断再配布しないでください。</li>
+      <li>除外依頼等のご連絡は <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a> または GitHub Issues までお寄せください。</li>
     </ul>
 
     <h2>6. 利用者のコンテンツ</h2>
-    <p>あなたが書いたメモや1行メモはあなたに帰属し、あなたのPC内にのみ保存されます。開発者はこれにアクセスできません。</p>
+    <p>あなたが書いたメモや試合後1行メモはあなたに帰属し、お使いの PC 内にのみ保存されます。開発者はこれらにアクセスできません。</p>
 
     <h2>7. 現状有姿での提供</h2>
-    <p>本アプリは「現状有姿（AS IS）」かつ「提供可能な範囲（AS AVAILABLE）」で提供され、商品性、特定目的への適合性、権利非侵害を含め、明示・黙示を問わず一切の保証をしません。不具合がないこと、中断しないこと、将来のゲームアップデートとの互換性を保証しません。Riot GamesがLive Client Data APIやLeague Clientの仕様を変更・廃止した場合、本アプリまたは任意のピック画面機能が動作しなくなる可能性があります。</p>
+    <p>本アプリは「現状有姿（AS IS）」かつ「提供可能な範囲（AS AVAILABLE）」で提供され、商品性・特定目的適合性・権利非侵害を含め明示・黙示の保証をしません。将来の Windows や League of Legends のアップデートとの互換性は保証しません。Riot Games が Live Client Data API や League Client の仕様を変更・廃止した場合、自動検出や任意ピック画面機能が動作しなくなる可能性があります。</p>
 
     <h2>8. 責任の制限</h2>
-    <p>適用法令で認められる最大限の範囲で、開発者は本アプリの利用または利用不能から生じる間接損害、付随的損害、特別損害、結果的損害、懲罰的損害、データの消失について責任を負いません。ただし、適用法令上制限できない責任を制限するものではありません。</p>
+    <p>適用法令で認められる最大限の範囲で、開発者は本アプリの利用または利用不能から生じる間接損害・付随的損害・特別損害・結果的損害・懲罰的損害・データ消失について責任を負いません。ただし適用法令上排除できない責任を制限するものではありません。</p>
 
     <h2>9. 変更・終了</h2>
-    <p>開発者は本ページに新しい版を掲載することで本規約を変更できます。また、いつでも本アプリの配布を終了できます。利用者はアンインストールによりいつでも利用を終了できます。</p>
+    <p>開発者は本ページに改定版を掲載することで本規約を変更でき、いつでも本アプリの配布を終了できます。利用者はアンインストールによりいつでも利用を終了できます。</p>
 
     <h2>10. お問い合わせ</h2>
-    <p><a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a> までお寄せください。</p>
+    <p>本規約に関するお問い合わせは <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a> または <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">github.com/wine-2/lanepin/issues</a> までご連絡ください。</p>
   </section>
 </main>
 
@@ -123,9 +135,13 @@
       <a href="index.html">Home</a>
       <a href="privacy.html">Privacy Policy</a>
       <a href="terms.html">Terms of Service</a>
+      <a href="support.html">Support</a>
+      <a href="mailto:kukubb13251@gmail.com">kukubb13251@gmail.com</a>
+      <a href="https://github.com/wine-2/lanepin/issues" rel="noopener">GitHub Issues</a>
     </div>
     <p class="legal">LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
-    <p>© 2026 LanePin by wine-2 (independent developer).</p>
+    <p class="legal">LanePin was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+    <p class="copy">© 2026 LanePin by wine-2 (independent developer).</p>
   </div>
 </footer>
 </body>

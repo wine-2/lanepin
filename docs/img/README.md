@@ -1,22 +1,13 @@
-# docs/img — real screenshots for the website
+# docs/img — LanePin v0.4.1 Website Assets
 
-The website (`docs/index.html`) currently shows CSS mockups. Drop real v0.3.0 screenshots here
-with these exact filenames, then swap each mock for the `<img>` tag already written in the HTML comment
-next to it (search `index.html` for the filename).
+All screenshots in this directory are real captures from LanePin v0.4.1 (Modern Hextech Deep Navy palette + 3 semantic color anchors) with no player names, no Riot IDs, no copyrighted champion splash art, and no third-party sheet content.
 
-| File | Where it is used | Scene | Size |
+| File | Dimensions | Size | Where it is used |
 |---|---|---|---|
-| `overlay-edit.png` | Hero visual + Screenshots #3 | Overlay in edit mode (`Ctrl+Shift+2`), editing a free-text note | 1280×720 (hero) / 1600×900 |
-| `overlay-pin.png` | Screenshots #1 | Pin mode, matchup note with the three slot tabs | 1600×900 |
-| `champ-select.png` | Screenshots #2 | Champion select with the matchup note shown (optional pick-screen feature) | 1600×900 |
-| `postgame.png` | Screenshots #4 | Post-game one-line prompt | 1600×900 |
-
-`icon-300.png` is the app icon used in the site header.
-
-Guidelines
-
-- 16:9, PNG or WebP, keep each file under ~400 KB.
-- Use demo mode for clean captures. Crop around the overlay so the text is readable on phones.
-- For `champ-select.png`, turn on Streamer Mode and crop so no summoner names or Riot IDs are visible.
-- Do not include a third-party author's sheet content without their permission.
-- Always keep a meaningful `alt` text (the comments already include one).
+| `icon-300.png` | 300×300 | ~108 KB | Site header icon & Store reference icon |
+| `main-matchup-3slots.png` | 1280×800 | ~107 KB | Hero main frame & Screenshots #1 (3-color semantic editor) |
+| `overlay-locked-compact.png` | 360×280 | ~41 KB | Hero overlay inset & Screenshots #2 (Click-through 3-slot compact) |
+| `overlay-edit.png` | 360×280 | ~26 KB | Screenshots #3 (Unlocked edit mode + 1-click lane swap) |
+| `tutorial-step1.png` | 980×700 | ~65 KB | Screenshots #4 (v0.4.1 3-step onboarding modal) |
+| `settings-presets-opacity.png` | 980×920 | ~97 KB | Screenshots #5 (v0.4.1 Settings, presets, opacity, opt-in champ select, shortcuts) |
+| `sheets-preview.png` | 1280×800 | ~89 KB | Screenshots #6 (Public Google Sheets / CSV column mapping preview) |
