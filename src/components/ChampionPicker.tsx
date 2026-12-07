@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Command } from 'cmdk';
 import { formatChampionName, searchChampions } from '../lib/champions';
 import { getMessages } from '../lib/i18n';
+import { getChampionMonogram } from '../lib/uiLogic';
 import type { Language } from '../types';
 
 interface ChampionPickerProps {
@@ -11,6 +12,8 @@ interface ChampionPickerProps {
   placeholder?: string;
   allowEmpty?: boolean;
   ariaLabel?: string;
+  accent?: 'self' | 'enemy' | 'neutral';
+  openSignal?: number;
 }
 
 export function ChampionPicker({
@@ -20,14 +23,24 @@ export function ChampionPicker({
   placeholder,
   allowEmpty = false,
   ariaLabel,
+  accent = 'neutral',
+  openSignal = 0,
 }: ChampionPickerProps) {
   const m = getMessages(lang);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastSignalRef = useRef(openSignal);
 
   const results = useMemo(() => searchChampions(query), [query]);
+
+  useEffect(() => {
+    if (openSignal > 0 && openSignal !== lastSignalRef.current) {
+      lastSignalRef.current = openSignal;
+      setOpen(true);
+    }
+  }, [openSignal]);
 
   useEffect(() => {
     if (!open) {
@@ -62,17 +75,29 @@ export function ChampionPicker({
     ? formatChampionName(value, lang, 'full')
     : (placeholder ?? m.pickerPlaceholder);
 
+  const monogram = value ? getChampionMonogram(value) : '';
+
   return (
     <div className="champ-picker" ref={containerRef}>
       <button
         type="button"
-        className={`champ-picker-trigger ${open ? 'open' : ''} ${!value ? 'is-empty' : ''}`}
+        className={`champ-picker-trigger champ-picker-${accent} ${open ? 'open' : ''} ${!value ? 'is-empty' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className="champ-picker-value">{displayLabel}</span>
+        <span className="champ-picker-main">
+          {accent !== 'neutral' && (
+            <span
+              className={`champ-monogram champ-monogram-${accent} ${!value ? 'empty' : ''}`}
+              aria-hidden="true"
+            >
+              {monogram || '?'}
+            </span>
+          )}
+          <span className="champ-picker-value">{displayLabel}</span>
+        </span>
         <span className="champ-picker-chevron" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
             <path

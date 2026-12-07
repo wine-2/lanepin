@@ -8,6 +8,7 @@ import {
   resolveMatchupDisplay,
 } from '../lib/notesLogic';
 import { api } from '../lib/tauriBridge';
+import { computeOverlayAppearance, resolveCompactStackBlocks } from '../lib/uiLogic';
 import {
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
@@ -36,12 +37,27 @@ function readScopeText(
   return resolved.enemyNote?.body ?? '';
 }
 
+function OverlayCheckIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 8.5L6.5 11.5L12.5 4.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function OverlayWindow() {
   const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
   const [matchState, setMatchState] = useState<MatchState>(DEFAULT_MATCH_STATE);
   const [activeScope, setActiveScope] = useState<MemoScope>('matchup');
   const [scopePreview, setScopePreview] = useState(false);
   const [draftText, setDraftText] = useState('');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -83,6 +99,7 @@ export function OverlayWindow() {
     if (scope === 'enemy' && !canonEnemy) return dataRef.current;
 
     setSaveError(null);
+    setSaveStatus('saving');
     const save = async () => {
       let updated: AppData;
       if (scope === 'matchup') {
@@ -123,6 +140,7 @@ export function OverlayWindow() {
       }
       dataRef.current = updated;
       setData(updated);
+      setSaveStatus('saved');
       return updated;
     };
     const operation = (pendingSave.current ?? Promise.resolve(dataRef.current)).then(save, save);
@@ -133,6 +151,7 @@ export function OverlayWindow() {
       if (draftTarget.current === target && draftRef.current === draft) {
         isDirtyRef.current = true;
       }
+      setSaveStatus('idle');
       setSaveError(localizeKnownError(err, resolveLanguage(dataRef.current.settings.language)));
       throw err;
     } finally {
@@ -167,7 +186,6 @@ export function OverlayWindow() {
     };
 
     void (async () => {
-      // Register listeners BEFORE fetching initial state so startup transitions are never missed.
       unlistenData = await api.listenDataUpdated((updated) => {
         if (!disposed) {
           dataRef.current = updated;
@@ -230,6 +248,7 @@ export function OverlayWindow() {
     }
     if (changed) {
       draftTarget.current = { scope: activeScope, my: myChamp, enemy: enemyChamp };
+      setSaveStatus('idle');
     }
     if (!unlocked) return;
     if (changed || (!isDirtyRef.current && !pendingSave.current)) {
@@ -257,19 +276,45 @@ export function OverlayWindow() {
   const selfBody = (resolved.selfNote?.body ?? '').trim();
   const enemyBody = (resolved.enemyNote?.body ?? '').trim();
 
-  const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? DEFAULT_OVERLAY_SETTINGS.opacity));
+  const appearance = computeOverlayAppearance(settings.opacity, unlocked);
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
   const lockShortcut = settings.lockShortcut || DEFAULT_OVERLAY_SETTINGS.lockShortcut;
   const cycleShortcut = settings.cycleScopeShortcut || DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut;
 
-  async function handleSave() {
+  async function handleLockAndView() {
     await flushSaveDraft();
     if (settings.clickThroughLock) {
       const updated = await api.setOverlayLocked(true);
       dataRef.current = updated;
       setData(updated);
+    } else {
+      const updated = await api.updateSettings({
+        ...dataRef.current.settings,
+        clickThroughLock: true,
+      });
+      dataRef.current = updated;
+      setData(updated);
     }
+  }
+
+  async function handleUnlockForEdit() {
+    const updated = await api.setOverlayLocked(false);
+    dataRef.current = updated;
+    setData(updated);
+  }
+
+  async function handleAdjustOpacity(delta: number) {
+    const current = dataRef.current.settings.opacity ?? DEFAULT_OVERLAY_SETTINGS.opacity;
+    const next = Math.round(Math.min(1, Math.max(0.3, current + delta)) * 100) / 100;
+    if (next === current) return;
+    const updated = await api.updateSettings({
+      ...dataRef.current.settings,
+      opacity: next,
+      preset: 'custom',
+    });
+    dataRef.current = updated;
+    setData(updated);
   }
 
   async function handleSwitchScope(next: MemoScope) {
@@ -291,6 +336,7 @@ export function OverlayWindow() {
   function handleDraftChange(next: string) {
     draftRef.current = next;
     isDirtyRef.current = true;
+    setSaveStatus('saving');
     setDraftText(next);
   }
 
@@ -302,7 +348,7 @@ export function OverlayWindow() {
     }, 10);
   }
 
-  function renderMatchupBlock(showEmptyHint: boolean) {
+  function renderMatchupCard(showEmptyHint: boolean, compact = false) {
     const hasContent = Boolean(firstQuickText || matchupBody);
     if (!hasContent) {
       if (!showEmptyHint) return null;
@@ -313,35 +359,17 @@ export function OverlayWindow() {
       );
     }
     return (
-        <div className="overlay-section">
+      <div className={`overlay-slot-card overlay-slot-matchup ${compact ? 'compact' : ''}`}>
+        <div className="overlay-slot-head">
+          <span className="overlay-chip overlay-chip-matchup">{memoLabels.matchup}</span>
+        </div>
         {firstQuickText && <div className="overlay-quick">{firstQuickText}</div>}
         {matchupBody && <div className="overlay-body-text">{matchupBody}</div>}
       </div>
     );
   }
 
-  function renderSelfBlock(showLabel: boolean, showEmptyHint: boolean) {
-    if (!selfBody) {
-      if (!showEmptyHint) return null;
-      return (
-        <div className="overlay-empty">
-          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-        </div>
-      );
-    }
-    return (
-      <div className="overlay-section">
-        {showLabel && myLabel && (
-          <div className="overlay-slot-heading">
-            {memoLabels.self}
-          </div>
-        )}
-        <div className="overlay-body-text">{selfBody}</div>
-      </div>
-    );
-  }
-
-  function renderEnemyBlock(showLabel: boolean, showEmptyHint: boolean) {
+  function renderEnemyCard(showEmptyHint: boolean, compact = false) {
     if (!enemyBody) {
       if (!showEmptyHint) return null;
       return (
@@ -351,13 +379,30 @@ export function OverlayWindow() {
       );
     }
     return (
-      <div className="overlay-section">
-        {showLabel && enemyLabel && (
-          <div className="overlay-slot-heading">
-            {memoLabels.enemy}
-          </div>
-        )}
+      <div className={`overlay-slot-card overlay-slot-enemy ${compact ? 'compact' : ''}`}>
+        <div className="overlay-slot-head">
+          <span className="overlay-chip overlay-chip-enemy">{memoLabels.enemy}</span>
+        </div>
         <div className="overlay-body-text">{enemyBody}</div>
+      </div>
+    );
+  }
+
+  function renderSelfCard(showEmptyHint: boolean, compact = false) {
+    if (!selfBody) {
+      if (!showEmptyHint) return null;
+      return (
+        <div className="overlay-empty">
+          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
+        </div>
+      );
+    }
+    return (
+      <div className={`overlay-slot-card overlay-slot-self ${compact ? 'compact' : ''}`}>
+        <div className="overlay-slot-head">
+          <span className="overlay-chip overlay-chip-self">{memoLabels.self}</span>
+        </div>
+        <div className="overlay-body-text">{selfBody}</div>
       </div>
     );
   }
@@ -365,9 +410,9 @@ export function OverlayWindow() {
   function renderSheetRefBlock() {
     if (resolved.sheetReferences.length === 0) return null;
     return (
-      <div className="overlay-section">
+      <div className="overlay-ref">
         {resolved.sheetReferences.slice(0, 1).map((ref) => (
-          <div key={`${ref.sheetId}-${ref.entry.enemyChampion}`} className="overlay-ref">
+          <div key={`${ref.sheetId}-${ref.entry.enemyChampion}`}>
             <div className="overlay-ref-head">
               {m.overlayRefPrefix} {ref.author || ref.sheetName}
               {ref.patch ? ` / ${fmt(m.sheetMetaPatch, { patch: ref.patch })}` : ''}
@@ -381,10 +426,16 @@ export function OverlayWindow() {
   }
 
   const hasMatchupContent = Boolean(firstQuickText || matchupBody);
+  const compactBlocks = resolveCompactStackBlocks({
+    hasMatchupContent,
+    enemyBody,
+    selfBody,
+    sheetCount: resolved.sheetReferences.length,
+  });
   const hasAnyAllStack =
     hasMatchupContent ||
-    Boolean(selfBody) ||
     Boolean(enemyBody) ||
+    Boolean(selfBody) ||
     resolved.sheetReferences.length > 0;
 
   const canEditCurrentScope =
@@ -392,71 +443,108 @@ export function OverlayWindow() {
     (activeScope === 'self' && Boolean(myChamp)) ||
     (activeScope === 'enemy' && Boolean(enemyChamp));
 
+  const opacityPercent = Math.round(appearance.opacity * 100);
+
   return (
     <div
-      className={`overlay-root ${unlocked ? 'unlocked' : 'locked'}`}
+      className={`overlay-root ${unlocked ? 'unlocked' : 'locked'} ${
+        appearance.needsTextShadow ? 'low-opacity' : ''
+      }`}
       style={
         {
-          backgroundColor: `rgba(24, 25, 28, ${opacity})`,
+          backgroundColor: appearance.backgroundColor,
           '--overlay-font-size': `${fontSize}px`,
         } as React.CSSProperties
       }
+      onDoubleClick={() => {
+        if (!unlocked) {
+          void handleUnlockForEdit().catch(() => {});
+        }
+      }}
     >
       {unlocked ? (
-        /* UNLOCKED MODE: Single compact toolbar + optional enemy selector + wide textarea */
+        /* ==================== EDIT MODE ==================== */
         <div className="overlay-edit-shell">
+          {/* Single integrated drag toolbar: short 3-color scope tabs + opacity stepper + Lock */}
           <div className="overlay-edit-bar" data-tauri-drag-region>
-            <span className="overlay-edit-title" data-tauri-drag-region>
-              {memoLabels[activeScope]}
-            </span>
-
-            <div className="overlay-edit-actions">
-              {activeScope === 'matchup' && canEditCurrentScope && (
-                <button type="button" className="btn btn-xs" onClick={handleInsertTemplate}>
-                  {m.overlayTemplateShort}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
-                disabled={!canEditCurrentScope && !settings.clickThroughLock}
-                onClick={() => void handleSave().catch(() => {})}
-              >
-                {settings.clickThroughLock ? m.overlayBtnDone : m.overlayBtnSave}
-              </button>
-            </div>
-          </div>
-
             <div className="overlay-scope-tabs" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeScope === 'matchup'}
-                className={`overlay-scope-tab ${activeScope === 'matchup' ? 'active' : ''}`}
+                className={`overlay-scope-tab scope-matchup ${activeScope === 'matchup' ? 'active' : ''}`}
                 onClick={() => void handleSwitchScope('matchup').catch(() => {})}
               >
-                {memoLabels.matchup}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeScope === 'self'}
-                className={`overlay-scope-tab ${activeScope === 'self' ? 'active' : ''}`}
-                onClick={() => void handleSwitchScope('self').catch(() => {})}
-              >
-                {memoLabels.self}
+                {m.overlayShortMatchup}
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeScope === 'enemy'}
-                className={`overlay-scope-tab ${activeScope === 'enemy' ? 'active' : ''}`}
+                className={`overlay-scope-tab scope-enemy ${activeScope === 'enemy' ? 'active' : ''}`}
                 onClick={() => void handleSwitchScope('enemy').catch(() => {})}
               >
-                {memoLabels.enemy}
+                {m.overlayShortEnemy}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeScope === 'self'}
+                className={`overlay-scope-tab scope-self ${activeScope === 'self' ? 'active' : ''}`}
+                onClick={() => void handleSwitchScope('self').catch(() => {})}
+              >
+                {m.overlayShortSelf}
               </button>
             </div>
 
+            <div className="overlay-edit-actions">
+              <div
+                className="overlay-opacity-stepper"
+                role="group"
+                aria-label={m.overlayOpacityAria}
+              >
+                <button
+                  type="button"
+                  className="overlay-mini-btn"
+                  onClick={() => void handleAdjustOpacity(-0.1).catch(() => {})}
+                  disabled={opacityPercent <= 30}
+                  aria-label="Decrease opacity"
+                >
+                  -
+                </button>
+                <span className="overlay-opacity-val">{opacityPercent}%</span>
+                <button
+                  type="button"
+                  className="overlay-mini-btn"
+                  onClick={() => void handleAdjustOpacity(0.1).catch(() => {})}
+                  disabled={opacityPercent >= 100}
+                  aria-label="Increase opacity"
+                >
+                  +
+                </button>
+              </div>
+
+              {activeScope === 'matchup' && canEditCurrentScope && (
+                <button
+                  type="button"
+                  className="btn btn-xs overlay-tpl-btn"
+                  onClick={handleInsertTemplate}
+                >
+                  {m.overlayTemplateShort}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                onClick={() => void handleLockAndView().catch(() => {})}
+              >
+                {m.overlayBtnLock}
+              </button>
+            </div>
+          </div>
+
+          {/* Single-line horizontally scrollable enemy selector (never wraps onto 2 lines) */}
           {enemies.length > 1 && (
             <div className="overlay-enemy-strip">
               {enemies.map((e) => (
@@ -477,15 +565,17 @@ export function OverlayWindow() {
             </div>
           )}
 
+          {/* Compact 1-line truncated quick note preview in edit mode */}
           {activeScope === 'matchup' && firstQuickText && (
-            <div className="overlay-quick">{firstQuickText}</div>
+            <div className="overlay-quick overlay-quick-singleline" title={firstQuickText}>
+              {firstQuickText}
+            </div>
           )}
-          {activeScope === 'matchup' && !matchupBody && !firstQuickText && renderSheetRefBlock()}
 
           {hasMatchupPair ? (
             <textarea
               ref={textareaRef}
-              className="overlay-textarea"
+              className={`overlay-textarea overlay-textarea-${activeScope}`}
               aria-label={memoLabels[activeScope]}
               value={draftText}
               disabled={!canEditCurrentScope}
@@ -494,7 +584,10 @@ export function OverlayWindow() {
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();
-                  void handleSave().catch(() => {});
+                  void handleLockAndView().catch(() => {});
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  void handleLockAndView().catch(() => {});
                 }
               }}
               placeholder={m.overlayInlinePlaceholder}
@@ -504,13 +597,43 @@ export function OverlayWindow() {
               {m.overlayWaiting}
             </div>
           )}
-          {saveError && <div className="error-text" role="alert">{saveError}</div>}
+
+          {/* Slim bottom subject & autosave status bar */}
+          <div className="overlay-edit-footer">
+            <span className={`overlay-footer-subject subject-${activeScope}`}>
+              {memoLabels[activeScope]}
+            </span>
+            <span className="overlay-footer-status">
+              {saveStatus === 'saving' ? (
+                m.autosaveSaving
+              ) : saveStatus === 'saved' ? (
+                <span className="overlay-saved-inline">
+                  <OverlayCheckIcon />
+                  {m.autosaveSaved}
+                </span>
+              ) : (
+                m.overlayEscHint
+              )}
+            </span>
+          </div>
+
+          {saveError && (
+            <div className="error-text" role="alert">
+              {saveError}
+            </div>
+          )}
         </div>
       ) : (
-        /* LOCKED MODE: Quiet 1-row header (champion + subtle key hint) + memo body only */
+        /* ==================== VIEW MODE (LOCKED / MINIMAL NOISE) ==================== */
         <>
-          <div className="overlay-header">
-            <div className="overlay-matchup">{memoLabels[layout === 'tabs' ? activeScope : 'matchup']}</div>
+          {/* Hover-only drag & edit hint bar (120ms fade, zero noise when idle) */}
+          <div className="overlay-hover-bar" data-tauri-drag-region>
+            <span className="overlay-hover-grip" data-tauri-drag-region aria-hidden="true">
+              ::
+            </span>
+            <span className="overlay-hover-matchup" data-tauri-drag-region>
+              {memoLabels.matchup}
+            </span>
             <span className="overlay-key-hint">
               {fmt(m.overlayEditKeyHint, { shortcut: lockShortcut })}
             </span>
@@ -521,23 +644,34 @@ export function OverlayWindow() {
               <div className="overlay-empty">{m.overlayWaiting}</div>
             ) : (
               <>
-                {layout === 'matchup_only' && renderMatchupBlock(true)}
+                {layout === 'matchup_only' &&
+                  (hasMatchupContent
+                    ? renderMatchupCard(false, true)
+                    : resolved.sheetReferences.length > 0
+                      ? renderSheetRefBlock()
+                      : renderMatchupCard(true, true))}
 
                 {layout === 'compact_stack' && (
                   <>
-                    {hasMatchupContent ? (
-                      renderMatchupBlock(false)
-                    ) : !selfBody && resolved.sheetReferences.length > 0 ? (
-                      renderSheetRefBlock()
-                    ) : !selfBody ? (
-                      renderMatchupBlock(true)
-                    ) : null}
-                    {selfBody && (
-                      <>
-                        {hasMatchupContent && <div className="overlay-divider" />}
-                        {renderSelfBlock(true, false)}
-                      </>
-                    )}
+                    {compactBlocks.map((block) => {
+                      if (block === 'matchup') {
+                        return <div key="matchup">{renderMatchupCard(false, true)}</div>;
+                      }
+                      if (block === 'enemy') {
+                        return <div key="enemy">{renderEnemyCard(false, true)}</div>;
+                      }
+                      if (block === 'self') {
+                        return <div key="self">{renderSelfCard(false, true)}</div>;
+                      }
+                      if (block === 'sheet') {
+                        return <div key="sheet">{renderSheetRefBlock()}</div>;
+                      }
+                      return (
+                        <div key="empty" className="overlay-empty">
+                          {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
+                        </div>
+                      );
+                    })}
                   </>
                 )}
 
@@ -549,33 +683,10 @@ export function OverlayWindow() {
                       </div>
                     ) : (
                       <>
-                        {hasMatchupContent && (
-                          <>
-                            {renderMatchupBlock(false)}
-                          </>
-                        )}
-                        {selfBody && (
-                          <>
-                            {hasMatchupContent && <div className="overlay-divider" />}
-                            {renderSelfBlock(true, false)}
-                          </>
-                        )}
-                        {enemyBody && (
-                          <>
-                            {(hasMatchupContent || selfBody) && (
-                              <div className="overlay-divider" />
-                            )}
-                            {renderEnemyBlock(true, false)}
-                          </>
-                        )}
-                        {resolved.sheetReferences.length > 0 && (
-                          <>
-                            {(hasMatchupContent || selfBody || enemyBody) && (
-                              <div className="overlay-divider" />
-                            )}
-                            {renderSheetRefBlock()}
-                          </>
-                        )}
+                        {hasMatchupContent && renderMatchupCard(false, false)}
+                        {enemyBody && renderEnemyCard(false, false)}
+                        {selfBody && renderSelfCard(false, false)}
+                        {resolved.sheetReferences.length > 0 && renderSheetRefBlock()}
                       </>
                     )}
                   </>
@@ -585,28 +696,32 @@ export function OverlayWindow() {
                   <>
                     <div className="overlay-tabs-strip">
                       <span
-                        className={`overlay-tab-item ${activeScope === 'matchup' ? 'active' : ''}`}
+                        className={`overlay-tab-item tab-matchup ${
+                          activeScope === 'matchup' ? 'active' : ''
+                        }`}
                       >
-                        {memoLabels.matchup}
+                        {m.overlayShortMatchup}
                       </span>
                       <span
-                        className={`overlay-tab-item ${activeScope === 'self' ? 'active' : ''}`}
+                        className={`overlay-tab-item tab-enemy ${
+                          activeScope === 'enemy' ? 'active' : ''
+                        }`}
                       >
-                        {memoLabels.self}
+                        {m.overlayShortEnemy}
                       </span>
                       <span
-                        className={`overlay-tab-item ${activeScope === 'enemy' ? 'active' : ''}`}
+                        className={`overlay-tab-item tab-self ${
+                          activeScope === 'self' ? 'active' : ''
+                        }`}
                       >
-                        {memoLabels.enemy}
+                        {m.overlayShortSelf}
                       </span>
-                      <span className="overlay-cycle-hint">
-                        {fmt(m.overlayCycleHint, { shortcut: cycleShortcut })}
-                      </span>
+                      <span className="overlay-cycle-hint">{cycleShortcut}</span>
                     </div>
 
-                    {activeScope === 'matchup' && renderMatchupBlock(true)}
-                    {activeScope === 'self' && renderSelfBlock(false, true)}
-                    {activeScope === 'enemy' && renderEnemyBlock(false, true)}
+                    {activeScope === 'matchup' && renderMatchupCard(true, false)}
+                    {activeScope === 'enemy' && renderEnemyCard(true, false)}
+                    {activeScope === 'self' && renderSelfCard(true, false)}
                   </>
                 )}
               </>
