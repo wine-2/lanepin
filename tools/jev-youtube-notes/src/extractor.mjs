@@ -57,13 +57,30 @@ export function buildDraftNoteCandidate(screeningItem, { defaultMyChampion = nul
   const kind = screeningItem.scores?.contentKind?.choice || 'macro_general';
   const score = screeningItem.scores?.memoValueScore?.score ?? null;
 
-  const detected = extractMatchupFromText(video.title || '', { defaultMyChampion });
-  const myChampion = video.myChampion
+  const fallbackForMatchup = kind === 'matchup_guide' ? defaultMyChampion : null;
+  const detected = extractMatchupFromText(video.title || '', {
+    defaultMyChampion: fallbackForMatchup,
+  });
+
+  let myChampion = video.myChampion
     ? toCanonicalChampionName(video.myChampion)
     : detected.myChampion;
-  const enemyChampion = video.enemyChampion
+  let enemyChampion = video.enemyChampion
     ? toCanonicalChampionName(video.enemyChampion)
     : detected.enemyChampion;
+
+  // For champion_guide videos, keep the discussed champion as the subject rather than
+  // overwriting it with --my-champion; only fall back to defaultMyChampion if the title
+  // names no champion at all.
+  if (kind === 'champion_guide' && !detected.explicitMatchup && !video.myChampion && !video.enemyChampion) {
+    if (detected.mentions.length >= 1) {
+      myChampion = detected.mentions[0];
+      enemyChampion = '';
+    } else if (defaultMyChampion) {
+      myChampion = toCanonicalChampionName(defaultMyChampion);
+      enemyChampion = '';
+    }
+  }
 
   const chapters = Array.isArray(video.chapters) ? video.chapters.slice(0, 5) : [];
   const highlights = extractDescriptionHighlights(video.description, 3);
@@ -76,7 +93,7 @@ export function buildDraftNoteCandidate(screeningItem, { defaultMyChampion = nul
     targetScope = 'matchup';
   } else if ((kind === 'champion_guide' || kind === 'matchup_guide') && myChampion) {
     targetScope = 'self';
-  } else if (myChampion && !enemyChampion) {
+  } else if (kind !== 'macro_general' && myChampion && !enemyChampion) {
     targetScope = 'self';
   }
 
@@ -152,8 +169,10 @@ export function buildGeminiExtractRequest(screeningItem, { defaultMyChampion = n
   if (!VIDEO_ID_RE.test(videoId)) {
     throw new Error(`Gemini 動画抽出には有効な11文字の YouTube videoId が必要です: ${videoId}`);
   }
-  const detected = extractMatchupFromText(video.title || '', { defaultMyChampion });
   const kind = screeningItem.scores?.contentKind?.choice || 'matchup_guide';
+  const detected = extractMatchupFromText(video.title || '', {
+    defaultMyChampion: kind === 'matchup_guide' ? defaultMyChampion : null,
+  });
 
   const contextLines = [
     video.title ? `動画タイトル: ${cleanLine(video.title, 180)}` : null,
@@ -243,8 +262,10 @@ export function sanitizeGeminiExtraction(raw, screeningItem, { defaultMyChampion
     throw new Error('Gemini 抽出結果がオブジェクトではありません');
   }
   const video = screeningItem.candidate || {};
-  const detected = extractMatchupFromText(video.title || '', { defaultMyChampion });
   const kind = screeningItem.scores?.contentKind?.choice || 'macro_general';
+  const detected = extractMatchupFromText(video.title || '', {
+    defaultMyChampion: kind === 'matchup_guide' ? defaultMyChampion : null,
+  });
 
   const myChampion = toCanonicalChampionName(raw.myChampion || detected.myChampion || '');
   const enemyChampion = toCanonicalChampionName(raw.enemyChampion || detected.enemyChampion || '');

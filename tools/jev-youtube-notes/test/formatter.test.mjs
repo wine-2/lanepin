@@ -163,6 +163,40 @@ test('buildGeminiExtractRequest passes YouTube URL via fileData and sanitizes ou
   assert.equal(draft.enemyChampion, 'Jayce');
 });
 
+test('buildDraftNoteCandidate attributes champion_guide to discussed champion even when --my-champion is set', () => {
+  const gwenGuideItem = {
+    videoId: 'gwenGuide01',
+    candidate: {
+      videoId: 'gwenGuide01',
+      url: 'https://www.youtube.com/watch?v=gwenGuide01',
+      title: 'グウェン完全ガイド：最新ビルドと立ち回り',
+      channelName: 'TopGuide',
+      publishedAt: '2026-12-07T09:00:00Z',
+      description: 'グウェンのQスタックとWの使い方を解説',
+      chapters: [],
+    },
+    scores: {
+      contentKind: { choice: 'champion_guide' },
+      memoValueScore: { score: 4.1 },
+    },
+  };
+
+  const draft = buildDraftNoteCandidate(gwenGuideItem, { defaultMyChampion: 'Renekton' });
+  assert.equal(draft.targetScope, 'self');
+  assert.equal(draft.myChampion, 'Gwen');
+  assert.equal(draft.enemyChampion, '');
+
+  // Still pairs --my-champion for matchup_guide mentioning a single enemy champion
+  const matchupItem = {
+    ...gwenGuideItem,
+    scores: { contentKind: { choice: 'matchup_guide' }, memoValueScore: { score: 4.2 } },
+  };
+  const matchupDraft = buildDraftNoteCandidate(matchupItem, { defaultMyChampion: 'Renekton' });
+  assert.equal(matchupDraft.targetScope, 'matchup');
+  assert.equal(matchupDraft.myChampion, 'Renekton');
+  assert.equal(matchupDraft.enemyChampion, 'Gwen');
+});
+
 test('runPipeline end-to-end works for dry-run and draft file output with LanePin JSON + Markdown', async () => {
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lanepin-e2e-'));
   try {

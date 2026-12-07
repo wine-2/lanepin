@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadGeminiApiKey, maskSecret } from './env.mjs';
@@ -357,15 +357,19 @@ export async function runPipeline(
   await writeFile(mdPath, markdown, 'utf8');
   filesWritten.push(mdPath);
 
+  const candidatePackPath = path.join(outDir, 'lanepin-pack.json');
   let packPath = null;
   if (packResult.importable) {
     const validation = validateLanePinJsonPack(packResult.pack);
     if (!validation.valid) {
       throw new Error(`LanePin JSON パック検証に失敗しました: ${validation.errors.join('; ')}`);
     }
-    packPath = path.join(outDir, 'lanepin-pack.json');
+    packPath = candidatePackPath;
     await writeFile(packPath, `${JSON.stringify(packResult.pack, null, 2)}\n`, 'utf8');
     filesWritten.push(packPath);
+  } else {
+    // Remove any stale lanepin-pack.json left over from an earlier run in the same outDir.
+    await rm(candidatePackPath, { force: true });
   }
 
   return {

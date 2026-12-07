@@ -167,3 +167,53 @@ test('runPipeline --extract-with-gemini invokes Gemini generateContent and produ
     await rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('runPipeline removes stale lanepin-pack.json when a rerun produces no importable notes', async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lanepin-stale-pack-'));
+  try {
+    const candidatesFile = path.join(tmpDir, 'candidates.json');
+    const outDir = path.join(tmpDir, 'out');
+    await writeFile(
+      candidatesFile,
+      JSON.stringify([
+        {
+          videoId: 'macroVid001',
+          title: 'ウェーブ管理の基礎講座',
+          channelName: 'MacroChannel',
+          publishedAt: '2026-12-07T09:00:00Z',
+        },
+      ]),
+      'utf8',
+    );
+
+    const k0 = questionKeysForIndex(0);
+    const mockFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        answers: {
+          [k0.isLanepinUsable]: { noul: 0.9 },
+          [k0.contentKind]: { choice: 'macro_general' },
+          [k0.isRecentMeta]: { noul: 0.95 },
+          [k0.memoValueScore]: { score: 3.0 },
+        },
+        usage: { total_input_tokens: 200, total_output_tokens: 0, total_tokens: 200 },
+      }),
+    });
+
+    // Seed a stale lanepin-pack.json in outDir before rerunning
+    const { mkdir } = await import('node:fs/promises');
+    const { existsSync } = await import('node:fs');
+    await mkdir(outDir, { recursive: true });
+    const stalePackPath = path.join(outDir, 'lanepin-pack.json');
+    await writeFile(stalePackPath, '{"stale":true}\n', 'utf8');
+    assert.equal(existsSync(stalePackPath), true);
+
+    const opts = parseCliArgs([`--candidates-file=${candidatesFile}`, `--out-dir=${outDir}`]);
+    const res = await runPipeline(opts, { apiKey: 'test-key', fetchImpl: mockFetch });
+    assert.equal(res.packImportable, false);
+    assert.equal(existsSync(stalePackPath), false);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
