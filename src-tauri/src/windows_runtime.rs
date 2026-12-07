@@ -35,7 +35,7 @@ pub fn package_local_data_dir() -> windows::core::Result<Option<PathBuf>> {
         return Ok(None);
     }
     if status != ERROR_INSUFFICIENT_BUFFER {
-        status.to_hresult().ok()?;
+        status.ok()?;
     }
 
     // LocalState is owned by Windows and removed with the package.
