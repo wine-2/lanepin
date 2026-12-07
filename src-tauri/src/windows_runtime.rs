@@ -5,6 +5,7 @@ use windows::Storage::ApplicationData;
 use windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_SINGLETHREADED};
 use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
 pub fn webview2_available() -> bool {
@@ -38,7 +39,13 @@ pub fn package_local_data_dir() -> windows::core::Result<Option<PathBuf>> {
         status.ok()?;
     }
 
+    // Use an STA for the WinRT lookup on the future WebView2 UI thread.
     // LocalState is owned by Windows and removed with the package.
-    let path = ApplicationData::Current()?.LocalFolder()?.Path()?;
-    Ok(Some(PathBuf::from(path.to_os_string())))
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let path = ApplicationData::Current()
+        .and_then(|data| data.LocalFolder())
+        .and_then(|folder| folder.Path())
+        .map(|path| Some(PathBuf::from(path.to_os_string())));
+    unsafe { RoUninitialize() };
+    path
 }
