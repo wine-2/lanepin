@@ -158,7 +158,7 @@ fn default_cycle_scope_shortcut() -> String {
 }
 
 fn default_enable_champ_select_detection() -> bool {
-    true
+    false
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -638,7 +638,7 @@ mod tests {
         assert_eq!(parsed.settings.overlay_layout, "compact_stack");
         assert_eq!(parsed.settings.font_size, 13);
         assert_eq!(parsed.settings.cycle_scope_shortcut, "F8");
-        assert!(parsed.settings.enable_champ_select_detection);
+        assert!(!parsed.settings.enable_champ_select_detection);
         assert_eq!(parsed.settings.language, None);
     }
 }

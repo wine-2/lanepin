@@ -43,7 +43,7 @@ describe('overlay 3 presets logic', () => {
       lockShortcut: 'F7',
       cycleScopeShortcut: 'F8',
       language: 'ja' as const,
-      enableChampSelectDetection: false,
+      enableChampSelectDetection: true,
     };
 
     const minimal = applyPresetToSettings(customCurrent, 'minimal');
@@ -61,7 +61,7 @@ describe('overlay 3 presets logic', () => {
     expect(minimal.lockShortcut).toBe('F7');
     expect(minimal.cycleScopeShortcut).toBe('F8');
     expect(minimal.language).toBe('ja');
-    expect(minimal.enableChampSelectDetection).toBe(false);
+    expect(minimal.enableChampSelectDetection).toBe(true);
 
     const study = applyPresetToSettings(minimal, 'study');
     expect(study.preset).toBe('study');

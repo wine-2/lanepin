@@ -1841,7 +1841,7 @@ export function MainWindow() {
               <label className="toggle-row">
                 <input
                   type="checkbox"
-                  checked={settingsDraft.enableChampSelectDetection ?? true}
+                  checked={settingsDraft.enableChampSelectDetection ?? false}
                   onChange={(e) => void handleToggleChampSelect(e.target.checked)}
                 />
                 <span className="toggle-copy">

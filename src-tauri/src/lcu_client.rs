@@ -1,6 +1,7 @@
 use crate::champion_ids::champion_name_from_id;
 use crate::models::{deserialize_null_default, GameStatus, MatchState, PlayerInfo};
 use serde::Deserialize;
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -34,13 +35,25 @@ pub struct LcuTeamMember {
     pub assigned_position: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct LcuLockfile {
     pub process_name: String,
     pub pid: u32,
     pub port: u16,
     pub password: String,
     pub protocol: String,
+}
+
+impl fmt::Debug for LcuLockfile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LcuLockfile")
+            .field("process_name", &self.process_name)
+            .field("pid", &self.pid)
+            .field("port", &self.port)
+            .field("password", &"<redacted>")
+            .field("protocol", &self.protocol)
+            .finish()
+    }
 }
 
 #[derive(Debug)]
@@ -297,6 +310,10 @@ mod tests {
         assert_eq!(valid.port, 54321);
         assert_eq!(valid.password, "secret-pass_123");
         assert_eq!(valid.protocol, "https");
+
+        let debug_repr = format!("{:?}", valid);
+        assert!(debug_repr.contains("<redacted>"));
+        assert!(!debug_repr.contains("secret-pass_123"));
 
         assert!(parse_lockfile_content("").is_none());
         assert!(parse_lockfile_content("LeagueClient:123:0:pass:https").is_none());

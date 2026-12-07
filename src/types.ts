@@ -178,7 +178,7 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   overlayLayout: 'compact_stack',
   fontSize: 13,
   cycleScopeShortcut: 'F8',
-  enableChampSelectDetection: true,
+  enableChampSelectDetection: false,
 };
 
 export const DEFAULT_APP_DATA: AppData = {

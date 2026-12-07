@@ -980,7 +980,7 @@ pub fn run() {
                             .store
                             .lock()
                             .map(|s| s.data().settings.enable_champ_select_detection)
-                            .unwrap_or(true);
+                            .unwrap_or(false);
                         let Ok(mut tracker) = app_state.tracker.lock() else {
                             continue;
                         };

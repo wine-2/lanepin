@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(store.data().settings.peek_shortcut, "F6");
         assert_eq!(store.data().settings.lock_shortcut, "F7");
         assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
-        assert!(store.data().settings.enable_champ_select_detection);
+        assert!(!store.data().settings.enable_champ_select_detection);
         assert_eq!(store.data().settings.opacity, 0.9);
         assert_eq!(store.data().settings.x, 40);
 
@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(store.data().settings.peek_shortcut, "F6");
         assert_eq!(store.data().settings.lock_shortcut, "F7");
         assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
-        assert!(store.data().settings.enable_champ_select_detection);
+        assert!(!store.data().settings.enable_champ_select_detection);
     }
 
     #[test]

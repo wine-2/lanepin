@@ -7,13 +7,13 @@ import {
 } from '../types';
 
 describe('v0.3.0 version, settings defaults, and MatchState types', () => {
-  it('uses v0.3.0 defaults with F6/F7/F8 shortcuts and champ_select enabled', () => {
+  it('uses v0.3.0 defaults with F6/F7/F8 shortcuts and champ_select opt-in false', () => {
     expect(APP_VERSION).toBe('0.3.0');
     expect(DEFAULT_OVERLAY_SETTINGS.peekShortcut).toBe('F6');
     expect(DEFAULT_OVERLAY_SETTINGS.lockShortcut).toBe('F7');
     expect(DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut).toBe('F8');
     expect(DEFAULT_OVERLAY_SETTINGS.fontSize).toBe(13);
-    expect(DEFAULT_OVERLAY_SETTINGS.enableChampSelectDetection).toBe(true);
+    expect(DEFAULT_OVERLAY_SETTINGS.enableChampSelectDetection).toBe(false);
     expect(DEFAULT_OVERLAY_SETTINGS.onboardingDismissed).toBe(true);
   });
 
