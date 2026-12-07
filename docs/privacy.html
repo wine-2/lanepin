@@ -36,7 +36,7 @@
   <ul>
     <li>No account, email address, Riot ID, password, or any other sign-in information.</li>
     <li>No names, contact details, payment details, or device identifiers.</li>
-    <li>No usage analytics, telemetry, crash-report uploads, or advertising IDs. (A local error log may be kept on your PC — see Section 4.)</li>
+    <li>No usage analytics, telemetry, crash-report uploads, or advertising IDs. (A local diagnostic log is kept on your PC — see Section 4.)</li>
     <li>No cookies or tracking technologies in the App. This website also uses no cookies, analytics, or third-party trackers (the language toggle only stores your choice in your own browser's local storage).</li>
   </ul>
 
@@ -47,15 +47,15 @@
   <h3>3.2 League Client champion select (optional)</h3>
   <p>Only when the optional pick-screen feature is turned on in Settings, the App reads the local League Client's champion select session at <code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code> (read-only GET; the port and local access key are read from the client's own lockfile on your PC). From that response the App uses only:</p>
   <ul>
-    <li>your own champion ID (hovered or locked in) and your assigned position; and</li>
-    <li>the champion IDs of enemy champions that have already been picked and are shown on your pick screen (enemy hovers are not used).</li>
+    <li>your own champion ID (<code>championId</code>, hovered or locked in) and your assigned position (<code>assignedPosition</code>); and</li>
+    <li>the champion ID (<code>championId</code>) and assigned position (<code>assignedPosition</code>) of enemy champions that have already been picked and are shown on your pick screen. The enemy position is used only to find your lane opponent, and enemy hovers are not used.</li>
   </ul>
-  <p>All other fields in the response, including summoner names, Riot IDs, PUUIDs, account IDs and any other identifier of you or other players, are discarded right after the response is read. The App does <strong>not</strong> display, save, log, or send them, and does not use them for any purpose. The local access key is used only for this request; the App does not write it to its data files or send it anywhere. If you turn the feature off, the App does not contact the League Client at all. If the League Client is not available, the App simply waits for the game and uses the Live Client Data API only.</p>
+  <p>All other fields in the response, including summoner names, Riot IDs, PUUIDs, account IDs and any other identifier of you or other players, are discarded right after the response is read. The App does <strong>not</strong> display, save, log, or send them, and does not use them for any purpose. The local access key is used only for this request; the App does not write it to its data files or to <code>lanepin.log</code>, and does not send it anywhere. If you turn the feature off, the App does not contact the League Client at all. If the League Client is not available, the App simply waits for the game and uses the Live Client Data API only.</p>
   <p>The App does not read game memory, inject code, hook DirectX or any graphics API, or modify game files.</p>
 
   <h2>4. Data you create (stored on your PC only)</h2>
   <p>Your personal matchup &amp; champion notes (matchup notes, your-champion notes, and opposing-champion notes), post-game one-line notes, settings and presets, and the list of sheet URLs you added are saved as local files (JSON) in the App's data folder on your PC (<code>%APPDATA%\com.lanepin.app</code>). They are never uploaded. You can view, back up, or delete them at any time by opening or deleting that folder.</p>
-  <p>If the App encounters a crash or error, a short technical log (error messages and stack traces used for troubleshooting; it is not designed to collect your notes or personal data) is written to <code>%APPDATA%\com.lanepin.app\lanepin.log</code> on your PC. This log stays on your PC, is automatically size-capped, and is never sent to us or anyone else. You may delete it at any time.</p>
+  <p>The App keeps a local diagnostic log at <code>%APPDATA%\com.lanepin.app\lanepin.log</code> on your PC. It records crash and error details plus operational events such as app startup, hotkey registration status, window operations, and API state changes (including <code>MATCH</code> lines that contain the resolved champion names). It does not record your notes, personal information, summoner names, Riot IDs, PUUIDs or other player identifiers, or the League Client lockfile credentials. The log stays on your PC, is automatically size-capped, and is never sent to us or anyone else. You may delete it at any time.</p>
 
   <h2>5. Public Google Sheet / JSON pack reader</h2>
   <p>The only network requests the App makes to the internet happen when <strong>you explicitly enter a URL</strong> of a public Google Sheet (published as CSV) or a JSON pack, and when you ask the App to refresh it. In that case:</p>
@@ -93,7 +93,7 @@
     <ul>
       <li>アカウント、メールアドレス、Riot ID、パスワード等のサインイン情報</li>
       <li>氏名、連絡先、支払い情報、端末識別子</li>
-      <li>利用状況の解析、テレメトリ、クラッシュレポートの送信、広告ID（PC内のみのエラーログについては第4章を参照）</li>
+      <li>利用状況の解析、テレメトリ、クラッシュレポートの送信、広告ID（PC内のみの診断ログについては第4章を参照）</li>
       <li>本アプリ内のCookieや追跡技術。本Webサイトも Cookie・解析ツール・第三者トラッカーを使用しません（言語切替の選択のみブラウザのローカルストレージに保存します）。</li>
     </ul>
 
@@ -104,15 +104,15 @@
     <h3>3.2 League Client のチャンピオン選択（任意）</h3>
     <p>設定で任意のピック画面機能をオンにしている場合に限り、PC内の League Client が提供するチャンピオン選択情報（<code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>）を読み取り専用の GET で参照します（ポート番号とローカル用のアクセスキーは、PC内にあるクライアント自身の lockfile から読み取ります）。この応答のうち本アプリが使うのは次の項目だけです。</p>
     <ul>
-      <li>あなた自身の選択中または確定済みのチャンピオンID、およびあなたに割り当てられたポジション</li>
-      <li>相手チームで選択済みとしてピック画面に表示されているチャンピオンID（相手のホバー中の情報は使いません）</li>
+      <li>あなた自身の選択中または確定済みのチャンピオンID（<code>championId</code>）、およびあなたに割り当てられたポジション（<code>assignedPosition</code>）</li>
+      <li>相手チームで選択済みとしてピック画面に表示されているチャンピオンID（<code>championId</code>）と割り当てポジション（<code>assignedPosition</code>）。相手のポジションは対面の判定にのみ使い、相手のホバー中の情報は使いません</li>
     </ul>
-    <p>応答に含まれるそれ以外のフィールド（サモナー名、Riot ID、PUUID、アカウントIDなど、あなたや他のプレイヤーの識別子を含む）は、読み取った直後に破棄します。これらを表示・保存・ログ出力・外部送信することはなく、いかなる目的にも使用しません。ローカル用のアクセスキーはこの参照にのみ使い、本アプリのデータファイルへの保存や外部への送信は行いません。この機能をオフにすると、本アプリは League Client に一切接続しません。League Client を利用できない場合は、試合開始を待って Live Client Data API だけで動作します。</p>
+    <p>応答に含まれるそれ以外のフィールド（サモナー名、Riot ID、PUUID、アカウントIDなど、あなたや他のプレイヤーの識別子を含む）は、読み取った直後に破棄します。これらを表示・保存・ログ出力・外部送信することはなく、いかなる目的にも使用しません。ローカル用のアクセスキーはこの参照にのみ使い、本アプリのデータファイルや <code>lanepin.log</code> への書き込み、外部への送信は行いません。この機能をオフにすると、本アプリは League Client に一切接続しません。League Client を利用できない場合は、試合開始を待って Live Client Data API だけで動作します。</p>
     <p>メモリ読み取り、コード注入、DirectX などのグラフィックAPIへのフック、ゲームファイルの改変は行いません。</p>
 
     <h2>4. あなたが作成するデータ（PC内のみに保存）</h2>
     <p>個人の対面メモ・チャンピオンメモ（対面メモ、自分チャンプ共通メモ、敵対策共通メモ）、試合後の1行メモ、設定・プリセット、追加したシートURLの一覧は、PC内の本アプリ用データフォルダ（<code>%APPDATA%\com.lanepin.app</code>）にローカルファイル（JSON）として保存され、アップロードされません。データフォルダを開く・削除することで、いつでも閲覧・バックアップ・削除できます。</p>
-    <p>クラッシュやエラーが発生した場合、不具合調査用の短い技術ログ（エラー内容・スタックトレース。メモや個人情報の収集を目的としたものではありません）をPC内の <code>%APPDATA%\com.lanepin.app\lanepin.log</code> に記録します。このログはPC内にのみ保存され（サイズ上限あり）、開発者を含む外部へ送信されることはありません。いつでも削除できます。</p>
+    <p>本アプリはPC内の <code>%APPDATA%\com.lanepin.app\lanepin.log</code> にローカルの診断ログを記録します。記録するのは、クラッシュやエラーの情報に加え、起動、ショートカットの登録状態、ウィンドウ操作、APIの状態遷移（解決済みのチャンピオン名を含む <code>MATCH</code> 行）などの動作記録です。メモ、個人情報、サモナー名・Riot ID・PUUID などのプレイヤー識別子、League Client の lockfile の認証情報は記録しません。このログはPC内にのみ保存され（サイズ上限あり）、開発者を含む外部へ送信されることはありません。いつでも削除できます。</p>
 
     <h2>5. 公開 Google Sheet ／ JSONパック リーダー</h2>
     <p>本アプリがインターネットへ通信するのは、<strong>あなたが明示的に</strong>公開Google Sheet（CSV公開）またはJSONパックのURLを入力したとき、およびその更新を指示したときだけです。</p>

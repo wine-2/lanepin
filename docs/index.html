@@ -177,8 +177,8 @@
         </div>
         <div class="item">
           <h3><span data-lang-show="en">On the pick screen (optional)</span><span data-lang-show="ja">ピック画面（任意）</span></h3>
-          <p data-lang-show="en">When enabled, LanePin sends a read-only request for the champion select session to the League Client on your PC. From the response it extracts only your <code>championId</code> and <code>assignedPosition</code>, and the <code>championId</code> of enemy champions already picked and shown on screen. All other fields, including names, Riot IDs and PUUIDs, are discarded: they are not displayed, saved, logged, or sent anywhere.</p>
-          <p data-lang-show="ja">有効にしたときだけ、PC内の League Client にチャンピオン選択の情報を読み取り専用で問い合わせます。応答から取り出すのは、自分の <code>championId</code> と <code>assignedPosition</code>、および相手チームで選択済みとして画面に表示されている <code>championId</code> だけです。名前・Riot ID・PUUID など、それ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信のいずれも行いません。</p>
+          <p data-lang-show="en">When enabled, LanePin sends a read-only request for the champion select session to the League Client on your PC. From the response it extracts only your own <code>championId</code> (hovered or locked in) and <code>assignedPosition</code>, and the <code>championId</code> and <code>assignedPosition</code> of enemy champions that have already been picked and are shown on your pick screen. The enemy <code>assignedPosition</code> is used only to find your lane opponent. All other fields, including names, Riot IDs and PUUIDs, are discarded: they are not displayed, saved, logged, or sent anywhere.</p>
+          <p data-lang-show="ja">有効にしたときだけ、PC内の League Client にチャンピオン選択の情報を読み取り専用で問い合わせます。応答から取り出すのは、あなた自身の選択中または確定済みの <code>championId</code> と <code>assignedPosition</code>、および相手チームで選択済みとしてピック画面に表示されている <code>championId</code> と <code>assignedPosition</code> だけです。相手の <code>assignedPosition</code> は対面の判定にのみ使います。名前・Riot ID・PUUID など、それ以外のフィールドは破棄し、表示・保存・ログ出力・外部送信のいずれも行いません。</p>
         </div>
         <div class="item">
           <h3><span data-lang-show="en">Not used</span><span data-lang-show="ja">行わないこと</span></h3>
@@ -187,8 +187,8 @@
         </div>
         <div class="item">
           <h3><span data-lang-show="en">Your data</span><span data-lang-show="ja">データの保存先</span></h3>
-          <p data-lang-show="en">Notes, settings, and a small error log are saved in <code>%APPDATA%\com.lanepin.app</code>. Nothing is uploaded. Borderless window mode is recommended; a second monitor also works.</p>
-          <p data-lang-show="ja">メモ、設定、小さなエラーログは <code>%APPDATA%\com.lanepin.app</code> に保存され、外部には送信しません。ボーダーレス表示を推奨します。セカンドモニターにも表示できます。</p>
+          <p data-lang-show="en">Notes, settings, and a local diagnostic log (<code>lanepin.log</code>, no player identifiers) are saved in <code>%APPDATA%\com.lanepin.app</code>. Nothing is uploaded. Borderless window mode is recommended; a second monitor also works.</p>
+          <p data-lang-show="ja">メモ、設定、ローカルの診断ログ（<code>lanepin.log</code>。プレイヤー識別子は含みません）は <code>%APPDATA%\com.lanepin.app</code> に保存され、外部には送信しません。ボーダーレス表示を推奨します。セカンドモニターにも表示できます。</p>
         </div>
       </div>
     </div>

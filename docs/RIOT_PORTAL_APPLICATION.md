@@ -83,10 +83,10 @@ Everything LanePin shows is static text written by the player (or an author they
 - **Connection:** the port and local credentials are read from the League Client's own `lockfile` on the player's PC, as the client provides them for local tools. The credentials are used only for this request and are not stored in LanePin's data files or sent anywhere.
 - **Fields extracted from the response (nothing else):**
   - **Local player only:** the local player's own `championId` (hovered or locked in) and `assignedPosition`. Hover state is used only for the local player's own entry.
-  - **Enemy team:** the `championId` of enemy champions that have already been picked and are displayed on the player's pick screen. Enemy `championPickIntent` (hover) values are not used, and entries with no picked champion (`championId` 0) are ignored.
+  - **Enemy team:** the `championId` and `assignedPosition` of enemy champions that have already been picked and are displayed on the player's pick screen. The enemy `assignedPosition` is used only to match the lane opponent. Enemy `championPickIntent` (hover) values are not used, and entries with no picked champion (`championId` 0) are ignored.
 - **All other fields are discarded:** every other field in the response, including summoner names, Riot IDs, PUUIDs, summoner/account IDs and any other identifier, is dropped right after parsing. LanePin does not display, save, log, or send any of them, and does not use them for any purpose. LanePin does not look up match history or ranks and has no dodge or lobby-analysis feature.
 - **Fallback:** if the League Client is not running, the request fails, or the response format changes, LanePin stops using it silently (no error dialog, no retries that affect the client) and works from the Live Client Data API only once the game starts.
-- **Storage / transmission:** nothing read from the League Client is written to disk or sent off the device. It only selects which of the player's own notes to display.
+- **Storage / transmission:** player identifiers (names, Riot IDs, PUUIDs, etc.) and the lockfile password are never written to LanePin's data files or to `lanepin.log`, and nothing is sent off the device. The extracted values only select which of the player's own notes to display. The only League Client-derived information that may appear on disk is the resolved champion names and state transitions (`MATCH` lines) in the local diagnostic log `%APPDATA%\com.lanepin.app\lanepin.log`.
 
 ### Certificate handling for loopback endpoints
 
@@ -99,7 +99,7 @@ The game serves the Live Client Data API, and the League Client serves its local
 - **No automation.** LanePin performs no in-game or in-client input of any kind. Overlay editing is text typed by the player into LanePin's own window.
 - **No hidden-information features.** It does not track or display opponent summoner spell, item or ultimate timers, does not show any information that is not already visible to the player, and does not de-anonymize or look up other players.
 - **No in-game decision-making or real-time advice.** It shows only notes that the player (or an author they chose) wrote. There are no predictions, alerts, or recommendations in champion select or during play.
-- **No external transmission of game data.** Data read from `127.0.0.1` stays on the player's PC. There is no backend server. Crash/error details are written only to a local file (`%APPDATA%\com.lanepin.app\lanepin.log`) and never uploaded.
+- **No external transmission of game data.** Data read from `127.0.0.1` stays on the player's PC. There is no backend server. Crash/error details and operational events (startup, hotkey registration status, window operations, API state changes including `MATCH` lines with resolved champion names) are written only to a local diagnostic log (`%APPDATA%\com.lanepin.app\lanepin.log`), which contains no player identifiers or lockfile credentials and is never uploaded.
 - **No account, no personal data collection, no ads, no trackers.**
 - **Free to use.**
 - The Riot Games "Legal Jibber Jabber" disclaimer is displayed on every page of the website (footer), in the Terms of Service, and in the app's **About** section (Settings tab).
@@ -110,7 +110,7 @@ The game serves the Live Client Data API, and the League Client serves its local
 
 - Player-written matchup & champion notes (free text, 3 slots) shown in a small overlay, editable on the overlay by the player, plus a one-line post-game note.
 - In game: Live Client Data API on `127.0.0.1:2999`, read-only, local.
-- Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Extracts only the player's own `championId` / `assignedPosition` and already-picked, displayed enemy `championId`s (no enemy `championPickIntent`). All other fields, including names, Riot IDs and PUUIDs, are discarded without being displayed, saved, logged or sent. No dodge support. Silent fallback to the Live Client Data API.
+- Optional (v0.3.0, can be turned off): LCU `GET /lol-champ-select/v1/session`, read-only, local. Extracts only the player's own `championId` / `assignedPosition` and already-picked, displayed enemy `championId` / `assignedPosition` (no enemy `championPickIntent`). All other fields, including names, Riot IDs and PUUIDs, are discarded without being displayed, saved, logged or sent. No dodge support. Silent fallback to the Live Client Data API.
 - No Riot Web API, no memory reading, no DirectX hooks, no automation, no opponent cooldown tracking, no real-time advice, no ads.
 - Default hotkeys `F6` / `F7` / `F8`, customizable.
 - Free, no login, 100% local data.
