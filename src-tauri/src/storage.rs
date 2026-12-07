@@ -1,5 +1,6 @@
 use crate::models::{
     AppData, ChampionMemo, ImportedSheet, MatchupNote, OverlaySettings, QuickNoteEntry,
+    DEFAULT_CYCLE_SCOPE_SHORTCUT, DEFAULT_LOCK_SHORTCUT, DEFAULT_PEEK_SHORTCUT,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,6 +34,31 @@ pub fn now_iso_timestamp() -> String {
     format!("{}", secs)
 }
 
+/// Migrates untouched v0.1/v0.2 default shortcuts (`Alt+M` / `Alt+L` / `Alt+N`)
+/// to v0.3 conflict-free defaults (`F6` / `F7` / `F8`).
+/// Preserves any user-customized shortcut combination untouched.
+fn migrate_legacy_default_shortcuts(settings: &mut OverlaySettings, had_cycle_key: bool) -> bool {
+    let is_legacy_peek = settings.peek_shortcut.trim().eq_ignore_ascii_case("Alt+M");
+    let is_legacy_lock = settings.lock_shortcut.trim().eq_ignore_ascii_case("Alt+L");
+    let is_legacy_cycle = if had_cycle_key {
+        settings
+            .cycle_scope_shortcut
+            .trim()
+            .eq_ignore_ascii_case("Alt+N")
+    } else {
+        true
+    };
+
+    if is_legacy_peek && is_legacy_lock && is_legacy_cycle {
+        settings.peek_shortcut = DEFAULT_PEEK_SHORTCUT.to_string();
+        settings.lock_shortcut = DEFAULT_LOCK_SHORTCUT.to_string();
+        settings.cycle_scope_shortcut = DEFAULT_CYCLE_SCOPE_SHORTCUT.to_string();
+        true
+    } else {
+        false
+    }
+}
+
 pub struct LocalStore {
     file_path: PathBuf,
     data: AppData,
@@ -43,15 +69,32 @@ impl LocalStore {
         fs::create_dir_all(dir)
             .map_err(|e| format!("Failed to create app data directory {:?}: {}", dir, e))?;
         let file_path = dir.join(DATA_FILE_NAME);
+        let mut migrated = false;
         let data = if file_path.exists() {
             let raw = fs::read_to_string(&file_path)
                 .map_err(|e| format!("Failed to read local store: {}", e))?;
-            serde_json::from_str::<AppData>(&raw)
-                .map_err(|e| format!("Failed to parse local store JSON: {}", e))?
+            let had_cycle_key = serde_json::from_str::<serde_json::Value>(&raw)
+                .ok()
+                .and_then(|v| {
+                    v.get("settings")
+                        .and_then(|s| s.as_object())
+                        .map(|obj| obj.contains_key("cycleScopeShortcut"))
+                })
+                .unwrap_or(false);
+            let mut parsed = serde_json::from_str::<AppData>(&raw)
+                .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
+            if migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key) {
+                migrated = true;
+            }
+            parsed
         } else {
             AppData::default()
         };
-        Ok(Self { file_path, data })
+        let store = Self { file_path, data };
+        if migrated {
+            let _ = store.persist();
+        }
+        Ok(store)
     }
 
     pub fn data(&self) -> &AppData {
@@ -79,7 +122,10 @@ impl LocalStore {
 
     pub fn upsert_note(&mut self, mut note: MatchupNote) -> Result<AppData, String> {
         let key = make_matchup_key(&note.my_champion, &note.enemy_champion);
-        if key == "::" || normalize_champion_name(&note.my_champion).is_empty() || normalize_champion_name(&note.enemy_champion).is_empty() {
+        if key == "::"
+            || normalize_champion_name(&note.my_champion).is_empty()
+            || normalize_champion_name(&note.enemy_champion).is_empty()
+        {
             return Err("Both myChampion and enemyChampion are required".to_string());
         }
         note.updated_at = now_iso_timestamp();
@@ -246,7 +292,7 @@ impl LocalStore {
         settings.opacity = settings.opacity.clamp(0.3, 1.0);
         settings.width = settings.width.clamp(220, 900);
         settings.height = settings.height.clamp(120, 700);
-        settings.font_size = settings.font_size.clamp(11, 16);
+        settings.font_size = settings.font_size.clamp(11, 18);
         settings.preset = match settings.preset.trim() {
             "recommended" | "minimal" | "study" | "custom" => settings.preset.trim().to_string(),
             _ => "custom".to_string(),
@@ -308,7 +354,7 @@ mod tests {
                 .append_quick_note("Renekton", "Sett", "First post-game line")
                 .expect("quick 1");
             store
-                .append_quick_note("renekton", "sett", "W温存してシールド破壊！")
+                .append_quick_note("renekton", "sett", "W温存してシールド破壊")
                 .expect("quick 2");
         }
 
@@ -317,8 +363,7 @@ mod tests {
         let note = reloaded.data().notes.get(&key).expect("note exists");
         assert_eq!(note.lv1_3, "Lv1は無理せずLv3の強化Wでシールドを割る");
         assert_eq!(note.quick_notes.len(), 2);
-        // Newest quick note must be at index 0
-        assert_eq!(note.quick_notes[0].text, "W温存してシールド破壊！");
+        assert_eq!(note.quick_notes[0].text, "W温存してシールド破壊");
         assert_eq!(note.quick_notes[1].text, "First post-game line");
     }
 
@@ -338,7 +383,66 @@ mod tests {
     }
 
     #[test]
-    fn loads_legacy_settings_json_without_language_field() {
+    fn migrates_legacy_default_shortcuts_to_f6_f7_f8_and_persists() {
+        let dir = tempdir().expect("tempdir");
+        let v02_json = r#"{
+            "version": 2,
+            "notes": {},
+            "sheets": [],
+            "settings": {
+                "mode": "pin",
+                "opacity": 0.9,
+                "locked": true,
+                "x": 40,
+                "y": 140,
+                "width": 360,
+                "height": 260,
+                "peekShortcut": "Alt+M",
+                "lockShortcut": "Alt+L",
+                "cycleScopeShortcut": "Alt+N",
+                "peekDurationMs": 2500,
+                "onboardingDismissed": true
+            }
+        }"#;
+        fs::write(dir.path().join(DATA_FILE_NAME), v02_json).expect("write v0.2 json");
+
+        let store = LocalStore::open(dir.path()).expect("open v0.2 store");
+        assert_eq!(store.data().settings.peek_shortcut, "F6");
+        assert_eq!(store.data().settings.lock_shortcut, "F7");
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
+        assert!(!store.data().settings.enable_champ_select_detection);
+        assert_eq!(store.data().settings.opacity, 0.9);
+        assert_eq!(store.data().settings.x, 40);
+
+        let persisted = fs::read_to_string(dir.path().join(DATA_FILE_NAME)).expect("read");
+        assert!(persisted.contains("\"peekShortcut\": \"F6\""));
+        assert!(persisted.contains("\"lockShortcut\": \"F7\""));
+        assert!(persisted.contains("\"cycleScopeShortcut\": \"F8\""));
+    }
+
+    #[test]
+    fn preserves_user_customized_shortcuts_without_overwriting() {
+        let dir = tempdir().expect("tempdir");
+        let custom_json = r#"{
+            "version": 2,
+            "notes": {},
+            "sheets": [],
+            "settings": {
+                "peekShortcut": "Alt+P",
+                "lockShortcut": "Alt+L",
+                "cycleScopeShortcut": "Alt+N"
+            }
+        }"#;
+        fs::write(dir.path().join(DATA_FILE_NAME), custom_json).expect("write custom json");
+
+        let store = LocalStore::open(dir.path()).expect("open custom store");
+        assert_eq!(store.data().settings.peek_shortcut, "Alt+P");
+        assert_eq!(store.data().settings.lock_shortcut, "Alt+L");
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "Alt+N");
+    }
+
+    #[test]
+    fn loads_legacy_v01_settings_and_migrates_default_shortcuts() {
         let dir = tempdir().expect("tempdir");
         let legacy_json = r#"{
             "version": 1,
@@ -367,8 +471,11 @@ mod tests {
         assert!(store.data().settings.onboarding_dismissed);
         assert_eq!(store.data().settings.preset, "recommended");
         assert_eq!(store.data().settings.overlay_layout, "compact_stack");
-        assert_eq!(store.data().settings.font_size, 12);
-        assert_eq!(store.data().settings.cycle_scope_shortcut, "Alt+N");
+        assert_eq!(store.data().settings.font_size, 13);
+        assert_eq!(store.data().settings.peek_shortcut, "F6");
+        assert_eq!(store.data().settings.lock_shortcut, "F7");
+        assert_eq!(store.data().settings.cycle_scope_shortcut, "F8");
+        assert!(!store.data().settings.enable_champ_select_detection);
     }
 
     #[test]

@@ -47,16 +47,21 @@ export function OverlayWindow() {
   const draftRef = useRef<string>('');
   const isDirtyRef = useRef<boolean>(false);
   const scopeRef = useRef<MemoScope>('matchup');
-  const myChampRef = useRef<string>('Renekton');
-  const enemyChampRef = useRef<string>('Sett');
+  const myChampRef = useRef<string>('');
+  const enemyChampRef = useRef<string>('');
   const wasUnlockedRef = useRef<boolean>(false);
 
   const settings = data?.settings ?? DEFAULT_APP_DATA.settings;
   const lang = resolveLanguage(settings.language);
   const m = getMessages(lang);
 
-  const myChamp = matchState?.myChampion || 'Renekton';
-  const enemyChamp = matchState?.selectedEnemy || matchState?.matchedEnemy || 'Sett';
+  const isActiveMatch =
+    matchState.status === 'in_game' || matchState.status === 'champ_select';
+  const myChamp = isActiveMatch ? (matchState.myChampion ?? '') : '';
+  const enemyChamp = isActiveMatch
+    ? (matchState.selectedEnemy ?? matchState.matchedEnemy ?? '')
+    : '';
+  const hasMatchupPair = Boolean(myChamp || enemyChamp);
   const unlocked = !settings.locked;
 
   dataRef.current = data;
@@ -73,6 +78,10 @@ export function OverlayWindow() {
     const scope = scopeRef.current;
     const canonMy = toCanonicalChampionName(myChampRef.current) || myChampRef.current;
     const canonEnemy = toCanonicalChampionName(enemyChampRef.current) || enemyChampRef.current;
+
+    if (scope === 'matchup' && (!canonMy || !canonEnemy)) return dataRef.current;
+    if (scope === 'self' && !canonMy) return dataRef.current;
+    if (scope === 'enemy' && !canonEnemy) return dataRef.current;
 
     setSaving(true);
     try {
@@ -123,41 +132,76 @@ export function OverlayWindow() {
 
   useEffect(() => {
     document.body.className = 'window-overlay';
+    let disposed = false;
     let unlistenData: (() => void) | undefined;
     let unlistenMatch: (() => void) | undefined;
     let unlistenCycle: (() => void) | undefined;
 
-    void (async () => {
+    const resyncState = async () => {
       try {
-        const [initialData, initialMatch] = await Promise.all([
+        const [latestData, latestMatch] = await Promise.all([
           api.getAppData(),
           api.getMatchState(),
         ]);
-        dataRef.current = initialData;
-        setData(initialData);
-        setMatchState(initialMatch);
+        if (!disposed) {
+          dataRef.current = latestData;
+          setData(latestData);
+          setMatchState(latestMatch);
+        }
       } catch {
         // fallback defaults
       }
+    };
+
+    void (async () => {
+      // Register listeners BEFORE fetching initial state so startup transitions are never missed.
       unlistenData = await api.listenDataUpdated((updated) => {
-        dataRef.current = updated;
-        setData(updated);
+        if (!disposed) {
+          dataRef.current = updated;
+          setData(updated);
+        }
       });
-      unlistenMatch = await api.listenMatchState(setMatchState);
+      unlistenMatch = await api.listenMatchState((updated) => {
+        if (!disposed) {
+          setMatchState(updated);
+        }
+      });
       unlistenCycle = await api.listenCycleScope(() => {
         void (async () => {
           if (isDirtyRef.current) {
             await flushSaveDraft();
           }
-          setActiveScope((prev) => nextMemoScope(prev));
+          if (!disposed) {
+            setActiveScope((prev) => nextMemoScope(prev));
+          }
         })();
       });
+
+      await resyncState();
     })();
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void resyncState();
+      }
+    };
+    const onWindowFocus = () => {
+      void resyncState();
+      if (!dataRef.current.settings.locked) {
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onWindowFocus);
+
     return () => {
+      disposed = true;
       unlistenData?.();
       unlistenMatch?.();
       unlistenCycle?.();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onWindowFocus);
     };
   }, []);
 
@@ -165,7 +209,7 @@ export function OverlayWindow() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Auto-save whenever overlay transitions from unlocked -> locked (e.g. Alt+L global shortcut)
+  // Auto-save whenever overlay transitions from unlocked -> locked
   useEffect(() => {
     if (wasUnlockedRef.current && !unlocked) {
       void flushSaveDraft();
@@ -176,19 +220,27 @@ export function OverlayWindow() {
   // Load draft text when entering unlocked mode or switching scope/champion
   useEffect(() => {
     if (!unlocked) return;
-    const text = readScopeText(dataRef.current, activeScope, myChamp, enemyChamp, lang);
+    const text = hasMatchupPair
+      ? readScopeText(dataRef.current, activeScope, myChamp, enemyChamp, lang)
+      : '';
     draftRef.current = text;
     isDirtyRef.current = false;
     setDraftText(text);
+    const frame = window.requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
     const timer = window.setTimeout(() => {
       textareaRef.current?.focus();
-    }, 35);
-    return () => window.clearTimeout(timer);
-  }, [unlocked, activeScope, myChamp, enemyChamp, lang]);
+    }, 45);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [unlocked, activeScope, myChamp, enemyChamp, lang, hasMatchupPair]);
 
-  const myLabel = formatChampionName(myChamp, lang, 'compact');
-  const enemyLabel = formatChampionName(enemyChamp, lang, 'compact');
-  const enemies = Array.isArray(matchState?.enemies) ? matchState.enemies : [];
+  const myLabel = myChamp ? formatChampionName(myChamp, lang, 'compact') : '';
+  const enemyLabel = enemyChamp ? formatChampionName(enemyChamp, lang, 'compact') : '';
+  const enemies = isActiveMatch && Array.isArray(matchState?.enemies) ? matchState.enemies : [];
 
   const resolved = resolveMatchupDisplay(data, myChamp, enemyChamp);
   const personalNote = resolved.personalNote;
@@ -199,10 +251,10 @@ export function OverlayWindow() {
   const enemyBody = (resolved.enemyNote?.body ?? '').trim();
 
   const opacity = Math.min(1, Math.max(0.3, settings.opacity ?? 0.88));
-  const fontSize = Math.min(16, Math.max(11, settings.fontSize ?? 12));
+  const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = settings.overlayLayout ?? 'compact_stack';
-  const lockShortcut = settings.lockShortcut || 'Alt+L';
-  const cycleShortcut = settings.cycleScopeShortcut || 'Alt+N';
+  const lockShortcut = settings.lockShortcut || 'F7';
+  const cycleShortcut = settings.cycleScopeShortcut || 'F8';
 
   async function handleSaveAndLock() {
     await flushSaveDraft();
@@ -254,7 +306,7 @@ export function OverlayWindow() {
     }
     return (
       <div className="overlay-section">
-        {firstQuickText && <div className="overlay-quick">★ {firstQuickText}</div>}
+        {firstQuickText && <div className="overlay-quick">{firstQuickText}</div>}
         {matchupBody && <div className="overlay-body-text">{matchupBody}</div>}
       </div>
     );
@@ -271,8 +323,8 @@ export function OverlayWindow() {
     }
     return (
       <div className="overlay-section">
-        {showLabel && (
-          <div className="overlay-slot-heading overlay-slot-self">
+        {showLabel && myLabel && (
+          <div className="overlay-slot-heading">
             {fmt(m.overlaySectionSelf, { champ: myLabel })}
           </div>
         )}
@@ -292,8 +344,8 @@ export function OverlayWindow() {
     }
     return (
       <div className="overlay-section">
-        {showLabel && (
-          <div className="overlay-slot-heading overlay-slot-enemy">
+        {showLabel && enemyLabel && (
+          <div className="overlay-slot-heading">
             {fmt(m.overlaySectionEnemy, { champ: enemyLabel })}
           </div>
         )}
@@ -310,8 +362,8 @@ export function OverlayWindow() {
           <div key={`${ref.sheetId}-${ref.entry.enemyChampion}`} className="overlay-ref">
             <div className="overlay-ref-head">
               {m.overlayRefPrefix} {ref.author || ref.sheetName}
-              {ref.patch ? ` · ${fmt(m.sheetMetaPatch, { patch: ref.patch })}` : ''}
-              {ref.entry.difficulty ? ` · ${ref.entry.difficulty}` : ''}
+              {ref.patch ? ` / ${fmt(m.sheetMetaPatch, { patch: ref.patch })}` : ''}
+              {ref.entry.difficulty ? ` / ${ref.entry.difficulty}` : ''}
             </div>
             <div className="overlay-ref-body">{ref.entry.notes}</div>
           </div>
@@ -322,63 +374,106 @@ export function OverlayWindow() {
 
   const hasMatchupContent = Boolean(firstQuickText || matchupBody);
   const hasAnyAllStack =
-    hasMatchupContent || Boolean(selfBody) || Boolean(enemyBody) || resolved.sheetReferences.length > 0;
+    hasMatchupContent ||
+    Boolean(selfBody) ||
+    Boolean(enemyBody) ||
+    resolved.sheetReferences.length > 0;
+
+  const headerTitle =
+    myLabel && enemyLabel
+      ? `${myLabel} vs ${enemyLabel}`
+      : myLabel
+        ? myLabel
+        : enemyLabel
+          ? `vs ${enemyLabel}`
+          : 'LanePin';
+
+  const canEditCurrentScope =
+    (activeScope === 'matchup' && Boolean(myChamp && enemyChamp)) ||
+    (activeScope === 'self' && Boolean(myChamp)) ||
+    (activeScope === 'enemy' && Boolean(enemyChamp));
 
   return (
     <div
       className={`overlay-root ${unlocked ? 'unlocked' : 'locked'}`}
       style={
         {
-          backgroundColor: `rgba(12, 15, 20, ${opacity})`,
+          backgroundColor: `rgba(24, 25, 28, ${opacity})`,
           '--overlay-font-size': `${fontSize}px`,
         } as React.CSSProperties
       }
     >
-      {/* Unlocked Drag & Instruction Strip */}
-      {unlocked && (
-        <div className="overlay-unlock-bar" data-tauri-drag-region>
-          <span className="overlay-unlock-hint" data-tauri-drag-region>
-            {fmt(m.overlayDragHint, { shortcut: lockShortcut })}
-          </span>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={saving}
-            onClick={() => void handleSaveAndLock()}
-          >
-            {m.overlayBtnLock}
-          </button>
-        </div>
-      )}
-
-      {/* Matchup Header */}
-      <div className="overlay-header" data-tauri-drag-region={unlocked ? '' : undefined}>
-        <div className="overlay-matchup" data-tauri-drag-region={unlocked ? '' : undefined}>
-          {myLabel} <span>vs</span> {enemyLabel}
-        </div>
-        <div className="row" style={{ gap: 4, flexShrink: 0 }}>
-          {matchState.isDemo && <span className="badge badge-cyan">{m.overlayBadgeDemo}</span>}
-          <span className="badge badge-gold">
-            {settings.mode === 'pin' ? m.overlayModePin : m.overlayModePeek}
-          </span>
-        </div>
-      </div>
-
-      {/* UNLOCKED MODE: Lane Swap + 3-Tab Scope Bar + Inline Sticky-Note Editor */}
       {unlocked ? (
-        <div className="overlay-edit-wrap">
-          {enemies.length > 0 && (
-            <div className="enemy-pills overlay-enemy-pills">
+        /* UNLOCKED MODE: Single compact toolbar + optional enemy selector + wide textarea */
+        <div className="overlay-edit-shell">
+          <div className="overlay-edit-bar" data-tauri-drag-region>
+            <span className="overlay-edit-title" data-tauri-drag-region>
+              {m.overlayEditBarTitle}
+            </span>
+
+            <div className="overlay-scope-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeScope === 'matchup'}
+                className={`overlay-scope-tab ${activeScope === 'matchup' ? 'active' : ''}`}
+                onClick={() => void handleSwitchScope('matchup')}
+              >
+                {m.overlayScopeMatchupShort}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeScope === 'self'}
+                className={`overlay-scope-tab ${activeScope === 'self' ? 'active' : ''}`}
+                onClick={() => void handleSwitchScope('self')}
+              >
+                {m.overlayScopeSelfShort}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeScope === 'enemy'}
+                className={`overlay-scope-tab ${activeScope === 'enemy' ? 'active' : ''}`}
+                onClick={() => void handleSwitchScope('enemy')}
+              >
+                {m.overlayScopeEnemyShort}
+              </button>
+            </div>
+
+            <div className="overlay-edit-actions">
+              {activeScope === 'matchup' && canEditCurrentScope && (
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  onClick={handleInsertTemplate}
+                >
+                  {m.overlayTemplateShort}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                disabled={saving}
+                onClick={() => void handleSaveAndLock()}
+              >
+                {m.overlayBtnDone}
+              </button>
+            </div>
+          </div>
+
+          {enemies.length > 1 && (
+            <div className="overlay-enemy-strip">
               {enemies.map((e) => (
                 <button
                   key={e.championName}
                   type="button"
-                  className={`enemy-pill ${
-                    toCanonicalChampionName(e.championName) === toCanonicalChampionName(enemyChamp)
+                  className={`overlay-enemy-btn ${
+                    toCanonicalChampionName(e.championName) ===
+                    toCanonicalChampionName(enemyChamp)
                       ? 'selected'
                       : ''
                   }`}
-                  style={{ padding: '2px 7px', fontSize: 10.5 }}
                   onClick={() => void handleSwapEnemy(e.championName)}
                 >
                   {formatChampionName(e.championName, lang, 'compact')}
@@ -387,163 +482,135 @@ export function OverlayWindow() {
             </div>
           )}
 
-          <div className="overlay-scope-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeScope === 'matchup'}
-              className={`overlay-scope-tab ${activeScope === 'matchup' ? 'active' : ''}`}
-              onClick={() => void handleSwitchScope('matchup')}
-            >
-              {m.overlayScopeMatchupShort}
-              {hasMatchupContent && <span className="scope-dot" />}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeScope === 'self'}
-              className={`overlay-scope-tab ${activeScope === 'self' ? 'active' : ''}`}
-              onClick={() => void handleSwitchScope('self')}
-            >
-              {fmt(m.overlayScopeSelfShort, { champ: myLabel })}
-              {Boolean(selfBody) && <span className="scope-dot" />}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeScope === 'enemy'}
-              className={`overlay-scope-tab ${activeScope === 'enemy' ? 'active' : ''}`}
-              onClick={() => void handleSwitchScope('enemy')}
-            >
-              {fmt(m.overlayScopeEnemyShort, { champ: enemyLabel })}
-              {Boolean(enemyBody) && <span className="scope-dot" />}
-            </button>
-          </div>
-
-          <textarea
-            ref={textareaRef}
-            className="overlay-textarea"
-            value={draftText}
-            onChange={(e) => handleDraftChange(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void handleSaveAndLock();
-              }
-            }}
-            placeholder={fmt(m.overlayInlinePlaceholder, { shortcut: lockShortcut })}
-          />
-
-          <div className="overlay-edit-footer">
-            <div>
-              {activeScope === 'matchup' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleInsertTemplate}
-                >
-                  {m.btnInsertTemplate}
-                </button>
-              )}
+          {hasMatchupPair ? (
+            <textarea
+              ref={textareaRef}
+              className="overlay-textarea"
+              value={draftText}
+              disabled={!canEditCurrentScope}
+              onChange={(e) => handleDraftChange(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSaveAndLock();
+                }
+              }}
+              placeholder={m.overlayInlinePlaceholder}
+            />
+          ) : (
+            <div className="overlay-empty overlay-waiting-box" data-tauri-drag-region>
+              {m.overlayWaiting}
             </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={saving}
-              title={fmt(m.overlaySaveLockHint, { shortcut: lockShortcut })}
-              onClick={() => void handleSaveAndLock()}
-            >
-              {m.overlayBtnSaveLock} ({fmt(m.overlaySaveLockHint, { shortcut: lockShortcut })})
-            </button>
-          </div>
+          )}
         </div>
       ) : (
-        /* LOCKED MODE: Click-Through Read-Only Display Following Layout Preset */
-        <div className="overlay-locked-body">
-          {layout === 'matchup_only' && renderMatchupBlock(true)}
+        /* LOCKED MODE: Quiet 1-row header (champion + subtle key hint) + memo body only */
+        <>
+          <div className="overlay-header">
+            <div className="overlay-matchup">{headerTitle}</div>
+            <span className="overlay-key-hint">
+              {fmt(m.overlayEditKeyHint, { shortcut: lockShortcut })}
+            </span>
+          </div>
 
-          {layout === 'compact_stack' && (
-            <>
-              {hasMatchupContent ? (
-                renderMatchupBlock(false)
-              ) : !selfBody && resolved.sheetReferences.length > 0 ? (
-                renderSheetRefBlock()
-              ) : (
-                renderMatchupBlock(true)
-              )}
-              {selfBody && (
-                <>
-                  <div className="overlay-divider" />
-                  {renderSelfBlock(true, false)}
-                </>
-              )}
-            </>
-          )}
+          <div className="overlay-locked-body">
+            {!hasMatchupPair ? (
+              <div className="overlay-empty">{m.overlayWaiting}</div>
+            ) : (
+              <>
+                {layout === 'matchup_only' && renderMatchupBlock(true)}
 
-          {layout === 'all_stack' && (
-            <>
-              {!hasAnyAllStack ? (
-                <div className="overlay-empty">
-                  {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
-                </div>
-              ) : (
-                <>
-                  {hasMatchupContent && (
-                    <>
-                      <div className="overlay-slot-heading overlay-slot-matchup">
-                        {m.overlaySectionMatchup}
+                {layout === 'compact_stack' && (
+                  <>
+                    {hasMatchupContent ? (
+                      renderMatchupBlock(false)
+                    ) : !selfBody && resolved.sheetReferences.length > 0 ? (
+                      renderSheetRefBlock()
+                    ) : !selfBody ? (
+                      renderMatchupBlock(true)
+                    ) : null}
+                    {selfBody && (
+                      <>
+                        {hasMatchupContent && <div className="overlay-divider" />}
+                        {renderSelfBlock(true, false)}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {layout === 'all_stack' && (
+                  <>
+                    {!hasAnyAllStack ? (
+                      <div className="overlay-empty">
+                        {fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })}
                       </div>
-                      {renderMatchupBlock(false)}
-                    </>
-                  )}
-                  {selfBody && (
-                    <>
-                      {hasMatchupContent && <div className="overlay-divider" />}
-                      {renderSelfBlock(true, false)}
-                    </>
-                  )}
-                  {enemyBody && (
-                    <>
-                      {(hasMatchupContent || selfBody) && <div className="overlay-divider" />}
-                      {renderEnemyBlock(true, false)}
-                    </>
-                  )}
-                  {resolved.sheetReferences.length > 0 && (
-                    <>
-                      {(hasMatchupContent || selfBody || enemyBody) && (
-                        <div className="overlay-divider" />
-                      )}
-                      {renderSheetRefBlock()}
-                    </>
-                  )}
-                </>
-              )}
-            </>
-          )}
+                    ) : (
+                      <>
+                        {hasMatchupContent && (
+                          <>
+                            <div className="overlay-slot-heading">{m.overlaySectionMatchup}</div>
+                            {renderMatchupBlock(false)}
+                          </>
+                        )}
+                        {selfBody && (
+                          <>
+                            {hasMatchupContent && <div className="overlay-divider" />}
+                            {renderSelfBlock(true, false)}
+                          </>
+                        )}
+                        {enemyBody && (
+                          <>
+                            {(hasMatchupContent || selfBody) && (
+                              <div className="overlay-divider" />
+                            )}
+                            {renderEnemyBlock(true, false)}
+                          </>
+                        )}
+                        {resolved.sheetReferences.length > 0 && (
+                          <>
+                            {(hasMatchupContent || selfBody || enemyBody) && (
+                              <div className="overlay-divider" />
+                            )}
+                            {renderSheetRefBlock()}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
 
-          {layout === 'tabs' && (
-            <>
-              <div className="overlay-tabs-strip">
-                <span className={`overlay-tab-pill ${activeScope === 'matchup' ? 'active' : ''}`}>
-                  {m.scopeMatchup}
-                </span>
-                <span className={`overlay-tab-pill ${activeScope === 'self' ? 'active' : ''}`}>
-                  {m.scopeSelf}
-                </span>
-                <span className={`overlay-tab-pill ${activeScope === 'enemy' ? 'active' : ''}`}>
-                  {m.scopeEnemy}
-                </span>
-                <span className="overlay-cycle-hint">
-                  {fmt(m.overlayCycleHint, { shortcut: cycleShortcut })}
-                </span>
-              </div>
+                {layout === 'tabs' && (
+                  <>
+                    <div className="overlay-tabs-strip">
+                      <span
+                        className={`overlay-tab-item ${activeScope === 'matchup' ? 'active' : ''}`}
+                      >
+                        {m.overlayScopeMatchupShort}
+                      </span>
+                      <span
+                        className={`overlay-tab-item ${activeScope === 'self' ? 'active' : ''}`}
+                      >
+                        {m.overlayScopeSelfShort}
+                      </span>
+                      <span
+                        className={`overlay-tab-item ${activeScope === 'enemy' ? 'active' : ''}`}
+                      >
+                        {m.overlayScopeEnemyShort}
+                      </span>
+                      <span className="overlay-cycle-hint">
+                        {fmt(m.overlayCycleHint, { shortcut: cycleShortcut })}
+                      </span>
+                    </div>
 
-              {activeScope === 'matchup' && renderMatchupBlock(true)}
-              {activeScope === 'self' && renderSelfBlock(false, true)}
-              {activeScope === 'enemy' && renderEnemyBlock(false, true)}
-            </>
-          )}
-        </div>
+                    {activeScope === 'matchup' && renderMatchupBlock(true)}
+                    {activeScope === 'self' && renderSelfBlock(false, true)}
+                    {activeScope === 'enemy' && renderEnemyBlock(false, true)}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

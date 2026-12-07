@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import {
+  APP_VERSION,
+  DEFAULT_MATCH_STATE,
+  DEFAULT_OVERLAY_SETTINGS,
+  type MatchState,
+} from '../types';
+
+describe('v0.3.0 version, settings defaults, and MatchState types', () => {
+  it('uses v0.3.0 defaults with F6/F7/F8 shortcuts and champ_select opt-in false', () => {
+    expect(APP_VERSION).toBe('0.3.0');
+    expect(DEFAULT_OVERLAY_SETTINGS.peekShortcut).toBe('F6');
+    expect(DEFAULT_OVERLAY_SETTINGS.lockShortcut).toBe('F7');
+    expect(DEFAULT_OVERLAY_SETTINGS.cycleScopeShortcut).toBe('F8');
+    expect(DEFAULT_OVERLAY_SETTINGS.fontSize).toBe(13);
+    expect(DEFAULT_OVERLAY_SETTINGS.enableChampSelectDetection).toBe(false);
+    expect(DEFAULT_OVERLAY_SETTINGS.onboardingDismissed).toBe(true);
+  });
+
+  it('supports champ_select status on MatchState', () => {
+    const cs: MatchState = {
+      ...DEFAULT_MATCH_STATE,
+      status: 'champ_select',
+      myChampion: 'Renekton',
+      myPosition: 'TOP',
+      matchedEnemy: 'Sett',
+      selectedEnemy: 'Sett',
+      enemies: [
+        {
+          championName: 'Sett',
+          position: 'TOP',
+          summonerName: '',
+          team: 'ENEMY',
+          isActivePlayer: false,
+        },
+      ],
+    };
+    expect(cs.status).toBe('champ_select');
+    expect(cs.enemies[0].summonerName).toBe('');
+  });
+});
+
+describe('anti-AI native Windows 11 stylesheet rules', () => {
+  it('forbids 700/800 weights, gradients, backdrop-filter, 999px pills, and subpixel font sizes', async () => {
+    const fsModuleName = 'node:fs';
+    const fs = (await import(/* @vite-ignore */ fsModuleName)) as {
+      readFileSync: (path: URL, encoding: string) => string;
+    };
+    const stylesCss = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf-8');
+
+    expect(stylesCss.length).toBeGreaterThan(1000);
+    expect(stylesCss).not.toMatch(/font-weight:\s*(700|800)\b/);
+    expect(stylesCss).not.toMatch(/linear-gradient\s*\(/);
+    expect(stylesCss).not.toMatch(/backdrop-filter\s*:/);
+    expect(stylesCss).not.toMatch(/border-radius:\s*999px/);
+    expect(stylesCss).not.toMatch(/-webkit-font-smoothing\s*:/);
+    expect(stylesCss).not.toMatch(/font-size:\s*\d+\.5px/);
+    expect(stylesCss).toContain('Segoe UI Variable Text');
+    expect(stylesCss).toContain('tabular-nums');
+    expect(stylesCss).toContain('#18191c');
+    expect(stylesCss).toContain('#c8aa6e');
+  });
+});

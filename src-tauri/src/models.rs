@@ -1,11 +1,22 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
+
+/// Deserializes explicit JSON `null` values cleanly as `T::default()`
+/// (standard `#[serde(default)]` only handles missing keys, not explicit `null`).
+pub(crate) fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    T: Default + Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum GameStatus {
     #[default]
     Idle,
+    ChampSelect,
     InGame,
     PostGame,
 }
@@ -39,6 +50,22 @@ pub struct MatchEndedPayload {
     pub my_champion: String,
     pub enemy_champion: String,
     pub is_demo: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShortcutSlotStatus {
+    pub shortcut: String,
+    pub registered: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShortcutRegistrationStatus {
+    pub peek: ShortcutSlotStatus,
+    pub lock: ShortcutSlotStatus,
+    pub cycle_scope: ShortcutSlotStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -102,6 +129,10 @@ pub enum OverlayMode {
     Peek,
 }
 
+pub const DEFAULT_PEEK_SHORTCUT: &str = "F6";
+pub const DEFAULT_LOCK_SHORTCUT: &str = "F7";
+pub const DEFAULT_CYCLE_SCOPE_SHORTCUT: &str = "F8";
+
 fn default_preset() -> String {
     "recommended".to_string()
 }
@@ -111,11 +142,23 @@ fn default_overlay_layout() -> String {
 }
 
 fn default_font_size() -> u32 {
-    12
+    13
+}
+
+fn default_peek_shortcut() -> String {
+    DEFAULT_PEEK_SHORTCUT.to_string()
+}
+
+fn default_lock_shortcut() -> String {
+    DEFAULT_LOCK_SHORTCUT.to_string()
 }
 
 fn default_cycle_scope_shortcut() -> String {
-    "Alt+N".to_string()
+    DEFAULT_CYCLE_SCOPE_SHORTCUT.to_string()
+}
+
+fn default_enable_champ_select_detection() -> bool {
+    false
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,7 +171,9 @@ pub struct OverlaySettings {
     pub y: i32,
     pub width: u32,
     pub height: u32,
+    #[serde(default = "default_peek_shortcut")]
     pub peek_shortcut: String,
+    #[serde(default = "default_lock_shortcut")]
     pub lock_shortcut: String,
     pub peek_duration_ms: u64,
     pub onboarding_dismissed: bool,
@@ -142,6 +187,8 @@ pub struct OverlaySettings {
     pub font_size: u32,
     #[serde(default = "default_cycle_scope_shortcut")]
     pub cycle_scope_shortcut: String,
+    #[serde(default = "default_enable_champ_select_detection")]
+    pub enable_champ_select_detection: bool,
 }
 
 impl Default for OverlaySettings {
@@ -154,15 +201,16 @@ impl Default for OverlaySettings {
             y: 120,
             width: 360,
             height: 280,
-            peek_shortcut: "Alt+M".to_string(),
-            lock_shortcut: "Alt+L".to_string(),
+            peek_shortcut: default_peek_shortcut(),
+            lock_shortcut: default_lock_shortcut(),
             peek_duration_ms: 2500,
-            onboarding_dismissed: false,
+            onboarding_dismissed: true,
             language: None,
             preset: default_preset(),
             overlay_layout: default_overlay_layout(),
             font_size: default_font_size(),
             cycle_scope_shortcut: default_cycle_scope_shortcut(),
+            enable_champ_select_detection: default_enable_champ_select_detection(),
         }
     }
 }
@@ -183,7 +231,7 @@ pub struct AppData {
 impl Default for AppData {
     fn default() -> Self {
         Self {
-            version: 2,
+            version: 3,
             notes: HashMap::new(),
             self_notes: HashMap::new(),
             enemy_notes: HashMap::new(),
@@ -284,7 +332,6 @@ mod tests {
             serde_json::from_str(legacy_json).expect("deserialize legacy lv13");
         assert_eq!(legacy.lv1_3, "Legacy lv13 note content");
 
-        // Re-serializing legacy note upgrades the key to lv1_3
         let reserialized = serde_json::to_value(&legacy).expect("reserialize legacy");
         assert_eq!(
             reserialized.get("lv1_3").and_then(|v| v.as_str()),
@@ -292,7 +339,6 @@ mod tests {
         );
         assert!(reserialized.get("lv13").is_none());
 
-        // Missing lv1_3 defaults cleanly to empty string
         let missing_json = r#"{
             "myChampion": "Aatrox",
             "enemyChampion": "Darius"
@@ -346,7 +392,7 @@ mod tests {
         extra.insert("runes".to_string(), "PTA".to_string());
 
         let app_data = AppData {
-            version: 2,
+            version: 3,
             notes,
             self_notes,
             enemy_notes,
@@ -448,24 +494,25 @@ mod tests {
                 "overlayLayout",
                 "fontSize",
                 "cycleScopeShortcut",
+                "enableChampSelectDetection",
             ])
         );
 
         let match_state = MatchState {
-            status: GameStatus::InGame,
-            is_demo: true,
+            status: GameStatus::ChampSelect,
+            is_demo: false,
             my_champion: Some("Renekton".into()),
             my_position: Some("TOP".into()),
             enemies: vec![PlayerInfo {
                 champion_name: "Sett".into(),
                 position: "TOP".into(),
-                summoner_name: "EnemyTop".into(),
-                team: "CHAOS".into(),
+                summoner_name: String::new(),
+                team: "ENEMY".into(),
                 is_active_player: false,
             }],
             matched_enemy: Some("Sett".into()),
             selected_enemy: Some("Sett".into()),
-            game_time: 120.0,
+            game_time: 0.0,
         };
         let match_val = serde_json::to_value(&match_state).expect("serialize MatchState");
         assert_eq!(
@@ -492,6 +539,30 @@ mod tests {
             ])
         );
 
+        let shortcut_status = ShortcutRegistrationStatus {
+            peek: ShortcutSlotStatus {
+                shortcut: "F6".into(),
+                registered: true,
+                error: None,
+            },
+            lock: ShortcutSlotStatus {
+                shortcut: "F7".into(),
+                registered: true,
+                error: None,
+            },
+            cycle_scope: ShortcutSlotStatus {
+                shortcut: "F8".into(),
+                registered: false,
+                error: Some("conflict".into()),
+            },
+        };
+        let sc_val = serde_json::to_value(&shortcut_status).expect("serialize ShortcutRegistrationStatus");
+        assert_eq!(json_keys(&sc_val), expected_keys(&["peek", "lock", "cycleScope"]));
+        assert_eq!(
+            json_keys(&sc_val["peek"]),
+            expected_keys(&["shortcut", "registered", "error"])
+        );
+
         let ended = MatchEndedPayload {
             my_champion: "Renekton".into(),
             enemy_champion: "Sett".into(),
@@ -504,6 +575,10 @@ mod tests {
         );
 
         assert_eq!(serde_json::to_value(GameStatus::Idle).unwrap(), "idle");
+        assert_eq!(
+            serde_json::to_value(GameStatus::ChampSelect).unwrap(),
+            "champ_select"
+        );
         assert_eq!(serde_json::to_value(GameStatus::InGame).unwrap(), "in_game");
         assert_eq!(
             serde_json::to_value(GameStatus::PostGame).unwrap(),
@@ -514,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn v01_app_data_without_v02_fields_and_with_legacy_lv13_deserializes_cleanly() {
+    fn v01_and_v02_app_data_deserialize_cleanly_with_v03_defaults() {
         let v01_json = r#"{
             "version": 1,
             "notes": {
@@ -559,11 +634,11 @@ mod tests {
         assert_eq!(note.win_con, "強化Wでシールド破壊");
         assert_eq!(note.quick_notes.len(), 1);
 
-        // v0.2 settings fields default cleanly
         assert_eq!(parsed.settings.preset, "recommended");
         assert_eq!(parsed.settings.overlay_layout, "compact_stack");
-        assert_eq!(parsed.settings.font_size, 12);
-        assert_eq!(parsed.settings.cycle_scope_shortcut, "Alt+N");
+        assert_eq!(parsed.settings.font_size, 13);
+        assert_eq!(parsed.settings.cycle_scope_shortcut, "F8");
+        assert!(!parsed.settings.enable_champ_select_detection);
         assert_eq!(parsed.settings.language, None);
     }
 }

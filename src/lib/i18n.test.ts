@@ -35,6 +35,41 @@ describe('i18n dictionary integrity', () => {
       ).toEqual(extractPlaceholders(enVal));
     }
   });
+
+  it('enforces zero emojis, circled numbers, em-dashes, hype copy, POP, and parenthetical bloat', () => {
+    const forbiddenCommon = [
+      /[⭐🪶📚★①②③④⑤—！!]/u,
+      /\p{Extended_Pictographic}/u,
+      /\bPOP\b/,
+      /Tier\s*[12]/i,
+      /Overwolf/i,
+      /0\s*FPS/i,
+    ];
+    const forbiddenJa = [
+      /·/,
+      /ようこそ/,
+      /しましょう/,
+      /絶対忘れない/,
+      /30秒|15秒|迷ったらこれ|1クリック体験|無料/,
+      /[（）()]/,
+    ];
+    const forbiddenEn = [
+      /[()]/,
+      /30-Sec|15-Sec|1-Click|Zero Distraction/i,
+    ];
+
+    for (const [key, val] of Object.entries(MESSAGES.ja)) {
+      for (const rx of [...forbiddenCommon, ...forbiddenJa]) {
+        expect(val, `ja.${key} matched forbidden pattern ${rx}`).not.toMatch(rx);
+      }
+    }
+
+    for (const [key, val] of Object.entries(MESSAGES.en)) {
+      for (const rx of [...forbiddenCommon, ...forbiddenEn]) {
+        expect(val, `en.${key} matched forbidden pattern ${rx}`).not.toMatch(rx);
+      }
+    }
+  });
 });
 
 describe('language detection & resolution', () => {
@@ -54,8 +89,8 @@ describe('language detection & resolution', () => {
   });
 
   it('formats template strings and localizes known validation errors', () => {
-    expect(fmt('デモ中: {my} vs {enemy}', { my: 'レネクトン', enemy: 'セト' })).toBe(
-      'デモ中: レネクトン vs セト',
+    expect(fmt('{my} vs {enemy} を保存しました', { my: 'レネクトン', enemy: 'セト' })).toBe(
+      'レネクトン vs セト を保存しました',
     );
     expect(localizeKnownError(new Error('Only HTTPS URLs are allowed.'), 'ja')).toContain('HTTPS');
     expect(localizeKnownError(new Error('Invalid JSON syntax.'), 'ja')).toContain('JSON');

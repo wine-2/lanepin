@@ -11,6 +11,8 @@ import {
   type MatchState,
   type MatchupNote,
   type OverlaySettings,
+  type ShortcutRegistrationStatus,
+  type ShortcutSlotStatus,
 } from '../types';
 import { makeMatchupKey, normalizeChampionName } from './champions';
 
@@ -18,10 +20,33 @@ const LOCAL_PREVIEW_KEY = 'lanepin_browser_preview_data';
 const LOCAL_MATCH_KEY = 'lanepin_browser_preview_match';
 const LOCAL_DATA_EVENT = 'lanepin:preview-data-updated';
 const LOCAL_MATCH_EVENT = 'lanepin:preview-match-updated';
+const LOCAL_SHORTCUT_EVENT = 'lanepin:preview-shortcut-status';
 const LOCAL_CYCLE_SCOPE_EVENT = 'lanepin:preview-cycle-scope';
 
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+function buildPreviewShortcutStatus(settings: OverlaySettings): ShortcutRegistrationStatus {
+  const seen = new Set<string>();
+  const evalSlot = (raw: string): ShortcutSlotStatus => {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) {
+      return { shortcut: '', registered: false, error: null };
+    }
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) {
+      return { shortcut: trimmed, registered: false, error: `Duplicate shortcut '${trimmed}'` };
+    }
+    seen.add(key);
+    return { shortcut: trimmed, registered: true, error: null };
+  };
+
+  return {
+    peek: evalSlot(settings.peekShortcut),
+    lock: evalSlot(settings.lockShortcut),
+    cycleScope: evalSlot(settings.cycleScopeShortcut),
+  };
 }
 
 function loadBrowserFallback(): AppData {
@@ -53,6 +78,11 @@ function saveBrowserFallback(data: AppData): AppData {
   try {
     localStorage.setItem(LOCAL_PREVIEW_KEY, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent<AppData>(LOCAL_DATA_EVENT, { detail: data }));
+    window.dispatchEvent(
+      new CustomEvent<ShortcutRegistrationStatus>(LOCAL_SHORTCUT_EVENT, {
+        detail: buildPreviewShortcutStatus(data.settings),
+      }),
+    );
   } catch {
     // ignore
   }
@@ -83,6 +113,13 @@ export const api = {
   async getAppData(): Promise<AppData> {
     if (!isTauriRuntime()) return loadBrowserFallback();
     return invoke<AppData>('get_app_data');
+  },
+
+  async getShortcutStatus(): Promise<ShortcutRegistrationStatus> {
+    if (!isTauriRuntime()) {
+      return buildPreviewShortcutStatus(loadBrowserFallback().settings);
+    }
+    return invoke<ShortcutRegistrationStatus>('get_shortcut_status');
   },
 
   async saveMatchupNote(note: MatchupNote): Promise<AppData> {
@@ -385,6 +422,20 @@ export const api = {
       };
     }
     return listen<MatchState>('match-state-updated', (ev) => cb(ev.payload));
+  },
+
+  async listenShortcutStatus(
+    cb: (status: ShortcutRegistrationStatus) => void,
+  ): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) {
+      const onCustom = (ev: Event) => {
+        const detail = (ev as CustomEvent<ShortcutRegistrationStatus>).detail;
+        if (detail) cb(detail);
+      };
+      window.addEventListener(LOCAL_SHORTCUT_EVENT, onCustom);
+      return () => window.removeEventListener(LOCAL_SHORTCUT_EVENT, onCustom);
+    }
+    return listen<ShortcutRegistrationStatus>('shortcut-status-updated', (ev) => cb(ev.payload));
   },
 
   async listenMatchEnded(cb: (payload: MatchEndedPayload) => void): Promise<UnlistenFn> {

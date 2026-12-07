@@ -1,4 +1,4 @@
-export type GameStatus = 'idle' | 'in_game' | 'post_game';
+export type GameStatus = 'idle' | 'champ_select' | 'in_game' | 'post_game';
 
 export interface PlayerInfo {
   championName: string;
@@ -23,6 +23,18 @@ export interface MatchEndedPayload {
   myChampion: string;
   enemyChampion: string;
   isDemo: boolean;
+}
+
+export interface ShortcutSlotStatus {
+  shortcut: string;
+  registered: boolean;
+  error: string | null;
+}
+
+export interface ShortcutRegistrationStatus {
+  peek: ShortcutSlotStatus;
+  lock: ShortcutSlotStatus;
+  cycleScope: ShortcutSlotStatus;
 }
 
 export interface QuickNoteEntry {
@@ -94,6 +106,7 @@ export interface OverlaySettings {
   overlayLayout: OverlayLayout;
   fontSize: number;
   cycleScopeShortcut: string;
+  enableChampSelectDetection: boolean;
 }
 
 export interface AppData {
@@ -143,7 +156,7 @@ export interface FetchCsvResult {
   csvText: string;
 }
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export const RIOT_LEGAL_JIBBER_JABBER =
   "LanePin isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
@@ -156,19 +169,20 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   y: 120,
   width: 360,
   height: 280,
-  peekShortcut: 'Alt+M',
-  lockShortcut: 'Alt+L',
+  peekShortcut: 'F6',
+  lockShortcut: 'F7',
   peekDurationMs: 2500,
-  onboardingDismissed: false,
+  onboardingDismissed: true,
   language: null,
   preset: 'recommended',
   overlayLayout: 'compact_stack',
-  fontSize: 12,
-  cycleScopeShortcut: 'Alt+N',
+  fontSize: 13,
+  cycleScopeShortcut: 'F8',
+  enableChampSelectDetection: false,
 };
 
 export const DEFAULT_APP_DATA: AppData = {
-  version: 2,
+  version: 3,
   notes: {},
   selfNotes: {},
   enemyNotes: {},
@@ -185,4 +199,10 @@ export const DEFAULT_MATCH_STATE: MatchState = {
   matchedEnemy: null,
   selectedEnemy: null,
   gameTime: 0,
+};
+
+export const DEFAULT_SHORTCUT_STATUS: ShortcutRegistrationStatus = {
+  peek: { shortcut: 'F6', registered: true, error: null },
+  lock: { shortcut: 'F7', registered: true, error: null },
+  cycleScope: { shortcut: 'F8', registered: true, error: null },
 };
