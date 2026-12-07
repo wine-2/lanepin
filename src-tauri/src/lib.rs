@@ -1,14 +1,19 @@
+pub mod champion_ids;
 pub mod fetcher;
+pub mod lcu_client;
 pub mod live_client;
 pub mod logger;
 pub mod models;
 pub mod storage;
 
 use crate::fetcher::fetch_remote_csv;
-use crate::live_client::{build_local_live_client, fetch_live_game_data, LiveClientTracker};
+use crate::lcu_client::{build_local_lcu_client, fetch_champ_select_state, LcuPollOutcome};
+use crate::live_client::{
+    build_local_live_client, fetch_live_game_data, LiveClientTracker, LivePollOutcome,
+};
 use crate::models::{
     AppData, ChampionMemo, GameStatus, ImportedSheet, MatchEndedPayload, MatchState, MatchupNote,
-    OverlayMode, OverlaySettings,
+    OverlayMode, OverlaySettings, ShortcutRegistrationStatus, ShortcutSlotStatus,
 };
 use crate::storage::LocalStore;
 use serde::Serialize;
@@ -16,7 +21,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewWindow,
+    WindowEvent,
+};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 struct RegisteredShortcuts {
@@ -31,6 +39,7 @@ struct AppState {
     tracker: Mutex<LiveClientTracker>,
     last_match_ended: Mutex<Option<MatchEndedPayload>>,
     shortcuts: Mutex<RegisteredShortcuts>,
+    shortcut_status: Mutex<ShortcutRegistrationStatus>,
     peek_generation: AtomicU64,
 }
 
@@ -41,12 +50,49 @@ pub struct FetchCsvResult {
     pub csv_text: String,
 }
 
+fn log_event(app: &AppHandle, source: &str, message: &str) {
+    let state = app.state::<AppState>();
+    let _ = logger::append_log_entry(&state.app_data_dir, source, message);
+}
+
 fn emit_data_updated(app: &AppHandle, data: &AppData) {
-    let _ = app.emit("data-updated", data);
+    if let Err(e) = app.emit("data-updated", data) {
+        log_event(app, "WINDOW", &format!("emit data-updated failed: {}", e));
+    }
 }
 
 fn emit_match_state(app: &AppHandle, state: &MatchState) {
-    let _ = app.emit("match-state-updated", state);
+    if let Err(e) = app.emit("match-state-updated", state) {
+        log_event(
+            app,
+            "WINDOW",
+            &format!("emit match-state-updated failed: {}", e),
+        );
+    }
+}
+
+fn emit_shortcut_status(app: &AppHandle, status: &ShortcutRegistrationStatus) {
+    if let Err(e) = app.emit("shortcut-status-updated", status) {
+        log_event(
+            app,
+            "SHORTCUT",
+            &format!("emit shortcut-status-updated failed: {}", e),
+        );
+    }
+}
+
+fn capture_overlay_logical_bounds(win: &WebviewWindow, settings: &mut OverlaySettings) {
+    let scale = win.scale_factor().unwrap_or(1.0).max(0.5);
+    if let Ok(pos) = win.outer_position() {
+        let logical: LogicalPosition<f64> = pos.to_logical(scale);
+        settings.x = logical.x.round() as i32;
+        settings.y = logical.y.round() as i32;
+    }
+    if let Ok(size) = win.outer_size() {
+        let logical: LogicalSize<f64> = size.to_logical(scale);
+        settings.width = (logical.width.round() as u32).clamp(220, 900);
+        settings.height = (logical.height.round() as u32).clamp(120, 700);
+    }
 }
 
 fn show_postgame_window(app: &AppHandle, payload: &MatchEndedPayload) {
@@ -54,24 +100,40 @@ fn show_postgame_window(app: &AppHandle, payload: &MatchEndedPayload) {
     if let Ok(mut guard) = state.last_match_ended.lock() {
         *guard = Some(payload.clone());
     }
-    let _ = app.emit("match-ended", payload);
     if let Some(win) = app.get_webview_window("postgame") {
-        let _ = win.show();
+        let _ = win.set_always_on_top(true);
+        if let Err(e) = win.show() {
+            log_event(app, "WINDOW", &format!("postgame show failed: {}", e));
+        }
         let _ = win.set_focus();
     }
+    let _ = app.emit("match-ended", payload);
 }
 
 fn apply_overlay_window_settings(app: &AppHandle, settings: &OverlaySettings) {
     if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.set_always_on_top(true);
-        let _ = win.set_ignore_cursor_events(settings.locked);
-        let _ = win.set_position(Position::Physical(PhysicalPosition::new(
-            settings.x, settings.y,
-        )));
-        let _ = win.set_size(Size::Physical(PhysicalSize::new(
-            settings.width,
-            settings.height,
-        )));
+        if let Err(e) = win.set_always_on_top(true) {
+            log_event(app, "WINDOW", &format!("overlay set_always_on_top failed: {}", e));
+        }
+        if let Err(e) = win.set_ignore_cursor_events(settings.locked) {
+            log_event(
+                app,
+                "WINDOW",
+                &format!("overlay set_ignore_cursor_events failed: {}", e),
+            );
+        }
+        if let Err(e) = win.set_position(Position::Logical(LogicalPosition::new(
+            settings.x as f64,
+            settings.y as f64,
+        ))) {
+            log_event(app, "WINDOW", &format!("overlay set_position failed: {}", e));
+        }
+        if let Err(e) = win.set_size(Size::Logical(LogicalSize::new(
+            settings.width as f64,
+            settings.height as f64,
+        ))) {
+            log_event(app, "WINDOW", &format!("overlay set_size failed: {}", e));
+        }
         if !settings.locked {
             let _ = win.show();
         }
@@ -86,83 +148,154 @@ fn sync_overlay_visibility_for_match(app: &AppHandle, match_state: &MatchState) 
     };
 
     if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.set_ignore_cursor_events(settings.locked);
+        if let Err(e) = win.set_ignore_cursor_events(settings.locked) {
+            log_event(
+                app,
+                "WINDOW",
+                &format!("sync set_ignore_cursor_events failed: {}", e),
+            );
+        }
         match match_state.status {
-            GameStatus::InGame => {
+            GameStatus::InGame | GameStatus::ChampSelect => {
                 if settings.mode == OverlayMode::Pin || !settings.locked {
-                    let _ = win.show();
-                } else {
-                    let _ = win.hide();
+                    if let Err(e) = win.set_always_on_top(true) {
+                        log_event(app, "WINDOW", &format!("sync set_always_on_top failed: {}", e));
+                    }
+                    if let Err(e) = win.show() {
+                        log_event(app, "WINDOW", &format!("sync show failed: {}", e));
+                    }
+                } else if let Err(e) = win.hide() {
+                    log_event(app, "WINDOW", &format!("sync hide failed: {}", e));
                 }
             }
             GameStatus::Idle | GameStatus::PostGame => {
                 if settings.locked {
-                    let _ = win.hide();
+                    if let Err(e) = win.hide() {
+                        log_event(app, "WINDOW", &format!("sync idle hide failed: {}", e));
+                    }
                 }
             }
         }
     }
 }
 
-fn register_configured_shortcuts(app: &AppHandle, settings: &OverlaySettings) -> Result<(), String> {
+/// Re-asserts topmost Z-order without stealing focus during active game/champ-select transitions
+/// (counteracts DirectX borderless window Z-order promotion after LoL loading screen).
+fn reassert_overlay_topmost(app: &AppHandle, match_state: &MatchState) {
+    if !matches!(
+        match_state.status,
+        GameStatus::InGame | GameStatus::ChampSelect
+    ) {
+        return;
+    }
+    let state = app.state::<AppState>();
+    let settings = match state.store.lock() {
+        Ok(guard) => guard.data().settings.clone(),
+        Err(_) => return,
+    };
+    if settings.mode != OverlayMode::Pin && settings.locked {
+        return;
+    }
+    if let Some(win) = app.get_webview_window("overlay") {
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_ignore_cursor_events(settings.locked);
+        let _ = win.show();
+    }
+}
+
+fn try_register_one(
+    app: &AppHandle,
+    label: &str,
+    raw: &str,
+    already: &[Option<&Shortcut>],
+) -> (Option<Shortcut>, ShortcutSlotStatus) {
+    let trimmed = raw.trim().to_string();
+    if trimmed.is_empty() {
+        return (
+            None,
+            ShortcutSlotStatus {
+                shortcut: String::new(),
+                registered: false,
+                error: None,
+            },
+        );
+    }
+
+    let sc: Shortcut = match trimmed.parse() {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            let err_msg = format!("Invalid {} shortcut '{}': {:?}", label, trimmed, e);
+            return (
+                None,
+                ShortcutSlotStatus {
+                    shortcut: trimmed,
+                    registered: false,
+                    error: Some(err_msg),
+                },
+            );
+        }
+    };
+
+    if already.iter().flatten().any(|existing| *existing == &sc) {
+        let err_msg = format!("Duplicate shortcut '{}'", trimmed);
+        return (
+            None,
+            ShortcutSlotStatus {
+                shortcut: trimmed,
+                registered: false,
+                error: Some(err_msg),
+            },
+        );
+    }
+
+    match app.global_shortcut().register(sc) {
+        Ok(()) => (
+            Some(sc),
+            ShortcutSlotStatus {
+                shortcut: trimmed,
+                registered: true,
+                error: None,
+            },
+        ),
+        Err(e) => (
+            None,
+            ShortcutSlotStatus {
+                shortcut: trimmed,
+                registered: false,
+                error: Some(e.to_string()),
+            },
+        ),
+    }
+}
+
+/// Registers each of the 3 global shortcuts completely independently so a single conflict
+/// (e.g. another app owning one key) never blocks the remaining shortcuts.
+fn register_configured_shortcuts(
+    app: &AppHandle,
+    settings: &OverlaySettings,
+) -> ShortcutRegistrationStatus {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
-    let mut parsed_peek: Option<Shortcut> = None;
-    let mut parsed_lock: Option<Shortcut> = None;
-    let mut parsed_cycle: Option<Shortcut> = None;
+    let (parsed_peek, peek_status) = try_register_one(app, "peek", &settings.peek_shortcut, &[]);
+    let (parsed_lock, lock_status) = try_register_one(
+        app,
+        "lock",
+        &settings.lock_shortcut,
+        &[parsed_peek.as_ref()],
+    );
+    let (parsed_cycle, cycle_status) = try_register_one(
+        app,
+        "cycleScope",
+        &settings.cycle_scope_shortcut,
+        &[parsed_peek.as_ref(), parsed_lock.as_ref()],
+    );
 
-    if !settings.peek_shortcut.trim().is_empty() {
-        let sc: Shortcut = settings
-            .peek_shortcut
-            .trim()
-            .parse()
-            .map_err(|e| format!("Invalid peek shortcut '{}': {:?}", settings.peek_shortcut, e))?;
-        gs.register(sc)
-            .map_err(|e| format!("Failed to register peek shortcut '{}': {}", settings.peek_shortcut, e))?;
-        parsed_peek = Some(sc);
-    }
-
-    if !settings.lock_shortcut.trim().is_empty() {
-        let sc: Shortcut = settings
-            .lock_shortcut
-            .trim()
-            .parse()
-            .map_err(|e| format!("Invalid lock shortcut '{}': {:?}", settings.lock_shortcut, e))?;
-        // Only register if distinct from peek shortcut
-        if parsed_peek.as_ref() != Some(&sc) {
-            gs.register(sc).map_err(|e| {
-                format!(
-                    "Failed to register lock shortcut '{}': {}",
-                    settings.lock_shortcut, e
-                )
-            })?;
-            parsed_lock = Some(sc);
-        }
-    }
-
-    if !settings.cycle_scope_shortcut.trim().is_empty() {
-        let sc: Shortcut = settings
-            .cycle_scope_shortcut
-            .trim()
-            .parse()
-            .map_err(|e| {
-                format!(
-                    "Invalid cycle scope shortcut '{}': {:?}",
-                    settings.cycle_scope_shortcut, e
-                )
-            })?;
-        // Only register if distinct from peek and lock shortcuts
-        if parsed_peek.as_ref() != Some(&sc) && parsed_lock.as_ref() != Some(&sc) {
-            gs.register(sc).map_err(|e| {
-                format!(
-                    "Failed to register cycle scope shortcut '{}': {}",
-                    settings.cycle_scope_shortcut, e
-                )
-            })?;
-            parsed_cycle = Some(sc);
-        }
-    }
+    let reg_status = ShortcutRegistrationStatus {
+        peek: peek_status,
+        lock: lock_status,
+        cycle_scope: cycle_status,
+    };
 
     let state = app.state::<AppState>();
     if let Ok(mut guard) = state.shortcuts.lock() {
@@ -170,8 +303,38 @@ fn register_configured_shortcuts(app: &AppHandle, settings: &OverlaySettings) ->
         guard.lock = parsed_lock;
         guard.cycle_scope = parsed_cycle;
     }
+    if let Ok(mut guard) = state.shortcut_status.lock() {
+        *guard = reg_status.clone();
+    }
 
-    Ok(())
+    log_event(
+        app,
+        "SHORTCUT",
+        &format!(
+            "registered peek='{}'({}) lock='{}'({}) cycle='{}'({}) errors=[{:?}, {:?}, {:?}]",
+            reg_status.peek.shortcut,
+            reg_status.peek.registered,
+            reg_status.lock.shortcut,
+            reg_status.lock.registered,
+            reg_status.cycle_scope.shortcut,
+            reg_status.cycle_scope.registered,
+            reg_status.peek.error,
+            reg_status.lock.error,
+            reg_status.cycle_scope.error
+        ),
+    );
+
+    emit_shortcut_status(app, &reg_status);
+    reg_status
+}
+
+fn has_unregistered_configured_shortcut(
+    settings: &OverlaySettings,
+    status: &ShortcutRegistrationStatus,
+) -> bool {
+    (!settings.peek_shortcut.trim().is_empty() && !status.peek.registered)
+        || (!settings.lock_shortcut.trim().is_empty() && !status.lock.registered)
+        || (!settings.cycle_scope_shortcut.trim().is_empty() && !status.cycle_scope.registered)
 }
 
 fn handle_peek_action(app: &AppHandle) {
@@ -220,6 +383,43 @@ fn handle_peek_action(app: &AppHandle) {
     }
 }
 
+fn apply_overlay_lock_state_on_main_thread(
+    app: &AppHandle,
+    locked: bool,
+    match_state: MatchState,
+) {
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || {
+        if let Some(win) = handle.get_webview_window("overlay") {
+            if let Err(err) = win.set_ignore_cursor_events(locked) {
+                log_event(
+                    &handle,
+                    "WINDOW",
+                    &format!("lock_toggle set_ignore_cursor_events({}) failed: {}", locked, err),
+                );
+            }
+            if !locked {
+                let _ = win.set_always_on_top(true);
+                let _ = win.unminimize();
+                if let Err(err) = win.show() {
+                    log_event(&handle, "WINDOW", &format!("unlock show failed: {}", err));
+                }
+                if let Err(err) = win.set_focus() {
+                    log_event(&handle, "WINDOW", &format!("unlock set_focus failed: {}", err));
+                }
+            } else {
+                sync_overlay_visibility_for_match(&handle, &match_state);
+            }
+        }
+    }) {
+        log_event(
+            app,
+            "WINDOW",
+            &format!("run_on_main_thread for lock toggle failed: {}", e),
+        );
+    }
+}
+
 fn handle_toggle_lock_action(app: &AppHandle) {
     let state = app.state::<AppState>();
     let updated = {
@@ -227,33 +427,37 @@ fn handle_toggle_lock_action(app: &AppHandle) {
             return;
         };
         let mut settings = store.data().settings.clone();
-        // Capture latest overlay window bounds before re-locking
         if !settings.locked {
             if let Some(win) = app.get_webview_window("overlay") {
-                if let Ok(pos) = win.outer_position() {
-                    settings.x = pos.x;
-                    settings.y = pos.y;
-                }
-                if let Ok(size) = win.outer_size() {
-                    settings.width = size.width;
-                    settings.height = size.height;
-                }
+                capture_overlay_logical_bounds(&win, &mut settings);
             }
         }
         settings.locked = !settings.locked;
         store.update_settings(settings)
     };
 
-    if let Ok(data) = updated {
-        if let Some(win) = app.get_webview_window("overlay") {
-            let _ = win.set_ignore_cursor_events(data.settings.locked);
-            if !data.settings.locked {
-                let _ = win.set_always_on_top(true);
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
+    match updated {
+        Ok(data) => {
+            log_event(
+                app,
+                "SHORTCUT",
+                &format!("lock hotkey triggered -> locked={}", data.settings.locked),
+            );
+            let match_state = state
+                .tracker
+                .lock()
+                .map(|t| t.state())
+                .unwrap_or_default();
+            apply_overlay_lock_state_on_main_thread(app, data.settings.locked, match_state);
+            emit_data_updated(app, &data);
         }
-        emit_data_updated(app, &data);
+        Err(e) => {
+            log_event(
+                app,
+                "SHORTCUT",
+                &format!("lock toggle failed to persist settings: {}", e),
+            );
+        }
     }
 }
 
@@ -265,6 +469,17 @@ fn handle_cycle_scope_action(app: &AppHandle) {
 fn get_app_data(state: tauri::State<'_, AppState>) -> Result<AppData, String> {
     let store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
     Ok(store.data().clone())
+}
+
+#[tauri::command]
+fn get_shortcut_status(
+    state: tauri::State<'_, AppState>,
+) -> Result<ShortcutRegistrationStatus, String> {
+    let guard = state
+        .shortcut_status
+        .lock()
+        .map_err(|_| "Shortcut status lock poisoned".to_string())?;
+    Ok(guard.clone())
 }
 
 #[tauri::command]
@@ -427,12 +642,18 @@ fn update_settings(
         store.data().settings.clone()
     };
 
+    let current_sc_status = state
+        .shortcut_status
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+
     let shortcuts_changed = prev_settings.peek_shortcut != settings.peek_shortcut
         || prev_settings.lock_shortcut != settings.lock_shortcut
         || prev_settings.cycle_scope_shortcut != settings.cycle_scope_shortcut;
 
-    if shortcuts_changed {
-        register_configured_shortcuts(&app, &settings)?;
+    if shortcuts_changed || has_unregistered_configured_shortcut(&settings, &current_sc_status) {
+        let _ = register_configured_shortcuts(&app, &settings);
     }
 
     let data = {
@@ -446,7 +667,9 @@ fn update_settings(
         .lock()
         .map(|t| t.state())
         .unwrap_or_default();
-    if prev_settings.mode != data.settings.mode {
+    if prev_settings.mode != data.settings.mode
+        || prev_settings.enable_champ_select_detection != data.settings.enable_champ_select_detection
+    {
         sync_overlay_visibility_for_match(&app, &match_state);
     }
 
@@ -464,7 +687,9 @@ fn get_match_state(state: tauri::State<'_, AppState>) -> Result<MatchState, Stri
 }
 
 #[tauri::command]
-fn get_last_match_ended(state: tauri::State<'_, AppState>) -> Result<Option<MatchEndedPayload>, String> {
+fn get_last_match_ended(
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<MatchEndedPayload>, String> {
     let guard = state
         .last_match_ended
         .lock()
@@ -506,8 +731,9 @@ fn start_demo_match(
             enemy_champion.as_deref().unwrap_or("Sett"),
         )
     };
-    emit_match_state(&app, &updated);
+    // Show/sync overlay BEFORE emitting match state so WebView2 is visible on update.
     sync_overlay_visibility_for_match(&app, &updated);
+    emit_match_state(&app, &updated);
     Ok(updated)
 }
 
@@ -525,8 +751,8 @@ fn end_demo_match(
     };
 
     if let Some((match_state, payload)) = result {
-        emit_match_state(&app, &match_state);
         sync_overlay_visibility_for_match(&app, &match_state);
+        emit_match_state(&app, &match_state);
         show_postgame_window(&app, &payload);
         Ok(Some(payload))
     } else {
@@ -545,27 +771,18 @@ fn set_overlay_locked(
         let mut settings = store.data().settings.clone();
         if locked && !settings.locked {
             if let Some(win) = app.get_webview_window("overlay") {
-                if let Ok(pos) = win.outer_position() {
-                    settings.x = pos.x;
-                    settings.y = pos.y;
-                }
-                if let Ok(size) = win.outer_size() {
-                    settings.width = size.width;
-                    settings.height = size.height;
-                }
+                capture_overlay_logical_bounds(&win, &mut settings);
             }
         }
         settings.locked = locked;
         store.update_settings(settings)?
     };
-    if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.set_ignore_cursor_events(locked);
-        if !locked {
-            let _ = win.set_always_on_top(true);
-            let _ = win.show();
-            let _ = win.set_focus();
-        }
-    }
+    let match_state = state
+        .tracker
+        .lock()
+        .map(|t| t.state())
+        .unwrap_or_default();
+    apply_overlay_lock_state_on_main_thread(&app, locked, match_state);
     emit_data_updated(&app, &data);
     Ok(data)
 }
@@ -590,20 +807,18 @@ fn trigger_overlay_peek(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn save_overlay_bounds(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<AppData, String> {
+fn save_overlay_bounds(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<AppData, String> {
     let Some(win) = app.get_webview_window("overlay") else {
         return Err("Overlay window not found".to_string());
     };
-    let pos = win.outer_position().map_err(|e| e.to_string())?;
-    let size = win.outer_size().map_err(|e| e.to_string())?;
 
     let data = {
         let mut store = state.store.lock().map_err(|_| "Store lock poisoned".to_string())?;
         let mut settings = store.data().settings.clone();
-        settings.x = pos.x;
-        settings.y = pos.y;
-        settings.width = size.width;
-        settings.height = size.height;
+        capture_overlay_logical_bounds(&win, &mut settings);
         store.update_settings(settings)?
     };
     emit_data_updated(&app, &data);
@@ -688,46 +903,165 @@ pub fn run() {
             let store = LocalStore::open(&app_data_dir)?;
             let initial_settings = store.data().settings.clone();
 
+            let _ = logger::append_log_entry(
+                &app_data_dir,
+                "STARTUP",
+                &format!(
+                    "LanePin v{} started (mode={:?}, locked={}, champ_select_lcu={})",
+                    env!("CARGO_PKG_VERSION"),
+                    initial_settings.mode,
+                    initial_settings.locked,
+                    initial_settings.enable_champ_select_detection
+                ),
+            );
+
             app.manage(AppState {
                 app_data_dir,
                 store: Mutex::new(store),
-                tracker: Mutex::new(LiveClientTracker::new(2)),
+                tracker: Mutex::new(LiveClientTracker::new(3)),
                 last_match_ended: Mutex::new(None),
                 shortcuts: Mutex::new(RegisteredShortcuts {
                     peek: None,
                     lock: None,
                     cycle_scope: None,
                 }),
+                shortcut_status: Mutex::new(ShortcutRegistrationStatus::default()),
                 peek_generation: AtomicU64::new(0),
             });
 
             apply_overlay_window_settings(app.handle(), &initial_settings);
-            // Ignore shortcut registration failures on startup so another app owning Alt+M never blocks launch.
             let _ = register_configured_shortcuts(app.handle(), &initial_settings);
 
-            // Spawn background Live Client Data API poller (127.0.0.1:2999 read-only, 2.5s interval).
+            // Spawn background poller:
+            // 1. Official Riot Live Client Data API (127.0.0.1:2999, always highest priority)
+            // 2. Optional read-only LCU champ-select session (127.0.0.1:<port>, only when enabled & not in-game)
             let poll_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                let Ok(local_client) = build_local_live_client() else {
-                    return;
+                let local_live_client = match build_local_live_client() {
+                    Ok(c) => c,
+                    Err(e) => {
+                        log_event(&poll_handle, "LIVE_API", &e);
+                        return;
+                    }
                 };
+                let local_lcu_client = match build_local_lcu_client() {
+                    Ok(c) => Some(c),
+                    Err(e) => {
+                        log_event(&poll_handle, "LCU_API", &e);
+                        None
+                    }
+                };
+
                 let mut ticker = tokio::time::interval(Duration::from_millis(2500));
+                let mut last_live_log_key = String::new();
+                let mut last_lcu_log_key = String::new();
+                let mut reassert_ticks: u8 = 0;
+
                 loop {
                     ticker.tick().await;
-                    let poll_res = fetch_live_game_data(&local_client).await;
-                    let (changed, state_snapshot, ended_payload) = {
+
+                    let live_outcome = fetch_live_game_data(&local_live_client).await;
+                    let live_key = live_outcome.log_key();
+                    if live_key != last_live_log_key {
+                        if live_key != "disconnected" || !last_live_log_key.is_empty() {
+                            log_event(&poll_handle, "LIVE_API", &format!("status={}", live_key));
+                        }
+                        last_live_log_key = live_key;
+                    }
+
+                    let live_payload = match live_outcome {
+                        LivePollOutcome::Connected(raw) => Some(raw),
+                        _ => None,
+                    };
+
+                    let (mut changed, mut state_snapshot, ended_payload, enable_lcu) = {
                         let app_state = poll_handle.state::<AppState>();
+                        let enable_lcu = app_state
+                            .store
+                            .lock()
+                            .map(|s| s.data().settings.enable_champ_select_detection)
+                            .unwrap_or(true);
                         let Ok(mut tracker) = app_state.tracker.lock() else {
                             continue;
                         };
-                        let (changed, ended) = tracker.apply_poll_result(poll_res);
-                        (changed, tracker.state(), ended)
+                        let (c, ended) = tracker.apply_poll_result(live_payload);
+                        (c, tracker.state(), ended, enable_lcu)
                     };
 
-                    if changed {
-                        emit_match_state(&poll_handle, &state_snapshot);
-                        sync_overlay_visibility_for_match(&poll_handle, &state_snapshot);
+                    // Poll optional LCU champ-select only when not InGame and not Demo.
+                    if state_snapshot.status != GameStatus::InGame && !state_snapshot.is_demo {
+                        let lcu_state_opt = if enable_lcu {
+                            if let Some(ref lcu_client) = local_lcu_client {
+                                match fetch_champ_select_state(lcu_client).await {
+                                    LcuPollOutcome::ChampSelect(cs) => {
+                                        let key = "champ_select".to_string();
+                                        if key != last_lcu_log_key {
+                                            log_event(&poll_handle, "LCU_API", "status=champ_select");
+                                            last_lcu_log_key = key;
+                                        }
+                                        Some(cs)
+                                    }
+                                    LcuPollOutcome::Inactive => {
+                                        let key = "inactive".to_string();
+                                        if key != last_lcu_log_key && !last_lcu_log_key.is_empty() {
+                                            log_event(&poll_handle, "LCU_API", "status=inactive");
+                                        }
+                                        last_lcu_log_key = key;
+                                        None
+                                    }
+                                    LcuPollOutcome::Error(err) => {
+                                        let key = format!("error:{}", err);
+                                        if key != last_lcu_log_key {
+                                            log_event(&poll_handle, "LCU_API", &key);
+                                            last_lcu_log_key = key;
+                                        }
+                                        None
+                                    }
+                                }
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+
+                        let app_state = poll_handle.state::<AppState>();
+                        if let Ok(mut tracker) = app_state.tracker.lock() {
+                            if tracker.apply_champ_select_state(lcu_state_opt) {
+                                changed = true;
+                                state_snapshot = tracker.state();
+                            }
+                        }
                     }
+
+                    if changed {
+                        log_event(
+                            &poll_handle,
+                            "MATCH",
+                            &format!(
+                                "state={:?} my={:?} enemy={:?}",
+                                state_snapshot.status,
+                                state_snapshot.my_champion,
+                                state_snapshot.selected_enemy
+                            ),
+                        );
+                        if matches!(
+                            state_snapshot.status,
+                            GameStatus::InGame | GameStatus::ChampSelect
+                        ) {
+                            reassert_ticks = 4;
+                        } else {
+                            reassert_ticks = 0;
+                        }
+                        // CRITICAL: Show/ensure topmost BEFORE emitting match-state-updated
+                        // so WebView2 is visible and receives the latest frame cleanly.
+                        sync_overlay_visibility_for_match(&poll_handle, &state_snapshot);
+                        emit_match_state(&poll_handle, &state_snapshot);
+                    } else if reassert_ticks > 0 {
+                        reassert_ticks -= 1;
+                        reassert_overlay_topmost(&poll_handle, &state_snapshot);
+                    }
+
                     if let Some(payload) = ended_payload {
                         show_postgame_window(&poll_handle, &payload);
                     }
@@ -745,6 +1079,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_data,
+            get_shortcut_status,
             save_matchup_note,
             delete_matchup_note,
             append_quick_note,

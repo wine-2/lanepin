@@ -78,7 +78,7 @@ export function ChampionPicker({
             <path
               d="M4 6L8 10L12 6"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -159,15 +159,12 @@ export function ChampionPicker({
                       </span>
                       <span className="champ-cmdk-secondary">
                         {lang === 'ja' ? champ.id : ''}
-                        {isSelected ? ' ✓' : ''}
                       </span>
                     </Command.Item>
                   );
                 })
               )}
             </Command.List>
-
-            <div className="champ-cmdk-footer">{m.pickerHint}</div>
           </Command>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportClientError } from '../lib/errorLogger';
-import { detectSystemLanguage } from '../lib/i18n';
+import { detectSystemLanguage, getMessages, resolveLanguage } from '../lib/i18n';
 
 interface ErrorBoundaryProps {
   windowName: 'main' | 'overlay' | 'postgame';
@@ -50,14 +50,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return this.props.children;
     }
 
-    const isJa = detectSystemLanguage() === 'ja';
+    const docLang =
+      typeof document !== 'undefined' ? document.documentElement.lang : undefined;
+    const lang = resolveLanguage(docLang, detectSystemLanguage());
+    const m = getMessages(lang);
     const isCompact = this.props.windowName !== 'main';
-
-    const title = isJa ? '画面の表示中にエラーが発生しました' : 'Something went wrong';
-    const description = isJa
-      ? '予期しないエラーを検出しました。エラー内容は lanepin.log に記録されます。'
-      : 'An unexpected error occurred. Details have been recorded to lanepin.log.';
-    const reloadLabel = isJa ? '再読み込み' : 'Reload';
 
     return (
       <div
@@ -65,8 +62,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         role="alert"
       >
         <div className="error-boundary-card">
-          <div className="error-boundary-title">{title}</div>
-          {!isCompact && <p className="error-boundary-desc">{description}</p>}
+          <div className="error-boundary-title">{m.errorTitle}</div>
+          {!isCompact && <p className="error-boundary-desc">{m.errorDescription}</p>}
           {this.state.errorMessage && (
             <pre className="error-boundary-detail">{this.state.errorMessage}</pre>
           )}
@@ -76,7 +73,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className="btn btn-sm btn-primary"
               onClick={this.handleReload}
             >
-              {reloadLabel}
+              {m.errorReload}
             </button>
           </div>
         </div>

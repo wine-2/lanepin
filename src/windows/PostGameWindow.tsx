@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatChampionName } from '../lib/champions';
+import { formatChampionName, toCanonicalChampionName } from '../lib/champions';
 import { fmt, getMessages, resolveLanguage } from '../lib/i18n';
 import { api } from '../lib/tauriBridge';
 import { DEFAULT_APP_DATA, type AppData, type MatchEndedPayload } from '../types';
@@ -17,29 +17,40 @@ export function PostGameWindow() {
 
   useEffect(() => {
     document.body.className = 'window-postgame';
+    let disposed = false;
     let unlistenMatch: (() => void) | undefined;
     let unlistenData: (() => void) | undefined;
 
     void (async () => {
+      // Register event listeners BEFORE initial IPC fetch so events are never missed.
+      unlistenData = await api.listenDataUpdated((updated) => {
+        if (!disposed) setData(updated);
+      });
+      unlistenMatch = await api.listenMatchEnded((ev) => {
+        if (!disposed) {
+          setPayload(ev);
+          setLine('');
+          window.setTimeout(() => inputRef.current?.focus(), 40);
+        }
+      });
+
       try {
         const [initialData, last] = await Promise.all([
           api.getAppData(),
           api.getLastMatchEnded(),
         ]);
-        setData(initialData);
-        if (last) {
-          setPayload(last);
+        if (!disposed) {
+          setData(initialData);
+          if (last) {
+            setPayload(last);
+          }
         }
       } catch {
         // fallback defaults
       }
-      inputRef.current?.focus();
-      unlistenData = await api.listenDataUpdated(setData);
-      unlistenMatch = await api.listenMatchEnded((ev) => {
-        setPayload(ev);
-        setLine('');
-        setTimeout(() => inputRef.current?.focus(), 40);
-      });
+      if (!disposed) {
+        inputRef.current?.focus();
+      }
     })();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -52,6 +63,7 @@ export function PostGameWindow() {
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      disposed = true;
       unlistenData?.();
       unlistenMatch?.();
       window.removeEventListener('keydown', onKeyDown);
@@ -77,7 +89,9 @@ export function PostGameWindow() {
     }
     setSaving(true);
     try {
-      await api.appendQuickNote(payload.myChampion, payload.enemyChampion, trimmed);
+      const canonMy = toCanonicalChampionName(payload.myChampion) || payload.myChampion;
+      const canonEnemy = toCanonicalChampionName(payload.enemyChampion) || payload.enemyChampion;
+      await api.appendQuickNote(canonMy, canonEnemy, trimmed);
       setLine('');
       await api.hidePostgamePopup();
     } finally {
@@ -87,13 +101,11 @@ export function PostGameWindow() {
 
   return (
     <form className="postgame-root" onSubmit={handleSubmit}>
-      <div className="postgame-title" data-tauri-drag-region>
-        <span>
-          {myLabel} <span style={{ color: '#c8aa6e' }}>vs</span> {enemyLabel}
-        </span>
-        <span className="badge badge-gold">
-          {payload.isDemo ? m.postgameBadgeDemo : m.postgameBadgeLive}
-        </span>
+      <div className="postgame-header" data-tauri-drag-region>
+        <div className="postgame-matchup" data-tauri-drag-region>
+          {myLabel} <span className="vs-sep">vs</span> {enemyLabel}
+        </div>
+        <span className="postgame-label">{m.postgameTitle}</span>
       </div>
 
       <div className="postgame-prompt">{fmt(m.postgamePrompt, { enemy: enemyLabel })}</div>
@@ -110,8 +122,8 @@ export function PostGameWindow() {
       />
 
       <div className="postgame-footer">
-        <span>{m.postgameFooterHint}</span>
-        <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+        <span className="postgame-hint">{m.postgameFooterHint}</span>
+        <div className="postgame-actions">
           <button
             type="button"
             className="btn btn-sm"

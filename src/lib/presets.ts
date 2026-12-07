@@ -2,7 +2,6 @@ import type { OverlayLayout, OverlayMode, OverlaySettings, PresetId } from '../t
 
 export interface OverlayPresetSpec {
   id: PresetId;
-  icon: string;
   mode: OverlayMode;
   overlayLayout: OverlayLayout;
   fontSize: number;
@@ -14,30 +13,27 @@ export interface OverlayPresetSpec {
 export const OVERLAY_PRESETS: Record<PresetId, OverlayPresetSpec> = {
   recommended: {
     id: 'recommended',
-    icon: '⭐',
     mode: 'pin',
     overlayLayout: 'compact_stack',
-    fontSize: 12,
+    fontSize: 13,
     opacity: 0.88,
     width: 360,
     height: 280,
   },
   minimal: {
     id: 'minimal',
-    icon: '🪶',
     mode: 'peek',
     overlayLayout: 'matchup_only',
-    fontSize: 11,
+    fontSize: 12,
     opacity: 0.82,
     width: 300,
     height: 200,
   },
   study: {
     id: 'study',
-    icon: '📚',
     mode: 'pin',
     overlayLayout: 'all_stack',
-    fontSize: 13,
+    fontSize: 14,
     opacity: 0.92,
     width: 420,
     height: 360,
@@ -47,8 +43,8 @@ export const OVERLAY_PRESETS: Record<PresetId, OverlayPresetSpec> = {
 export const PRESET_ORDER: readonly PresetId[] = ['recommended', 'minimal', 'study'] as const;
 
 /**
- * Applies one of the 3 curated presets onto the current OverlaySettings
- * while preserving window position, lock state, hotkeys, language, and onboarding state.
+ * Applies one of the 3 presets onto the current OverlaySettings
+ * while preserving window position, lock state, hotkeys, language, and champ-select setting.
  */
 export function applyPresetToSettings(
   current: OverlaySettings,

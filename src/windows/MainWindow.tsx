@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
+import appIcon from '../assets/icon-32.png';
 import { ChampionPicker } from '../components/ChampionPicker';
 import {
   championMatchesQuery,
@@ -16,7 +17,7 @@ import {
   parseJsonPack,
   resolveMatchupDisplay,
 } from '../lib/notesLogic';
-import { applyPresetToSettings, OVERLAY_PRESETS, PRESET_ORDER } from '../lib/presets';
+import { applyPresetToSettings, PRESET_ORDER } from '../lib/presets';
 import {
   detectColumns,
   mapCsvToSheetEntries,
@@ -24,11 +25,13 @@ import {
   parseCsv,
   type ColumnMapping,
 } from '../lib/sheetParser';
+import { captureShortcutFromKeyEvent } from '../lib/shortcuts';
 import { api } from '../lib/tauriBridge';
 import {
   APP_VERSION,
   DEFAULT_APP_DATA,
   DEFAULT_MATCH_STATE,
+  DEFAULT_SHORTCUT_STATUS,
   RIOT_LEGAL_JIBBER_JABBER,
   type AppData,
   type ChampionMemo,
@@ -40,24 +43,25 @@ import {
   type OverlayLayout,
   type OverlaySettings,
   type PresetId,
+  type ShortcutRegistrationStatus,
+  type ShortcutSlotStatus,
 } from '../types';
 
 type TabKey = 'matchups' | 'sheets' | 'pack' | 'settings';
+type ShortcutSlotKey = 'peek' | 'lock' | 'cycleScope';
 
 export function MainWindow() {
   const [tab, setTab] = useState<TabKey>('matchups');
   const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
   const [matchState, setMatchState] = useState<MatchState>(DEFAULT_MATCH_STATE);
-  const [quickStartOpen, setQuickStartOpen] = useState(true);
-
-  // First-run 15s welcome setup state
-  const [welcomePreset, setWelcomePreset] = useState<PresetId>('recommended');
+  const [shortcutStatus, setShortcutStatus] =
+    useState<ShortcutRegistrationStatus>(DEFAULT_SHORTCUT_STATUS);
 
   // 3-slot editor & sidebar scope state
   const [editorScope, setEditorScope] = useState<MemoScope>('matchup');
   const [sidebarScope, setSidebarScope] = useState<MemoScope>('matchup');
 
-  // Matchup & champion memo editor state (stored as canonical Riot English names)
+  // Matchup & champion memo editor state (canonical Riot English names)
   const [myChamp, setMyChamp] = useState('Renekton');
   const [enemyChamp, setEnemyChamp] = useState('Sett');
   const [matchupBody, setMatchupBody] = useState('');
@@ -92,11 +96,13 @@ export function MainWindow() {
   const [importPackText, setImportPackText] = useState('');
   const [packError, setPackError] = useState<string | null>(null);
 
-  // Settings draft state
+  // Settings draft & shortcut recorder state
   const [settingsDraft, setSettingsDraft] = useState<OverlaySettings>(DEFAULT_APP_DATA.settings);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [recordingSlot, setRecordingSlot] = useState<ShortcutSlotKey | null>(null);
+  const [shortcutWarn, setShortcutWarn] = useState<string | null>(null);
 
-  // Demo mode inputs (canonical Riot English names)
+  // Demo mode inputs
   const [demoMy, setDemoMy] = useState('Renekton');
   const [demoEnemy, setDemoEnemy] = useState('Sett');
 
@@ -109,46 +115,106 @@ export function MainWindow() {
 
   useEffect(() => {
     document.body.className = 'window-main';
+    let disposed = false;
     let unlistenData: (() => void) | undefined;
     let unlistenMatch: (() => void) | undefined;
+    let unlistenShortcuts: (() => void) | undefined;
+
+    const applyMatchChampions = (state: MatchState) => {
+      if (state.status === 'in_game' || state.status === 'champ_select') {
+        if (state.myChampion) setMyChamp(toCanonicalChampionName(state.myChampion));
+        if (state.selectedEnemy) setEnemyChamp(toCanonicalChampionName(state.selectedEnemy));
+      }
+    };
 
     void (async () => {
+      // Register listeners BEFORE fetching initial data to avoid missing startup transitions.
+      unlistenData = await api.listenDataUpdated((updated) => {
+        if (!disposed) {
+          setData(updated);
+          setSettingsDraft(updated.settings);
+        }
+      });
+      unlistenMatch = await api.listenMatchState((updated) => {
+        if (!disposed) {
+          setMatchState(updated);
+          applyMatchChampions(updated);
+        }
+      });
+      unlistenShortcuts = await api.listenShortcutStatus((status) => {
+        if (!disposed) {
+          setShortcutStatus(status);
+        }
+      });
+
       try {
-        const [initialData, initialMatch] = await Promise.all([
+        const [initialData, initialMatch, initialShortcuts] = await Promise.all([
           api.getAppData(),
           api.getMatchState(),
+          api.getShortcutStatus(),
         ]);
-        setData(initialData);
-        setSettingsDraft(initialData.settings);
-        setMatchState(initialMatch);
-        if (initialMatch.myChampion) {
-          setMyChamp(toCanonicalChampionName(initialMatch.myChampion));
-        }
-        if (initialMatch.selectedEnemy) {
-          setEnemyChamp(toCanonicalChampionName(initialMatch.selectedEnemy));
+        if (!disposed) {
+          setData(initialData);
+          setSettingsDraft(initialData.settings);
+          setMatchState(initialMatch);
+          setShortcutStatus(initialShortcuts);
+          applyMatchChampions(initialMatch);
         }
       } catch (err) {
         const fallbackLang = resolveLanguage(null);
         toast.error(fmt(getMessages(fallbackLang).toastLoadFailed, { error: String(err) }));
       }
-      unlistenData = await api.listenDataUpdated((updated) => {
-        setData(updated);
-        setSettingsDraft(updated.settings);
-      });
-      unlistenMatch = await api.listenMatchState((updated) => {
-        setMatchState(updated);
-        if (updated.status === 'in_game') {
-          if (updated.myChampion) setMyChamp(toCanonicalChampionName(updated.myChampion));
-          if (updated.selectedEnemy) setEnemyChamp(toCanonicalChampionName(updated.selectedEnemy));
-        }
-      });
     })();
 
     return () => {
+      disposed = true;
       unlistenData?.();
       unlistenMatch?.();
+      unlistenShortcuts?.();
     };
   }, []);
+
+  // Keyboard recorder listener for shortcut capture
+  useEffect(() => {
+    if (!recordingSlot) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const res = captureShortcutFromKeyEvent(e);
+      if (res.status === 'modifier_only') {
+        return;
+      }
+      if (res.status === 'cancel') {
+        setRecordingSlot(null);
+        setShortcutWarn(null);
+        return;
+      }
+      if (res.status === 'reserved') {
+        setShortcutWarn(res.reason === 'os_f12' ? m.shortcutWarnF12 : m.shortcutWarnWinKey);
+        return;
+      }
+      if (res.status === 'need_modifier') {
+        setShortcutWarn(m.shortcutWarnNeedModifier);
+        return;
+      }
+      if (res.status === 'unsupported') {
+        setShortcutWarn(m.shortcutWarnUnsupported);
+        return;
+      }
+
+      const slot = recordingSlot;
+      setRecordingSlot(null);
+      setShortcutWarn(null);
+      void commitShortcutChange(slot, res.shortcut);
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [recordingSlot, settingsDraft, data.settings, lang]);
 
   // Safe accessors
   const notesMap = data?.notes && typeof data.notes === 'object' ? data.notes : {};
@@ -156,7 +222,10 @@ export function MainWindow() {
   const enemyNotesMap =
     data?.enemyNotes && typeof data.enemyNotes === 'object' ? data.enemyNotes : {};
   const sheetsList = Array.isArray(data?.sheets) ? data.sheets : [];
-  const liveEnemies = Array.isArray(matchState?.enemies) ? matchState.enemies : [];
+  const isActiveMatch =
+    matchState.status === 'in_game' || matchState.status === 'champ_select';
+  const liveEnemies =
+    isActiveMatch && Array.isArray(matchState?.enemies) ? matchState.enemies : [];
 
   const canonicalMy = toCanonicalChampionName(myChamp);
   const canonicalEnemy = toCanonicalChampionName(enemyChamp);
@@ -169,7 +238,6 @@ export function MainWindow() {
   const existingSelfNote = selfNotesMap[myNormKey] ?? null;
   const existingEnemyNote = enemyNotesMap[enemyNormKey] ?? null;
 
-  // Sync matchup free-text body (auto-synthesizing legacy v0.1 3-line fields when body is empty)
   useEffect(() => {
     if (existingNote) {
       setMatchupBody(getMatchupNoteBody(existingNote, lang));
@@ -178,12 +246,10 @@ export function MainWindow() {
     }
   }, [currentKey, existingNote?.updatedAt, lang]);
 
-  // Sync self common memo
   useEffect(() => {
     setSelfBody(existingSelfNote?.body ?? '');
   }, [myNormKey, existingSelfNote?.updatedAt]);
 
-  // Sync enemy counter memo
   useEffect(() => {
     setEnemyBody(existingEnemyNote?.body ?? '');
   }, [enemyNormKey, existingEnemyNote?.updatedAt]);
@@ -242,7 +308,9 @@ export function MainWindow() {
   }, [enemyNotesMap, searchQuery]);
 
   const totalMemoCount =
-    Object.keys(notesMap).length + Object.keys(selfNotesMap).length + Object.keys(enemyNotesMap).length;
+    Object.keys(notesMap).length +
+    Object.keys(selfNotesMap).length +
+    Object.keys(enemyNotesMap).length;
 
   function presetTitle(id: PresetId): string {
     if (id === 'recommended') return m.presetRecommendedTitle;
@@ -250,10 +318,25 @@ export function MainWindow() {
     return m.presetStudyTitle;
   }
 
-  function presetDesc(id: PresetId): string {
-    if (id === 'recommended') return m.presetRecommendedDesc;
-    if (id === 'minimal') return m.presetMinimalDesc;
-    return m.presetStudyDesc;
+  async function commitShortcutChange(slot: ShortcutSlotKey, nextShortcut: string) {
+    const nextSettings: OverlaySettings = {
+      ...settingsDraft,
+      language: data.settings.language ?? lang,
+      ...(slot === 'peek' ? { peekShortcut: nextShortcut } : {}),
+      ...(slot === 'lock' ? { lockShortcut: nextShortcut } : {}),
+      ...(slot === 'cycleScope' ? { cycleScopeShortcut: nextShortcut } : {}),
+    };
+    setSettingsError(null);
+    try {
+      const updated = await api.updateSettings(nextSettings);
+      setData(updated);
+      setSettingsDraft(updated.settings);
+      const latestStatus = await api.getShortcutStatus();
+      setShortcutStatus(latestStatus);
+      toast.success(m.toastShortcutUpdated);
+    } catch (err) {
+      setSettingsError(localizeKnownError(err, lang));
+    }
   }
 
   async function handleLanguageChange(nextLang: Language) {
@@ -272,27 +355,6 @@ export function MainWindow() {
     }
   }
 
-  async function handleCompleteWelcome() {
-    const applied = applyPresetToSettings(data.settings, welcomePreset);
-    const updated = await api.updateSettings({
-      ...applied,
-      onboardingDismissed: true,
-      language: data.settings.language ?? lang,
-    });
-    setData(updated);
-    setSettingsDraft(updated.settings);
-    toast.success(fmt(m.toastPresetApplied, { name: presetTitle(welcomePreset) }));
-  }
-
-  async function handleReopenWelcome() {
-    const updated = await api.updateSettings({
-      ...data.settings,
-      onboardingDismissed: false,
-    });
-    setData(updated);
-    setSettingsDraft(updated.settings);
-  }
-
   async function handleApplyPreset(presetId: PresetId) {
     setSettingsError(null);
     const applied = applyPresetToSettings(
@@ -304,6 +366,22 @@ export function MainWindow() {
       setData(updated);
       setSettingsDraft(updated.settings);
       toast.success(fmt(m.toastPresetApplied, { name: presetTitle(presetId) }));
+    } catch (err) {
+      setSettingsError(localizeKnownError(err, lang));
+    }
+  }
+
+  async function handleToggleChampSelect(enabled: boolean) {
+    const nextSettings: OverlaySettings = {
+      ...settingsDraft,
+      enableChampSelectDetection: enabled,
+      language: data.settings.language ?? lang,
+    };
+    setSettingsDraft(nextSettings);
+    try {
+      const updated = await api.updateSettings(nextSettings);
+      setData(updated);
+      setSettingsDraft(updated.settings);
     } catch (err) {
       setSettingsError(localizeKnownError(err, lang));
     }
@@ -337,7 +415,10 @@ export function MainWindow() {
 
   async function handleDeleteNote() {
     if (!existingNote) return;
-    const updated = await api.deleteMatchupNote(existingNote.myChampion, existingNote.enemyChampion);
+    const updated = await api.deleteMatchupNote(
+      existingNote.myChampion,
+      existingNote.enemyChampion,
+    );
     setData(updated);
     setMatchupBody('');
     toast.info(
@@ -444,7 +525,7 @@ export function MainWindow() {
   async function handleSelectLiveEnemy(enemyName: string) {
     const canon = toCanonicalChampionName(enemyName);
     setEnemyChamp(canon);
-    if (matchState.status === 'in_game') {
+    if (matchState.status === 'in_game' || matchState.status === 'champ_select') {
       const updated = await api.selectEnemy(canon);
       setMatchState(updated);
       toast.info(
@@ -462,31 +543,17 @@ export function MainWindow() {
     setMatchState(state);
     if (state.myChampion) setMyChamp(toCanonicalChampionName(state.myChampion));
     if (state.selectedEnemy) setEnemyChamp(toCanonicalChampionName(state.selectedEnemy));
-    toast.success(
-      fmt(m.toastDemoStarted, {
-        my: formatChampionName(state.myChampion || canonMy, lang, 'compact'),
-        enemy: formatChampionName(state.selectedEnemy || canonEnemy, lang, 'compact'),
-      }),
-    );
+    toast.success(m.toastDemoStarted);
   }
 
   async function handleEndDemo() {
     const ended = await api.endDemoMatch();
     if (ended) {
       setMatchState((prev) => ({ ...prev, status: 'post_game', isDemo: false }));
-      toast.info(
-        fmt(m.toastDemoEnded, {
-          enemy: formatChampionName(ended.enemyChampion, lang, 'compact'),
-        }),
-      );
+      toast.info(m.toastDemoEnded);
     } else {
       await api.showPostgamePopup(canonicalMy, canonicalEnemy, true);
-      toast.info(
-        fmt(m.toastPopupOpened, {
-          my: formatChampionName(canonicalMy, lang, 'compact'),
-          enemy: formatChampionName(canonicalEnemy, lang, 'compact'),
-        }),
-      );
+      toast.info(m.toastPopupOpened);
     }
   }
 
@@ -495,16 +562,7 @@ export function MainWindow() {
     const updated = await api.setOverlayLocked(nextLocked);
     setData(updated);
     setSettingsDraft(updated.settings);
-    if (nextLocked) {
-      toast.success(m.toastOverlayLocked);
-    } else {
-      toast.info(m.toastOverlayUnlocked);
-    }
-  }
-
-  async function handlePeekTrigger() {
-    await api.triggerOverlayPeek();
-    toast.info(m.toastOverlayPeeked);
+    toast.info(nextLocked ? m.toastOverlayLocked : m.toastOverlayUnlocked);
   }
 
   // ==================== PUBLIC SHEET IMPORT ====================
@@ -685,6 +743,8 @@ export function MainWindow() {
       });
       setData(updated);
       setSettingsDraft(updated.settings);
+      const latestStatus = await api.getShortcutStatus();
+      setShortcutStatus(latestStatus);
       toast.success(m.toastSettingsSaved);
     } catch (err) {
       setSettingsError(localizeKnownError(err, lang));
@@ -692,10 +752,59 @@ export function MainWindow() {
   }
 
   const isDemoActive = matchState.status === 'in_game' && matchState.isDemo;
-  const statusMyLabel = formatChampionName(matchState.myChampion || '', lang, 'compact');
-  const statusEnemyLabel = formatChampionName(matchState.selectedEnemy || '', lang, 'compact');
   const myCompactLabel = formatChampionName(canonicalMy, lang, 'compact');
   const enemyCompactLabel = formatChampionName(canonicalEnemy, lang, 'compact');
+
+  const statusKind =
+    matchState.status === 'in_game'
+      ? matchState.isDemo
+        ? 'demo'
+        : 'live'
+      : matchState.status === 'champ_select'
+        ? 'champ-select'
+        : 'idle';
+
+  const statusText =
+    matchState.status === 'in_game'
+      ? matchState.isDemo
+        ? m.statusDemo
+        : m.statusInGame
+      : matchState.status === 'champ_select'
+        ? m.statusChampSelect
+        : m.statusIdle;
+
+  const enemyStripLabel =
+    matchState.status === 'champ_select'
+      ? m.badgeChampSelectEnemies
+      : matchState.isDemo
+        ? m.badgeDemoEnemies
+        : m.badgeLiveEnemies;
+
+  const shortcutRows: Array<{
+    key: ShortcutSlotKey;
+    label: string;
+    value: string;
+    slotStatus: ShortcutSlotStatus;
+  }> = [
+    {
+      key: 'peek',
+      label: m.labelPeekHotkey,
+      value: settingsDraft.peekShortcut,
+      slotStatus: shortcutStatus.peek,
+    },
+    {
+      key: 'lock',
+      label: m.labelLockHotkey,
+      value: settingsDraft.lockShortcut,
+      slotStatus: shortcutStatus.lock,
+    },
+    {
+      key: 'cycleScope',
+      label: m.labelCycleScopeHotkey,
+      value: settingsDraft.cycleScopeShortcut,
+      slotStatus: shortcutStatus.cycleScope,
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -704,140 +813,86 @@ export function MainWindow() {
         theme="dark"
         offset={16}
         toastOptions={{
-          duration: 2600,
+          duration: 2400,
           className: 'lanepin-toast',
         }}
       />
 
-      {/* First-Run 15-Second Welcome Setup Modal */}
-      {!data.settings.onboardingDismissed && (
-        <div className="welcome-backdrop" role="dialog" aria-modal="true" aria-label={m.welcomeTitle}>
-          <div className="welcome-modal">
-            <div className="welcome-header">
-              <div>
-                <span className="badge badge-gold">{m.welcomeBadge}</span>
-                <h2 className="welcome-title">{m.welcomeTitle}</h2>
-              </div>
-              <div className="lang-pill" role="group" aria-label={m.langSwitchAria}>
-                <button
-                  type="button"
-                  className={`lang-pill-btn ${lang === 'ja' ? 'active' : ''}`}
-                  onClick={() => void handleLanguageChange('ja')}
-                  aria-pressed={lang === 'ja'}
-                >
-                  {m.langJaLabel}
-                </button>
-                <button
-                  type="button"
-                  className={`lang-pill-btn ${lang === 'en' ? 'active' : ''}`}
-                  onClick={() => void handleLanguageChange('en')}
-                  aria-pressed={lang === 'en'}
-                >
-                  {m.langEnLabel}
-                </button>
-              </div>
-            </div>
-
-            <div className="welcome-step">
-              <div className="welcome-step-title">{m.welcomeStep1Title}</div>
-              <div className="preset-grid">
-                {PRESET_ORDER.map((id) => {
-                  const spec = OVERLAY_PRESETS[id];
-                  const selected = welcomePreset === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`preset-card ${selected ? 'active' : ''}`}
-                      onClick={() => setWelcomePreset(id)}
-                    >
-                      <div className="preset-card-head">
-                        <span className="preset-title-row">
-                          <span className="preset-icon">{spec.icon}</span>
-                          <span className="preset-title">{presetTitle(id)}</span>
-                        </span>
-                        {id === 'recommended' && (
-                          <span className="badge badge-gold">{m.presetBadgeRecommended}</span>
-                        )}
-                      </div>
-                      <div className="preset-desc">{presetDesc(id)}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="welcome-step welcome-borderless-box">
-              <div className="welcome-step-title">{m.welcomeStep2Title}</div>
-              <p className="welcome-step-body">{m.welcomeStep2Body}</p>
-            </div>
-
-            <div className="welcome-actions">
-              <button
-                type="button"
-                className="btn btn-primary welcome-start-btn"
-                onClick={() => void handleCompleteWelcome()}
-              >
-                {m.welcomeBtnStart}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Top Navigation & Status Bar */}
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">LP</div>
-          <div className="brand-copy">
-            <div className="brand-title">
-              LanePin <span className="brand-version">v{APP_VERSION}</span>
-            </div>
-            <div className="brand-sub">{m.brandSubtitle}</div>
-          </div>
+      {/* Single-Row Native Navigation Bar */}
+      <header className="navbar">
+        <div className="navbar-left">
+          <img src={appIcon} alt="LanePin" className="navbar-icon" width={18} height={18} />
+          <nav className="nav-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'matchups'}
+              className={`nav-tab ${tab === 'matchups' ? 'active' : ''}`}
+              onClick={() => setTab('matchups')}
+            >
+              {m.tabMatchups}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'sheets'}
+              className={`nav-tab ${tab === 'sheets' ? 'active' : ''}`}
+              onClick={() => setTab('sheets')}
+            >
+              {m.tabSheets}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'pack'}
+              className={`nav-tab ${tab === 'pack' ? 'active' : ''}`}
+              onClick={() => setTab('pack')}
+            >
+              {m.tabPack}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'settings'}
+              className={`nav-tab ${tab === 'settings' ? 'active' : ''}`}
+              onClick={() => setTab('settings')}
+            >
+              {m.tabSettings}
+            </button>
+          </nav>
         </div>
 
-        <div className="topbar-right">
-          <span
-            className={`status-pill ${
-              matchState.status === 'in_game'
-                ? matchState.isDemo
-                  ? 'demo'
-                  : 'live'
-                : ''
-            }`}
+        <div className="navbar-right">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              isDemoActive ? void handleEndDemo() : void handleStartDemo(myChamp, enemyChamp)
+            }
           >
+            {isDemoActive ? m.btnDemoEnd : m.btnDemoStart}
+          </button>
+
+          <span className={`status-indicator status-${statusKind}`}>
             <span className="status-dot" />
-            {matchState.status === 'in_game'
-              ? matchState.isDemo
-                ? fmt(m.statusDemo, { my: statusMyLabel, enemy: statusEnemyLabel })
-                : fmt(m.statusInGame, { my: statusMyLabel, enemy: statusEnemyLabel })
-              : m.statusIdle}
+            <span>{statusText}</span>
           </span>
 
-          {!quickStartOpen && (
+          <div className="lang-switch" role="group" aria-label={m.langSwitchAria}>
             <button
               type="button"
-              className="btn btn-sm"
-              onClick={() => setQuickStartOpen(true)}
-            >
-              {m.quickStartShow}
-            </button>
-          )}
-
-          {/* One-Click JP / EN Language Switcher Pill */}
-          <div className="lang-pill" role="group" aria-label={m.langSwitchAria}>
-            <button
-              type="button"
-              className={`lang-pill-btn ${lang === 'ja' ? 'active' : ''}`}
+              className={`lang-btn ${lang === 'ja' ? 'active' : ''}`}
               onClick={() => void handleLanguageChange('ja')}
               aria-pressed={lang === 'ja'}
             >
               {m.langJaLabel}
             </button>
+            <span className="lang-sep" aria-hidden="true">
+              /
+            </span>
             <button
               type="button"
-              className={`lang-pill-btn ${lang === 'en' ? 'active' : ''}`}
+              className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
               onClick={() => void handleLanguageChange('en')}
               aria-pressed={lang === 'en'}
             >
@@ -847,173 +902,40 @@ export function MainWindow() {
         </div>
       </header>
 
-      {/* Slim 30-Second Quick Try Bar */}
-      {quickStartOpen && (
-        <section className="quickstart-bar" aria-label={m.quickStartBadge}>
-          <div className="quickstart-steps">
-            <span className="badge badge-gold quickstart-badge">{m.quickStartBadge}</span>
-
-            <div className="quickstart-step">
-              {isDemoActive ? (
-                <span className="quickstart-done">✓ {m.quickStartStep1Done}</span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-cyan"
-                  onClick={() => void handleStartDemo(myChamp, enemyChamp)}
-                >
-                  {m.quickStartStep1Title}
-                </button>
-              )}
-            </div>
-
-            <span className="quickstart-arrow" aria-hidden="true">
-              →
-            </span>
-
-            <div className="quickstart-step">
-              <button
-                type="button"
-                className="btn btn-sm"
-                title={data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
-                onClick={() => void handleToggleLock()}
-              >
-                {data.settings.locked
-                  ? fmt(m.quickStartStep2Lock, { shortcut: data.settings.lockShortcut })
-                  : `${m.btnLockOverlay} (${data.settings.lockShortcut})`}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => void handlePeekTrigger()}>
-                {fmt(m.quickStartStep2Peek, { shortcut: data.settings.peekShortcut })}
-              </button>
-            </div>
-
-            <span className="quickstart-arrow" aria-hidden="true">
-              →
-            </span>
-
-            <div className="quickstart-step">
-              <button
-                type="button"
-                className={`btn btn-sm ${isDemoActive ? 'btn-primary' : ''}`}
-                onClick={() => void handleEndDemo()}
-              >
-                {isDemoActive ? m.btnDemoEnd : m.quickStartStep3Title}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="quickstart-close"
-            onClick={() => setQuickStartOpen(false)}
-            title={m.quickStartHide}
-            aria-label={m.quickStartHide}
-          >
-            ×
-          </button>
-        </section>
-      )}
-
-      {/* Navigation Tabs */}
-      <nav className="tabs">
-        <div className="tabs-left">
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'matchups' ? 'active' : ''}`}
-            onClick={() => setTab('matchups')}
-          >
-            {fmt(m.tabMatchups, { count: totalMemoCount })}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'sheets' ? 'active' : ''}`}
-            onClick={() => setTab('sheets')}
-          >
-            {fmt(m.tabSheets, { count: sheetsList.length })}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'pack' ? 'active' : ''}`}
-            onClick={() => setTab('pack')}
-          >
-            {m.tabPack}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'settings' ? 'active' : ''}`}
-            onClick={() => setTab('settings')}
-          >
-            {m.tabSettings}
-          </button>
-        </div>
-
-        {!quickStartOpen && (
-          <div className="tabs-actions">
-            {isDemoActive ? (
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleEndDemo()}>
-                {m.btnDemoEnd}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-sm btn-cyan"
-                onClick={() => void handleStartDemo(myChamp, enemyChamp)}
-              >
-                {m.btnDemoStart}
-              </button>
-            )}
-            <button type="button" className="btn btn-sm" onClick={() => void handlePeekTrigger()}>
-              {fmt(m.btnPeek, { shortcut: data.settings.peekShortcut })}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => void handleToggleLock()}>
-              {data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
-            </button>
-          </div>
-        )}
-      </nav>
-
-      {/* Main Content */}
+      {/* Main Workspace */}
       <main className={`main-content ${tab === 'matchups' ? 'main-content-split' : ''}`}>
         {tab === 'matchups' && (
-          <div className="matchups-container">
-            {/* Live Enemy 1-Click Lane Swap Bar */}
+          <div className="matchups-shell">
             {liveEnemies.length > 0 && (
-              <div className="card card-compact">
-                <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
-                  <div className="row-wrap">
-                    <span className="badge badge-gold">
-                      {matchState.isDemo ? m.badgeDemoEnemies : m.badgeLiveEnemies}
-                    </span>
-                    <span className="muted">{m.laneSwapHint}</span>
-                    <div className="enemy-pills">
-                      {liveEnemies.map((e) => {
-                        const canon = toCanonicalChampionName(e.championName);
-                        return (
-                          <button
-                            key={e.championName}
-                            type="button"
-                            className={`enemy-pill ${canon === canonicalEnemy ? 'selected' : ''}`}
-                            onClick={() => void handleSelectLiveEnemy(canon)}
-                          >
-                            {e.position ? `${e.position} · ` : ''}
-                            {formatChampionName(canon, lang, 'compact')}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              <div className="enemy-strip">
+                <span className="enemy-strip-label">{enemyStripLabel}</span>
+                <div className="enemy-strip-list">
+                  {liveEnemies.map((e) => {
+                    const canon = toCanonicalChampionName(e.championName);
+                    return (
+                      <button
+                        key={e.championName}
+                        type="button"
+                        className={`enemy-btn ${canon === canonicalEnemy ? 'selected' : ''}`}
+                        onClick={() => void handleSelectLiveEnemy(canon)}
+                      >
+                        {e.position ? `${e.position} ` : ''}
+                        {formatChampionName(canon, lang, 'compact')}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            <div className="matchup-layout">
-              {/* Left Sidebar: 3-Slot Saved Notes Browser */}
-              <aside className="card sidebar-card">
-                <div className="card-title">
-                  <span>{m.savedNotesTitle}</span>
+            <div className="matchup-workspace">
+              {/* Left Sidebar: Saved Notes List */}
+              <aside className="notes-sidebar">
+                <div className="sidebar-header">
+                  <span className="sidebar-title">{m.savedNotesTitle}</span>
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn-link"
                     onClick={() => {
                       if (editorScope === 'matchup') setMatchupBody('');
                       else if (editorScope === 'self') setSelfBody('');
@@ -1024,39 +946,41 @@ export function MainWindow() {
                   </button>
                 </div>
 
-                {/* 3-Slot Sidebar Filter Pills */}
-                <div className="sidebar-scope-pills" role="tablist">
+                <div className="segmented-control sidebar-filters" role="tablist">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={sidebarScope === 'matchup'}
-                    className={`sidebar-scope-pill ${sidebarScope === 'matchup' ? 'active' : ''}`}
+                    className={`segmented-btn ${sidebarScope === 'matchup' ? 'active' : ''}`}
                     onClick={() => setSidebarScope('matchup')}
                   >
-                    {m.sidebarFilterAll} ({Object.keys(notesMap).length})
+                    <span>{m.sidebarFilterAll}</span>
+                    <span className="num-count">{Object.keys(notesMap).length}</span>
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={sidebarScope === 'self'}
-                    className={`sidebar-scope-pill ${sidebarScope === 'self' ? 'active' : ''}`}
+                    className={`segmented-btn ${sidebarScope === 'self' ? 'active' : ''}`}
                     onClick={() => setSidebarScope('self')}
                   >
-                    {m.sidebarFilterSelf} ({Object.keys(selfNotesMap).length})
+                    <span>{m.sidebarFilterSelf}</span>
+                    <span className="num-count">{Object.keys(selfNotesMap).length}</span>
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={sidebarScope === 'enemy'}
-                    className={`sidebar-scope-pill ${sidebarScope === 'enemy' ? 'active' : ''}`}
+                    className={`segmented-btn ${sidebarScope === 'enemy' ? 'active' : ''}`}
                     onClick={() => setSidebarScope('enemy')}
                   >
-                    {m.sidebarFilterEnemy} ({Object.keys(enemyNotesMap).length})
+                    <span>{m.sidebarFilterEnemy}</span>
+                    <span className="num-count">{Object.keys(enemyNotesMap).length}</span>
                   </button>
                 </div>
 
                 <input
-                  className="input"
+                  className="input sidebar-search"
                   placeholder={m.searchNotesPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -1065,7 +989,7 @@ export function MainWindow() {
                 <div className="sidebar-list">
                   {sidebarScope === 'matchup' &&
                     (savedNotesList.length === 0 ? (
-                      <div className="empty-sidebar">{m.emptyNotesHint}</div>
+                      <div className="empty-state">{m.emptyNotesHint}</div>
                     ) : (
                       savedNotesList.map((n) => {
                         const key = makeMatchupKey(n.myChampion ?? '', n.enemyChampion ?? '');
@@ -1073,12 +997,12 @@ export function MainWindow() {
                           ? n.quickNotes[0]?.text
                           : '';
                         const previewText =
-                          firstQuickText || getMatchupNoteBody(n, lang).replace(/\n+/g, ' · ');
+                          firstQuickText || getMatchupNoteBody(n, lang).replace(/\n+/g, ' ');
                         return (
                           <button
                             key={key}
                             type="button"
-                            className={`note-list-item ${
+                            className={`note-item ${
                               editorScope === 'matchup' && key === currentKey ? 'active' : ''
                             }`}
                             onClick={() => {
@@ -1087,12 +1011,12 @@ export function MainWindow() {
                               setEditorScope('matchup');
                             }}
                           >
-                            <div className="note-list-title">
+                            <div className="note-item-title">
                               {formatChampionName(n.myChampion ?? '', lang, 'compact')}{' '}
-                              <span className="vs-accent">vs</span>{' '}
+                              <span className="vs-sep">vs</span>{' '}
                               {formatChampionName(n.enemyChampion ?? '', lang, 'compact')}
                             </div>
-                            <div className="note-list-sub">{previewText || m.emptyNoteSub}</div>
+                            <div className="note-item-sub">{previewText || m.emptyNoteSub}</div>
                           </button>
                         );
                       })
@@ -1100,7 +1024,7 @@ export function MainWindow() {
 
                   {sidebarScope === 'self' &&
                     (savedSelfList.length === 0 ? (
-                      <div className="empty-sidebar">{m.emptySelfNotesHint}</div>
+                      <div className="empty-state">{m.emptySelfNotesHint}</div>
                     ) : (
                       savedSelfList.map((memo) => {
                         const key = normalizeChampionName(memo.champion);
@@ -1108,7 +1032,7 @@ export function MainWindow() {
                           <button
                             key={key}
                             type="button"
-                            className={`note-list-item ${
+                            className={`note-item ${
                               editorScope === 'self' && key === myNormKey ? 'active' : ''
                             }`}
                             onClick={() => {
@@ -1116,14 +1040,11 @@ export function MainWindow() {
                               setEditorScope('self');
                             }}
                           >
-                            <div className="note-list-title">
-                              <span className="badge badge-cyan" style={{ marginRight: 6 }}>
-                                {m.sidebarFilterSelf}
-                              </span>
+                            <div className="note-item-title">
                               {formatChampionName(memo.champion, lang, 'compact')}
                             </div>
-                            <div className="note-list-sub">
-                              {memo.body.replace(/\n+/g, ' · ') || m.emptyNoteSub}
+                            <div className="note-item-sub">
+                              {memo.body.replace(/\n+/g, ' ') || m.emptyNoteSub}
                             </div>
                           </button>
                         );
@@ -1132,7 +1053,7 @@ export function MainWindow() {
 
                   {sidebarScope === 'enemy' &&
                     (savedEnemyList.length === 0 ? (
-                      <div className="empty-sidebar">{m.emptyEnemyNotesHint}</div>
+                      <div className="empty-state">{m.emptyEnemyNotesHint}</div>
                     ) : (
                       savedEnemyList.map((memo) => {
                         const key = normalizeChampionName(memo.champion);
@@ -1140,7 +1061,7 @@ export function MainWindow() {
                           <button
                             key={key}
                             type="button"
-                            className={`note-list-item ${
+                            className={`note-item ${
                               editorScope === 'enemy' && key === enemyNormKey ? 'active' : ''
                             }`}
                             onClick={() => {
@@ -1148,14 +1069,11 @@ export function MainWindow() {
                               setEditorScope('enemy');
                             }}
                           >
-                            <div className="note-list-title">
-                              <span className="badge badge-danger" style={{ marginRight: 6 }}>
-                                vs
-                              </span>
-                              {formatChampionName(memo.champion, lang, 'compact')}
+                            <div className="note-item-title">
+                              vs {formatChampionName(memo.champion, lang, 'compact')}
                             </div>
-                            <div className="note-list-sub">
-                              {memo.body.replace(/\n+/g, ' · ') || m.emptyNoteSub}
+                            <div className="note-item-sub">
+                              {memo.body.replace(/\n+/g, ' ') || m.emptyNoteSub}
                             </div>
                           </button>
                         );
@@ -1164,12 +1082,12 @@ export function MainWindow() {
                 </div>
               </aside>
 
-              {/* Right Editor: 3-Slot Free-Text Memo + Quick Notes + Public Sheet Refs */}
-              <section className="editor-column">
-                {/* Matchup Selector with cmdk ChampionPicker */}
-                <div className="card selector-card">
+              {/* Right Editor Pane */}
+              <section className="editor-pane">
+                {/* Champion Pair Selector */}
+                <div className="editor-section selector-section">
                   <div className="matchup-picker-row">
-                    <div className="field" style={{ marginBottom: 0 }}>
+                    <div className="field field-compact">
                       <label>{m.myChampionLabel}</label>
                       <ChampionPicker
                         value={myChamp}
@@ -1192,7 +1110,7 @@ export function MainWindow() {
                       ⇄
                     </button>
 
-                    <div className="field" style={{ marginBottom: 0 }}>
+                    <div className="field field-compact">
                       <label>{m.enemyChampionLabel}</label>
                       <ChampionPicker
                         value={enemyChamp}
@@ -1204,50 +1122,48 @@ export function MainWindow() {
                   </div>
                 </div>
 
-                {/* TIER 1: 3-Slot Free-Text Personal Memo Card */}
-                <div className="card">
-                  <div className="scope-tabs-bar" role="tablist">
+                {/* 3-Slot Memo Editor */}
+                <div className="editor-section">
+                  <div className="scope-tabs" role="tablist">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={editorScope === 'matchup'}
-                      className={`scope-tab-btn ${editorScope === 'matchup' ? 'active' : ''}`}
+                      className={`scope-tab ${editorScope === 'matchup' ? 'active' : ''}`}
                       onClick={() => setEditorScope('matchup')}
                     >
-                      {fmt(m.scopeMatchupFull, { my: myCompactLabel, enemy: enemyCompactLabel })}
-                      {resolved.hasPersonalContent && <span className="scope-dot" />}
+                      <span>{m.scopeMatchup}</span>
+                      {resolved.hasPersonalContent && <span className="has-content-dot" />}
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={editorScope === 'self'}
-                      className={`scope-tab-btn ${editorScope === 'self' ? 'active' : ''}`}
+                      className={`scope-tab ${editorScope === 'self' ? 'active' : ''}`}
                       onClick={() => setEditorScope('self')}
                     >
-                      {fmt(m.scopeSelfFull, { champ: myCompactLabel })}
-                      {resolved.hasSelfContent && <span className="scope-dot" />}
+                      <span>{m.scopeSelf}</span>
+                      {resolved.hasSelfContent && <span className="has-content-dot" />}
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={editorScope === 'enemy'}
-                      className={`scope-tab-btn ${editorScope === 'enemy' ? 'active' : ''}`}
+                      className={`scope-tab ${editorScope === 'enemy' ? 'active' : ''}`}
                       onClick={() => setEditorScope('enemy')}
                     >
-                      {fmt(m.scopeEnemyFull, { champ: enemyCompactLabel })}
-                      {resolved.hasEnemyContent && <span className="scope-dot" />}
+                      <span>{m.scopeEnemy}</span>
+                      {resolved.hasEnemyContent && <span className="has-content-dot" />}
                     </button>
                   </div>
 
-                  {/* SLOT 1: Matchup Free-Text Memo */}
                   {editorScope === 'matchup' && (
                     <form onSubmit={handleSaveNote}>
-                      <div className="card-title">
-                        <span className="title-with-dot">
-                          <span className="dot-gold" />
-                          {m.tier1Title}
-                        </span>
-                        <div className="row-wrap">
+                      <div className="section-header">
+                        <h2 className="section-heading">
+                          {myCompactLabel} <span className="vs-sep">vs</span> {enemyCompactLabel}
+                        </h2>
+                        <div className="action-group">
                           <button
                             type="button"
                             className="btn btn-sm"
@@ -1286,15 +1202,13 @@ export function MainWindow() {
                     </form>
                   )}
 
-                  {/* SLOT 2: Self Champion Common Memo */}
                   {editorScope === 'self' && (
                     <form onSubmit={handleSaveSelfNote}>
-                      <div className="card-title">
-                        <span className="title-with-dot">
-                          <span className="dot-cyan" />
+                      <div className="section-header">
+                        <h2 className="section-heading">
                           {fmt(m.selfMemoTitle, { champ: myCompactLabel })}
-                        </span>
-                        <div className="row-wrap">
+                        </h2>
+                        <div className="action-group">
                           {existingSelfNote && (
                             <button
                               type="button"
@@ -1309,9 +1223,6 @@ export function MainWindow() {
                           </button>
                         </div>
                       </div>
-                      <p className="muted" style={{ marginTop: 0, marginBottom: 8, lineHeight: 1.5 }}>
-                        {fmt(m.selfMemoDesc, { champ: myCompactLabel })}
-                      </p>
                       <textarea
                         className="textarea memo-textarea"
                         value={selfBody}
@@ -1327,15 +1238,13 @@ export function MainWindow() {
                     </form>
                   )}
 
-                  {/* SLOT 3: Enemy Champion Common Counter Memo */}
                   {editorScope === 'enemy' && (
                     <form onSubmit={handleSaveEnemyNote}>
-                      <div className="card-title">
-                        <span className="title-with-dot">
-                          <span className="dot-danger" />
+                      <div className="section-header">
+                        <h2 className="section-heading">
                           {fmt(m.enemyMemoTitle, { champ: enemyCompactLabel })}
-                        </span>
-                        <div className="row-wrap">
+                        </h2>
+                        <div className="action-group">
                           {existingEnemyNote && (
                             <button
                               type="button"
@@ -1350,9 +1259,6 @@ export function MainWindow() {
                           </button>
                         </div>
                       </div>
-                      <p className="muted" style={{ marginTop: 0, marginBottom: 8, lineHeight: 1.5 }}>
-                        {fmt(m.enemyMemoDesc, { champ: enemyCompactLabel })}
-                      </p>
                       <textarea
                         className="textarea memo-textarea"
                         value={enemyBody}
@@ -1369,53 +1275,49 @@ export function MainWindow() {
                   )}
                 </div>
 
-                {/* Post-Game Quick Notes (Newest First) */}
-                <div className="card">
-                  <div className="card-title">
-                    <span>{m.quickNotesTitle}</span>
+                {/* Post-Game 1-Line Notes */}
+                <div className="editor-section">
+                  <div className="section-header">
+                    <h2 className="section-heading">{m.quickNotesTitle}</h2>
                     <button
                       type="button"
                       className="btn btn-sm"
                       onClick={() => {
                         void api.showPostgamePopup(canonicalMy, canonicalEnemy, true);
-                        toast.info(
-                          fmt(m.toastPopupOpened, {
-                            my: myCompactLabel,
-                            enemy: enemyCompactLabel,
-                          }),
-                        );
+                        toast.info(m.toastPopupOpened);
                       }}
                     >
                       {m.btnTestPopup}
                     </button>
                   </div>
-                  <form className="row" onSubmit={handleAddQuickNote} style={{ marginBottom: 8 }}>
+
+                  <form className="inline-form" onSubmit={handleAddQuickNote}>
                     <input
                       className="input"
                       value={newQuickLine}
                       onChange={(e) => setNewQuickLine(e.target.value)}
                       placeholder={m.quickNotePlaceholder}
                     />
-                    <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }}>
+                    <button type="submit" className="btn btn-primary btn-shrink">
                       {m.btnAddQuickNote}
                     </button>
                   </form>
+
                   {existingNote && existingQuickNotes.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div className="quick-note-list">
                       {existingQuickNotes.map((q, idx) => (
                         <div key={`${q?.createdAt ?? ''}-${idx}`} className="quick-note-row">
-                          <span>
+                          <span className="quick-note-text">
                             {idx === 0 && (
-                              <span className="badge badge-gold" style={{ marginRight: 6 }}>
-                                {m.badgeNewest}
-                              </span>
+                              <span className="quick-note-tag">{m.badgeNewest}</span>
                             )}
                             {q?.text ?? ''}
                           </span>
                           <button
                             type="button"
-                            className="btn btn-sm"
+                            className="btn-icon"
                             onClick={() => void handleRemoveQuickNote(idx)}
+                            aria-label={m.btnDelete}
                           >
                             ×
                           </button>
@@ -1423,47 +1325,49 @@ export function MainWindow() {
                       ))}
                     </div>
                   ) : (
-                    <div className="muted">{m.emptyQuickNotesHint}</div>
+                    <div className="muted-text">{m.emptyQuickNotesHint}</div>
                   )}
                 </div>
 
-                {/* TIER 2: Public Sheet References (Read-Only Attribution) */}
-                <div className="card">
-                  <div className="card-title">
-                    <span>{m.tier2Title}</span>
-                    <span className="badge">{m.badgeReadOnly}</span>
+                {/* Imported Public Sheet References */}
+                <div className="editor-section">
+                  <div className="section-header">
+                    <h2 className="section-heading">{m.sheetRefTitle}</h2>
                   </div>
+
                   {resolved.sheetReferences.length === 0 ? (
-                    <div className="muted">
+                    <div className="muted-text">
                       {fmt(m.emptySheetRefHint, {
                         my: myCompactLabel,
                         enemy: enemyCompactLabel,
                       })}
                     </div>
                   ) : (
-                    resolved.sheetReferences.map((ref) => (
-                      <div
-                        key={`${ref.sheetId}-${ref.entry.enemyChampion}`}
-                        className="sheet-ref-card"
-                      >
-                        <div className="sheet-ref-meta">
-                          <span className="badge badge-cyan">{ref.sheetName}</span>
-                          <span>{fmt(m.sheetMetaBy, { author: ref.author })}</span>
-                          {ref.patch && (
-                            <span className="badge">{fmt(m.sheetMetaPatch, { patch: ref.patch })}</span>
-                          )}
-                          {ref.entry.difficulty && (
-                            <span className="badge badge-gold">{ref.entry.difficulty}</span>
-                          )}
+                    <div className="sheet-ref-list">
+                      {resolved.sheetReferences.map((ref) => (
+                        <div
+                          key={`${ref.sheetId}-${ref.entry.enemyChampion}`}
+                          className="sheet-ref-item"
+                        >
+                          <div className="sheet-ref-meta">
+                            <span className="sheet-ref-name">{ref.sheetName}</span>
+                            <span>{fmt(m.sheetMetaBy, { author: ref.author })}</span>
+                            {ref.patch && (
+                              <span>{fmt(m.sheetMetaPatch, { patch: ref.patch })}</span>
+                            )}
+                            {ref.entry.difficulty && (
+                              <span className="sheet-ref-diff">{ref.entry.difficulty}</span>
+                            )}
+                          </div>
+                          <div className="sheet-ref-text">{ref.entry.notes}</div>
                           {ref.sourceUrl && (
-                            <span className="muted" style={{ wordBreak: 'break-all' }}>
+                            <div className="sheet-ref-url">
                               {fmt(m.sheetMetaSource, { url: ref.sourceUrl })}
-                            </span>
+                            </div>
                           )}
                         </div>
-                        <div className="sheet-ref-text">{ref.entry.notes}</div>
-                      </div>
-                    ))
+                      ))}
+                    </div>
                   )}
                 </div>
               </section>
@@ -1473,17 +1377,14 @@ export function MainWindow() {
 
         {/* ==================== PUBLIC SHEETS TAB ==================== */}
         {tab === 'sheets' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="card">
-              <div className="card-title">
-                <span>{m.sheetImportTitle}</span>
-                <span className="badge badge-cyan">{m.badgeStrictHttps}</span>
+          <div className="page-container">
+            <section className="page-section">
+              <div className="section-header">
+                <h2 className="section-heading">{m.sheetImportTitle}</h2>
               </div>
-              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
-                {m.sheetImportDesc}
-              </p>
+              <p className="section-desc">{m.sheetImportDesc}</p>
 
-              <div className="row" style={{ marginBottom: 10 }}>
+              <div className="inline-form">
                 <input
                   className="input"
                   value={sheetUrl}
@@ -1492,8 +1393,7 @@ export function MainWindow() {
                 />
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={{ flexShrink: 0 }}
+                  className="btn btn-primary btn-shrink"
                   disabled={fetchingCsv || !sheetUrl.trim()}
                   onClick={() => void handleFetchSheetUrl()}
                 >
@@ -1504,13 +1404,14 @@ export function MainWindow() {
               <div className="field">
                 <label>{m.labelPasteCsv}</label>
                 <textarea
-                  className="textarea"
+                  className="textarea code-textarea"
                   value={rawCsv}
                   onChange={(e) => setRawCsv(e.target.value)}
                   placeholder={m.placeholderPasteCsv}
                 />
               </div>
-              <div className="row">
+
+              <div className="action-group">
                 <button
                   type="button"
                   className="btn"
@@ -1520,12 +1421,15 @@ export function MainWindow() {
                   {m.btnParseCsv}
                 </button>
               </div>
+
               {csvError && <div className="error-text">{csvError}</div>}
 
               {parsedRows.length > 1 && (
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                  <div className="card-title">
-                    <span>{fmt(m.mappingTitle, { count: parsedRows.length - 1 })}</span>
+                <div className="sub-section">
+                  <div className="section-header">
+                    <h3 className="section-heading">
+                      {fmt(m.mappingTitle, { count: parsedRows.length - 1 })}
+                    </h3>
                   </div>
 
                   <div className="grid-2">
@@ -1640,221 +1544,232 @@ export function MainWindow() {
                     </div>
                   </div>
 
-                  <button type="button" className="btn btn-primary" onClick={() => void handleSaveSheet()}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handleSaveSheet()}
+                  >
                     {m.btnSaveSheet}
                   </button>
                 </div>
               )}
-            </div>
+            </section>
 
-            <div className="card">
-              <div className="card-title">
-                <span>{fmt(m.importedSheetsTitle, { count: sheetsList.length })}</span>
+            <section className="page-section">
+              <div className="section-header">
+                <h2 className="section-heading">
+                  {m.importedSheetsTitle}{' '}
+                  <span className="num-count">{sheetsList.length}</span>
+                </h2>
               </div>
+
               {sheetsList.length === 0 ? (
-                <div className="muted">{m.emptyImportedSheets}</div>
+                <div className="muted-text">{m.emptyImportedSheets}</div>
               ) : (
-                sheetsList.map((s) => (
-                  <div key={s.id} className="sheet-ref-card">
-                    <div className="row" style={{ justifyContent: 'space-between' }}>
-                      <div className="sheet-ref-meta" style={{ marginBottom: 0 }}>
-                        <strong>{s.name}</strong>
-                        <span className="badge">{fmt(m.sheetMetaBy, { author: s.author })}</span>
-                        <span className="badge badge-gold">
-                          {fmt(m.sheetMetaPatch, { patch: s.patch })}
-                        </span>
-                        {s.myChampion && (
-                          <span className="badge badge-cyan">
-                            {formatChampionName(s.myChampion, lang, 'compact')}
+                <div className="sheet-ref-list">
+                  {sheetsList.map((s) => (
+                    <div key={s.id} className="sheet-ref-item">
+                      <div className="sheet-row-head">
+                        <div className="sheet-ref-meta">
+                          <span className="sheet-ref-name">{s.name}</span>
+                          <span>{fmt(m.sheetMetaBy, { author: s.author })}</span>
+                          <span>{fmt(m.sheetMetaPatch, { patch: s.patch })}</span>
+                          {s.myChampion && (
+                            <span>{formatChampionName(s.myChampion, lang, 'compact')}</span>
+                          )}
+                          <span className="num-count">
+                            {fmt(m.matchupCountSuffix, {
+                              count: Array.isArray(s.entries) ? s.entries.length : 0,
+                            })}
                           </span>
-                        )}
-                        <span className="muted">
-                          {fmt(m.matchupCountSuffix, {
-                            count: Array.isArray(s.entries) ? s.entries.length : 0,
-                          })}
-                        </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => void handleDeleteSheet(s.id)}
+                        >
+                          {m.btnRemove}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
-                        onClick={() => void handleDeleteSheet(s.id)}
-                      >
-                        {m.btnRemove}
-                      </button>
+                      {s.sourceUrl && (
+                        <div className="sheet-ref-url">
+                          {fmt(m.sheetMetaSource, { url: s.sourceUrl })}
+                        </div>
+                      )}
                     </div>
-                    {s.sourceUrl && (
-                      <div className="muted" style={{ marginTop: 4, wordBreak: 'break-all' }}>
-                        {fmt(m.sheetMetaSource, { url: s.sourceUrl })}
-                      </div>
-                    )}
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
-            </div>
+            </section>
           </div>
         )}
 
-        {/* ==================== JSON PACK TAB ==================== */}
+        {/* ==================== SHARE / JSON PACK TAB ==================== */}
         {tab === 'pack' && (
-          <div className="grid-2">
-            <div className="card">
-              <div className="card-title">
-                <span>{m.packExportTitle}</span>
-                <span className="badge badge-gold">
+          <div className="page-container">
+            <div className="grid-2 pack-grid">
+              <section className="page-section">
+                <div className="section-header">
+                  <h2 className="section-heading">{m.packExportTitle}</h2>
+                </div>
+                <p className="section-desc">{m.packExportDesc}</p>
+                <div className="muted-text pack-count">
                   {fmt(m.packAllNotesCount, {
                     matchup: Object.keys(notesMap).length,
                     self: Object.keys(selfNotesMap).length,
                     enemy: Object.keys(enemyNotesMap).length,
                   })}
-                </span>
-              </div>
-              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
-                {m.packExportDesc}
-              </p>
-              <div className="field">
-                <label>{m.labelPackName}</label>
-                <input
-                  className="input"
-                  value={packName}
-                  onChange={(e) => setPackName(e.target.value)}
-                  placeholder={m.defaultPackName}
-                />
-              </div>
-              <div className="field">
-                <label>{m.labelPackAuthor}</label>
-                <input
-                  className="input"
-                  value={packAuthor}
-                  onChange={(e) => setPackAuthor(e.target.value)}
-                  placeholder={m.placeholderPackAuthor}
-                />
-              </div>
-              <div className="field">
-                <label>{m.labelPatch}</label>
-                <input
-                  className="input"
-                  value={packPatch}
-                  onChange={(e) => setPackPatch(e.target.value)}
-                  placeholder={m.placeholderPatch}
-                />
-              </div>
-              <div className="row">
-                <button type="button" className="btn btn-primary" onClick={handleDownloadPack}>
-                  {m.btnDownloadJson}
-                </button>
-                <button type="button" className="btn" onClick={() => void handleCopyPack()}>
-                  {m.btnCopyJson}
-                </button>
-              </div>
-            </div>
+                </div>
 
-            <div className="card">
-              <div className="card-title">
-                <span>{m.packImportTitle}</span>
-              </div>
-              <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
-                {m.packImportDesc}
-              </p>
-              <div className="field">
-                <label>{m.labelLoadJsonFile}</label>
-                <input
-                  type="file"
-                  className="file-input"
-                  accept=".json,application/json"
-                  onChange={handlePackFileChange}
-                />
-              </div>
-              <div className="field">
-                <label>{m.labelPasteJson}</label>
-                <textarea
-                  className="textarea"
-                  value={importPackText}
-                  onChange={(e) => setImportPackText(e.target.value)}
-                  placeholder='{"format":"lanepin-pack","version":2,"notes":[...]}'
-                />
-              </div>
-              {packError && <div className="error-text">{packError}</div>}
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!importPackText.trim()}
-                onClick={() => void handleImportPack()}
-              >
-                {m.btnImportMerge}
-              </button>
+                <div className="field">
+                  <label>{m.labelPackName}</label>
+                  <input
+                    className="input"
+                    value={packName}
+                    onChange={(e) => setPackName(e.target.value)}
+                    placeholder={m.defaultPackName}
+                  />
+                </div>
+                <div className="field">
+                  <label>{m.labelPackAuthor}</label>
+                  <input
+                    className="input"
+                    value={packAuthor}
+                    onChange={(e) => setPackAuthor(e.target.value)}
+                    placeholder={m.placeholderPackAuthor}
+                  />
+                </div>
+                <div className="field">
+                  <label>{m.labelPatch}</label>
+                  <input
+                    className="input"
+                    value={packPatch}
+                    onChange={(e) => setPackPatch(e.target.value)}
+                    placeholder={m.placeholderPatch}
+                  />
+                </div>
+                <div className="action-group">
+                  <button type="button" className="btn btn-primary" onClick={handleDownloadPack}>
+                    {m.btnDownloadJson}
+                  </button>
+                  <button type="button" className="btn" onClick={() => void handleCopyPack()}>
+                    {m.btnCopyJson}
+                  </button>
+                </div>
+              </section>
+
+              <section className="page-section">
+                <div className="section-header">
+                  <h2 className="section-heading">{m.packImportTitle}</h2>
+                </div>
+                <p className="section-desc">{m.packImportDesc}</p>
+
+                <div className="field">
+                  <label>{m.labelLoadJsonFile}</label>
+                  <input
+                    type="file"
+                    className="file-input"
+                    accept=".json,application/json"
+                    onChange={handlePackFileChange}
+                  />
+                </div>
+                <div className="field">
+                  <label>{m.labelPasteJson}</label>
+                  <textarea
+                    className="textarea code-textarea"
+                    value={importPackText}
+                    onChange={(e) => setImportPackText(e.target.value)}
+                    placeholder='{"format":"lanepin-pack","version":2,"notes":[]}'
+                  />
+                </div>
+                {packError && <div className="error-text">{packError}</div>}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!importPackText.trim()}
+                  onClick={() => void handleImportPack()}
+                >
+                  {m.btnImportMerge}
+                </button>
+              </section>
             </div>
           </div>
         )}
 
-        {/* ==================== OVERLAY & SETTINGS TAB ==================== */}
+        {/* ==================== SETTINGS TAB ==================== */}
         {tab === 'settings' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* 1-Click 3 Curated Preset Cards */}
-            <div className="card">
-              <div className="card-title">
-                <span>{m.presetsSectionTitle}</span>
-              </div>
-              <div className="preset-grid">
-                {PRESET_ORDER.map((id) => {
-                  const spec = OVERLAY_PRESETS[id];
-                  const isActive = data.settings.preset === id;
-                  return (
+          <div className="page-container settings-container">
+            {/* Presets: Compact 1-row 3-button segmented control */}
+            <section className="page-section">
+              <div className="settings-inline-row">
+                <h2 className="section-heading">{m.presetsSectionTitle}</h2>
+                <div className="segmented-control preset-segmented" role="group">
+                  {PRESET_ORDER.map((id) => (
                     <button
                       key={id}
                       type="button"
-                      className={`preset-card ${isActive ? 'active' : ''}`}
+                      className={`segmented-btn ${data.settings.preset === id ? 'active' : ''}`}
                       onClick={() => void handleApplyPreset(id)}
                     >
-                      <div className="preset-card-head">
-                        <span className="preset-title-row">
-                          <span className="preset-icon">{spec.icon}</span>
-                          <span className="preset-title">{presetTitle(id)}</span>
-                        </span>
-                        {isActive ? (
-                          <span className="badge badge-gold">{m.presetBadgeSelected}</span>
-                        ) : id === 'recommended' ? (
-                          <span className="badge">{m.presetBadgeRecommended}</span>
-                        ) : null}
-                      </div>
-                      <div className="preset-desc">{presetDesc(id)}</div>
+                      {presetTitle(id)}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid-2">
-              {/* Left: Detailed Custom Settings */}
-              <div className="card">
-                <div className="card-title">
-                  <span>{m.settingsModeTitle}</span>
+                  ))}
                 </div>
+              </div>
+            </section>
 
+            {/* Overlay Display & Detection Settings */}
+            <section className="page-section">
+              <div className="section-header">
+                <h2 className="section-heading">{m.settingsModeTitle}</h2>
+              </div>
+
+              <div className="field">
+                <label>{m.labelOverlayMode}</label>
+                <div className="segmented-control mode-segmented" role="group">
+                  <button
+                    type="button"
+                    className={`segmented-btn ${settingsDraft.mode === 'pin' ? 'active' : ''}`}
+                    onClick={() =>
+                      setSettingsDraft({ ...settingsDraft, mode: 'pin', preset: 'custom' })
+                    }
+                  >
+                    {m.btnModePin}
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn ${settingsDraft.mode === 'peek' ? 'active' : ''}`}
+                    onClick={() =>
+                      setSettingsDraft({ ...settingsDraft, mode: 'peek', preset: 'custom' })
+                    }
+                  >
+                    {m.btnModePeek}
+                  </button>
+                </div>
+                <div className="field-hint">
+                  {settingsDraft.mode === 'pin' ? m.modePinDesc : m.modePeekDesc}
+                </div>
+              </div>
+
+              <div className="grid-2">
                 <div className="field">
-                  <label>{m.labelOverlayMode}</label>
-                  <div className="row-wrap">
-                    <button
-                      type="button"
-                      className={`btn ${settingsDraft.mode === 'pin' ? 'btn-primary' : ''}`}
-                      onClick={() =>
-                        setSettingsDraft({ ...settingsDraft, mode: 'pin', preset: 'custom' })
-                      }
-                    >
-                      {m.btnModePin}
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn ${settingsDraft.mode === 'peek' ? 'btn-primary' : ''}`}
-                      onClick={() =>
-                        setSettingsDraft({ ...settingsDraft, mode: 'peek', preset: 'custom' })
-                      }
-                    >
-                      {m.btnModePeek}
-                    </button>
-                  </div>
-                  <span className="muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
-                    {settingsDraft.mode === 'pin' ? m.modePinDesc : m.modePeekDesc}
-                  </span>
+                  <label>{m.labelOverlayLayout}</label>
+                  <select
+                    className="select"
+                    value={settingsDraft.overlayLayout ?? 'compact_stack'}
+                    onChange={(e) =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        overlayLayout: e.target.value as OverlayLayout,
+                        preset: 'custom',
+                      })
+                    }
+                  >
+                    <option value="compact_stack">{m.layoutCompactStack}</option>
+                    <option value="matchup_only">{m.layoutMatchupOnly}</option>
+                    <option value="all_stack">{m.layoutAllStack}</option>
+                    <option value="tabs">{m.layoutTabs}</option>
+                  </select>
                 </div>
 
                 {settingsDraft.mode === 'peek' && (
@@ -1877,256 +1792,228 @@ export function MainWindow() {
                     </select>
                   </div>
                 )}
+              </div>
 
+              <div className="grid-2">
                 <div className="field">
-                  <label>{m.labelOverlayLayout}</label>
-                  <select
-                    className="select"
-                    value={settingsDraft.overlayLayout ?? 'compact_stack'}
+                  <label className="num-label">
+                    {fmt(m.labelFontSize, { size: settingsDraft.fontSize ?? 13 })}
+                  </label>
+                  <input
+                    type="range"
+                    className="range-input"
+                    min={11}
+                    max={18}
+                    step={1}
+                    value={settingsDraft.fontSize ?? 13}
                     onChange={(e) =>
                       setSettingsDraft({
                         ...settingsDraft,
-                        overlayLayout: e.target.value as OverlayLayout,
+                        fontSize: Number(e.target.value),
                         preset: 'custom',
                       })
                     }
-                  >
-                    <option value="compact_stack">{m.layoutCompactStack}</option>
-                    <option value="matchup_only">{m.layoutMatchupOnly}</option>
-                    <option value="all_stack">{m.layoutAllStack}</option>
-                    <option value="tabs">
-                      {fmt(m.layoutTabs, {
-                        shortcut: settingsDraft.cycleScopeShortcut || 'Alt+N',
-                      })}
-                    </option>
-                  </select>
+                  />
                 </div>
 
-                <div className="grid-2">
-                  <div className="field">
-                    <label>
-                      {fmt(m.labelFontSize, { size: settingsDraft.fontSize ?? 12 })}
-                    </label>
-                    <input
-                      type="range"
-                      className="range-input"
-                      min={11}
-                      max={16}
-                      step={1}
-                      value={settingsDraft.fontSize ?? 12}
-                      onChange={(e) =>
-                        setSettingsDraft({
-                          ...settingsDraft,
-                          fontSize: Number(e.target.value),
-                          preset: 'custom',
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="field">
-                    <label>
-                      {fmt(m.labelOpacity, { percent: Math.round(settingsDraft.opacity * 100) })}
-                    </label>
-                    <input
-                      type="range"
-                      className="range-input"
-                      min={0.3}
-                      max={1}
-                      step={0.02}
-                      value={settingsDraft.opacity}
-                      onChange={(e) =>
-                        setSettingsDraft({
-                          ...settingsDraft,
-                          opacity: Number(e.target.value),
-                          preset: 'custom',
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="grid-3">
-                  <div className="field">
-                    <label>{m.labelPeekHotkey}</label>
-                    <input
-                      className="input"
-                      value={settingsDraft.peekShortcut}
-                      onChange={(e) =>
-                        setSettingsDraft({ ...settingsDraft, peekShortcut: e.target.value })
-                      }
-                      placeholder="Alt+M"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>{m.labelLockHotkey}</label>
-                    <input
-                      className="input"
-                      value={settingsDraft.lockShortcut}
-                      onChange={(e) =>
-                        setSettingsDraft({ ...settingsDraft, lockShortcut: e.target.value })
-                      }
-                      placeholder="Alt+L"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>{m.labelCycleScopeHotkey}</label>
-                    <input
-                      className="input"
-                      value={settingsDraft.cycleScopeShortcut ?? 'Alt+N'}
-                      onChange={(e) =>
-                        setSettingsDraft({
-                          ...settingsDraft,
-                          cycleScopeShortcut: e.target.value,
-                        })
-                      }
-                      placeholder="Alt+N"
-                    />
-                  </div>
-                </div>
-
-                {settingsError && <div className="error-text">{settingsError}</div>}
-
-                <div className="row-wrap" style={{ marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void handleSaveSettings(settingsDraft)}
-                  >
-                    {m.btnApplySettings}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      void api.setOverlayVisible(true);
-                      toast.info(m.toastOverlayShown);
-                    }}
-                  >
-                    {m.btnShowOverlay}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      void api.setOverlayVisible(false);
-                      toast.info(m.toastOverlayHidden);
-                    }}
-                  >
-                    {m.btnHideOverlay}
-                  </button>
-                  <button type="button" className="btn" onClick={() => void handleToggleLock()}>
-                    {data.settings.locked ? m.btnUnlockToMove : m.btnLockAndSave}
-                  </button>
-                </div>
-                <div className="muted" style={{ marginTop: 10 }}>
-                  {fmt(m.savedBoundsLabel, {
-                    x: data.settings.x,
-                    y: data.settings.y,
-                    width: data.settings.width,
-                    height: data.settings.height,
-                  })}
+                <div className="field">
+                  <label className="num-label">
+                    {fmt(m.labelOpacity, { percent: Math.round(settingsDraft.opacity * 100) })}
+                  </label>
+                  <input
+                    type="range"
+                    className="range-input"
+                    min={0.3}
+                    max={1}
+                    step={0.02}
+                    value={settingsDraft.opacity}
+                    onChange={(e) =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        opacity: Number(e.target.value),
+                        preset: 'custom',
+                      })
+                    }
+                  />
                 </div>
               </div>
 
-              {/* Right Column: Demo Studio + Compliance + About & Official Riot Legal Disclaimer */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {/* Demo Mode Studio */}
-                <div className="card">
-                  <div className="card-title">
-                    <span>{m.demoCardTitle}</span>
-                    <span className="badge badge-cyan">{m.badgeOneClickTest}</span>
-                  </div>
-                  <p className="muted" style={{ marginTop: 0, lineHeight: 1.55 }}>
-                    {m.demoCardDesc}
-                  </p>
-                  <div className="grid-2">
-                    <div className="field">
-                      <label>{m.labelDemoMyChamp}</label>
-                      <ChampionPicker
-                        value={demoMy}
-                        onChange={setDemoMy}
-                        lang={lang}
-                        ariaLabel={m.labelDemoMyChamp}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{m.labelDemoEnemyChamp}</label>
-                      <ChampionPicker
-                        value={demoEnemy}
-                        onChange={setDemoEnemy}
-                        lang={lang}
-                        ariaLabel={m.labelDemoEnemyChamp}
-                      />
-                    </div>
-                  </div>
-                  <div className="row-wrap">
-                    <button
-                      type="button"
-                      className="btn btn-cyan"
-                      onClick={() => void handleStartDemo(demoMy, demoEnemy)}
-                    >
-                      {m.btnStartDemoFull}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => void handleEndDemo()}
-                    >
-                      {m.btnEndDemoFull}
-                    </button>
-                  </div>
-                </div>
+              <label className="toggle-row">
+                <input
+                  type="checkbox"
+                  checked={settingsDraft.enableChampSelectDetection ?? true}
+                  onChange={(e) => void handleToggleChampSelect(e.target.checked)}
+                />
+                <span className="toggle-copy">
+                  <span className="toggle-title">{m.enableChampSelectLabel}</span>
+                  <span className="toggle-hint">{m.enableChampSelectHint}</span>
+                </span>
+              </label>
 
-                {/* Riot Compliance & Borderless Card */}
-                <div className="card">
-                  <div className="card-title">
-                    <span>{m.complianceTitle}</span>
-                  </div>
-                  <ul className="compliance-list">
-                    <li>
-                      <strong>{m.complianceBorderlessTitle}</strong> {m.complianceBorderlessBody}
-                    </li>
-                    <li>
-                      <strong>{m.complianceZeroHookTitle}</strong> {m.complianceZeroHookBody}
-                    </li>
-                    <li>
-                      <strong>{m.complianceApiTitle}</strong> {m.complianceApiBody}
-                    </li>
-                    <li>
-                      <strong>{m.complianceFairPlayTitle}</strong> {m.complianceFairPlayBody}
-                    </li>
-                  </ul>
-                </div>
+              <p className="field-hint borderless-note">{m.borderlessNote}</p>
 
-                {/* About & Official Riot Games Legal Jibber Jabber Card (Store & Riot Review Required) */}
-                <div className="card about-card">
-                  <div className="card-title">
-                    <span>{m.aboutCardTitle}</span>
-                    <span className="badge badge-gold">v{APP_VERSION}</span>
-                  </div>
-                  <div className="about-meta-row">
-                    <span>
-                      <strong>LanePin</strong> · {m.aboutVersionLabel} v{APP_VERSION}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => void handleReopenWelcome()}
-                    >
-                      {m.btnReopenWelcome}
-                    </button>
-                  </div>
-                  <div className="muted" style={{ marginBottom: 10 }}>
-                    {m.aboutLocalOnlyNote}
-                  </div>
-                  <div className="legal-box">
-                    <div className="legal-box-title">{m.aboutRiotDisclaimerHeading}</div>
-                    <p className="legal-box-text">{RIOT_LEGAL_JIBBER_JABBER}</p>
-                  </div>
+              {settingsError && <div className="error-text">{settingsError}</div>}
+
+              <div className="action-group settings-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void handleSaveSettings(settingsDraft)}
+                >
+                  {m.btnApplySettings}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void api.setOverlayVisible(true);
+                    toast.info(m.toastOverlayShown);
+                  }}
+                >
+                  {m.btnShowOverlay}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void api.setOverlayVisible(false);
+                    toast.info(m.toastOverlayHidden);
+                  }}
+                >
+                  {m.btnHideOverlay}
+                </button>
+                <button type="button" className="btn" onClick={() => void handleToggleLock()}>
+                  {data.settings.locked ? m.btnUnlockOverlay : m.btnLockOverlay}
+                </button>
+              </div>
+
+              <div className="muted-text bounds-text">
+                {fmt(m.savedBoundsLabel, {
+                  x: data.settings.x,
+                  y: data.settings.y,
+                  width: data.settings.width,
+                  height: data.settings.height,
+                })}
+              </div>
+            </section>
+
+            {/* Shortcuts with Key Recorder UI & Per-Key Registration Status */}
+            <section className="page-section">
+              <div className="section-header">
+                <h2 className="section-heading">{m.shortcutsSectionTitle}</h2>
+              </div>
+
+              <div className="shortcut-list">
+                {shortcutRows.map((row) => {
+                  const isRecording = recordingSlot === row.key;
+                  const trimmed = (row.value ?? '').trim();
+                  const statusClass = !trimmed
+                    ? 'unset'
+                    : row.slotStatus.registered
+                      ? 'ok'
+                      : 'conflict';
+                  const statusLabel = !trimmed
+                    ? m.shortcutStatusUnset
+                    : row.slotStatus.registered
+                      ? m.shortcutStatusActive
+                      : m.shortcutStatusConflict;
+
+                  return (
+                    <div key={row.key} className="shortcut-row">
+                      <div className="shortcut-info">
+                        <span className="shortcut-label">{row.label}</span>
+                        <span className={`shortcut-state shortcut-state-${statusClass}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="shortcut-controls">
+                        <kbd className={`shortcut-kbd ${isRecording ? 'recording' : ''}`}>
+                          {isRecording ? m.shortcutRecordingPrompt : trimmed || m.shortcutStatusUnset}
+                        </kbd>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${isRecording ? 'btn-primary' : ''}`}
+                          onClick={() => {
+                            setShortcutWarn(null);
+                            setRecordingSlot(isRecording ? null : row.key);
+                          }}
+                        >
+                          {m.btnChangeShortcut}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={!trimmed && !isRecording}
+                          onClick={() => {
+                            setRecordingSlot(null);
+                            setShortcutWarn(null);
+                            void commitShortcutChange(row.key, '');
+                          }}
+                        >
+                          {m.btnClearShortcut}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {shortcutWarn && <div className="warn-text">{shortcutWarn}</div>}
+            </section>
+
+            {/* Demo Preview Section */}
+            <section className="page-section">
+              <div className="section-header">
+                <h2 className="section-heading">{m.demoCardTitle}</h2>
+              </div>
+              <p className="section-desc">{m.demoCardDesc}</p>
+
+              <div className="grid-2">
+                <div className="field">
+                  <label>{m.labelDemoMyChamp}</label>
+                  <ChampionPicker
+                    value={demoMy}
+                    onChange={setDemoMy}
+                    lang={lang}
+                    ariaLabel={m.labelDemoMyChamp}
+                  />
+                </div>
+                <div className="field">
+                  <label>{m.labelDemoEnemyChamp}</label>
+                  <ChampionPicker
+                    value={demoEnemy}
+                    onChange={setDemoEnemy}
+                    lang={lang}
+                    ariaLabel={m.labelDemoEnemyChamp}
+                  />
                 </div>
               </div>
-            </div>
+
+              <div className="action-group">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void handleStartDemo(demoMy, demoEnemy)}
+                >
+                  {m.btnDemoStart}
+                </button>
+                <button type="button" className="btn" onClick={() => void handleEndDemo()}>
+                  {m.btnDemoEnd}
+                </button>
+              </div>
+            </section>
+
+            {/* Quiet About & Official Riot Games Legal Disclaimer (1 location only) */}
+            <section className="page-section about-section">
+              <div className="about-header">
+                <span className="section-heading">{m.aboutCardTitle}</span>
+                <span className="about-version">
+                  LanePin {m.aboutVersionLabel} {APP_VERSION}
+                </span>
+              </div>
+              <p className="legal-disclaimer">{RIOT_LEGAL_JIBBER_JABBER}</p>
+            </section>
           </div>
         )}
       </main>
