@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LanePin",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "identifier": "com.lanepin.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -30,8 +30,8 @@
         "url": "index.html?window=overlay",
         "width": 360,
         "height": 280,
-        "x": 24,
-        "y": 120,
+        "x": 1536,
+        "y": 140,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,

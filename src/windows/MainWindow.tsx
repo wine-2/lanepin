@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import appIcon from '../assets/icon-32.png';
 import { ChampionPicker } from '../components/ChampionPicker';
+import { TutorialModal } from '../components/TutorialModal';
 import {
   formatChampionName,
   makeMatchupKey,
@@ -24,7 +25,15 @@ import {
   parseCsv,
   type ColumnMapping,
 } from '../lib/sheetParser';
-import { beginShortcutCapture, captureShortcutFromKeyEvent } from '../lib/shortcuts';
+import {
+  beginShortcutCapture,
+  captureShortcutFromKeyEvent,
+  detectActiveShortcutPreset,
+  hasPracticeToolConflictRisk,
+  SHORTCUT_PRESET_ORDER,
+  SHORTCUT_PRESETS,
+  type ShortcutPresetId,
+} from '../lib/shortcuts';
 import { api } from '../lib/tauriBridge';
 import {
   buildSheetPreviewRows,
@@ -35,6 +44,7 @@ import {
   getRelatedMatchupsForChampion,
   resolveLockHintDisplay,
   searchAllCategories,
+  shouldAutoOpenTutorial,
   type SlotFlushSnapshot,
 } from '../lib/uiLogic';
 import {
@@ -73,6 +83,21 @@ function CheckIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function GuideHelpIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M6.2 6.2C6.2 5.2 7 4.6 8 4.6C9 4.6 9.8 5.2 9.8 6.1C9.8 6.9 9.2 7.3 8.5 7.7C8.1 7.9 8 8.2 8 8.8V9.2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <circle cx="8" cy="11.4" r="0.8" fill="currentColor" />
     </svg>
   );
 }
@@ -173,6 +198,11 @@ export function MainWindow() {
   const [demoMy, setDemoMy] = useState('Renekton');
   const [demoEnemy, setDemoEnemy] = useState('Sett');
 
+  // 3-step onboarding tutorial modal state
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const tutorialCheckedRef = useRef(false);
+
   const lang = resolveLanguage(data.settings?.language);
   const m = getMessages(lang);
 
@@ -260,6 +290,13 @@ export function MainWindow() {
           setEnemyChamp(initialSel.enemyChamp);
           if (initialMatch.status === 'in_game' || initialMatch.status === 'champ_select') {
             setOverlayVisible(true);
+          }
+          if (!tutorialCheckedRef.current) {
+            tutorialCheckedRef.current = true;
+            if (shouldAutoOpenTutorial(initialData)) {
+              setTutorialStep(0);
+              setTutorialOpen(true);
+            }
           }
         }
       } catch (err) {
@@ -715,6 +752,47 @@ export function MainWindow() {
     if (nextLang === lang && data.settings.language === nextLang) return;
     await commitSettingsPatch({ language: nextLang });
     toast.info(getMessages(nextLang).toastLanguageChanged);
+  }
+
+  function shortcutPresetTitle(id: ShortcutPresetId): string {
+    return id === 'standard' ? m.shortcutPresetStandard : m.shortcutPresetConflictAvoid;
+  }
+
+  async function handleApplyShortcutPreset(presetId: ShortcutPresetId) {
+    const spec = SHORTCUT_PRESETS[presetId];
+    setShortcutWarn(null);
+    setRecordingSlot(null);
+    await commitSettingsPatch(
+      {
+        peekShortcut: spec.peekShortcut,
+        lockShortcut: spec.lockShortcut,
+        cycleScopeShortcut: spec.cycleScopeShortcut,
+      },
+      {
+        refreshShortcuts: true,
+        toastMessage: fmt(m.toastShortcutPresetApplied, { name: shortcutPresetTitle(presetId) }),
+      },
+    );
+  }
+
+  const handleCloseTutorial = useCallback(() => {
+    setTutorialOpen(false);
+    if (!dataRef.current.settings.tutorialCompleted) {
+      void commitSettingsPatch({ tutorialCompleted: true });
+    }
+  }, [commitSettingsPatch]);
+
+  function handleOpenTutorial() {
+    setTutorialStep(0);
+    setTutorialOpen(true);
+  }
+
+  async function handleTutorialTryDemo() {
+    setTutorialOpen(false);
+    if (!dataRef.current.settings.tutorialCompleted) {
+      await commitSettingsPatch({ tutorialCompleted: true });
+    }
+    await handleStartDemo(canonicalMy || demoMy, canonicalEnemy || demoEnemy);
   }
 
   async function handleApplyPreset(presetId: PresetId) {
@@ -1309,6 +1387,15 @@ export function MainWindow() {
             <span className="status-dot" />
             <span>{statusText}</span>
           </span>
+
+          <button
+            type="button"
+            className="btn btn-sm btn-guide"
+            onClick={handleOpenTutorial}
+          >
+            <GuideHelpIcon />
+            <span>{m.btnOpenGuide}</span>
+          </button>
 
           <div className="lang-switch" role="group" aria-label={m.langSwitchAria}>
             <button
@@ -2592,6 +2679,7 @@ export function MainWindow() {
                       scheduleSliderSettingSave({ opacity: next });
                     }}
                   />
+                  <div className="field-hint">{m.opacityEmptyAutoHint}</div>
                 </div>
               </div>
 
@@ -2658,7 +2746,7 @@ export function MainWindow() {
               </div>
             </section>
 
-            {/* Shortcuts with Accurate Duplicate vs Conflict Display */}
+            {/* Shortcuts with One-Click Presets & Accurate Duplicate vs Conflict Display */}
             <section className="page-section">
               <div className="section-header">
                 <h2 className="section-heading">{m.shortcutsSectionTitle}</h2>
@@ -2681,6 +2769,34 @@ export function MainWindow() {
                   {m.btnResetShortcuts}
                 </button>
               </div>
+
+              <div className="shortcut-preset-bar">
+                <span className="shortcut-preset-label">{m.shortcutPresetLabel}</span>
+                <div className="segmented-control shortcut-preset-segmented" role="group">
+                  {SHORTCUT_PRESET_ORDER.map((presetId) => {
+                    const activePreset = detectActiveShortcutPreset(data.settings);
+                    return (
+                      <button
+                        key={presetId}
+                        type="button"
+                        className={`segmented-btn ${activePreset === presetId ? 'active' : ''}`}
+                        disabled={capturingShortcut}
+                        onClick={() => void handleApplyShortcutPreset(presetId)}
+                      >
+                        {shortcutPresetTitle(presetId)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <p
+                className={`field-hint shortcut-conflict-hint ${
+                  hasPracticeToolConflictRisk(data.settings) ? 'has-risk' : ''
+                }`}
+              >
+                {m.shortcutConflictHint}
+              </p>
 
               <div className="shortcut-list">
                 {shortcutRows.map((row) => {
@@ -2809,6 +2925,16 @@ export function MainWindow() {
           </div>
         )}
       </main>
+
+      <TutorialModal
+        open={tutorialOpen}
+        step={tutorialStep}
+        lang={lang}
+        settings={data.settings}
+        onStepChange={setTutorialStep}
+        onClose={handleCloseTutorial}
+        onTryDemo={() => void handleTutorialTryDemo()}
+      />
     </div>
   );
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { beginShortcutCapture, captureShortcutFromKeyEvent, type KeyEventLike } from './shortcuts';
+import {
+  beginShortcutCapture,
+  captureShortcutFromKeyEvent,
+  detectActiveShortcutPreset,
+  hasPracticeToolConflictRisk,
+  SHORTCUT_PRESETS,
+  type KeyEventLike,
+} from './shortcuts';
 
 describe('native shortcut capture lifecycle', () => {
   it('restores registrations after an early cancellation before opening the next capture', async () => {
@@ -128,5 +135,38 @@ describe('shortcut key recorder conversion', () => {
     expect(captureShortcutFromKeyEvent(keyEv({ key: '5', code: 'Digit5' }))).toEqual({
       status: 'need_modifier',
     });
+  });
+});
+
+describe('shortcut presets and Practice Tool conflict detection', () => {
+  it('detects standard, conflict_avoid, and custom shortcut sets accurately', () => {
+    expect(detectActiveShortcutPreset(SHORTCUT_PRESETS.standard)).toBe('standard');
+    expect(detectActiveShortcutPreset(SHORTCUT_PRESETS.conflict_avoid)).toBe('conflict_avoid');
+    expect(
+      detectActiveShortcutPreset({
+        peekShortcut: 'Ctrl+Alt+1',
+        lockShortcut: 'Ctrl+Shift+2',
+        cycleScopeShortcut: 'Ctrl+Alt+3',
+      }),
+    ).toBe('custom');
+  });
+
+  it('flags Practice Tool / bare F-key conflict risks and clears when using Ctrl+Alt preset', () => {
+    expect(hasPracticeToolConflictRisk(SHORTCUT_PRESETS.standard)).toBe(true);
+    expect(hasPracticeToolConflictRisk(SHORTCUT_PRESETS.conflict_avoid)).toBe(false);
+    expect(
+      hasPracticeToolConflictRisk({
+        peekShortcut: 'F6',
+        lockShortcut: 'Ctrl+Alt+2',
+        cycleScopeShortcut: 'Ctrl+Alt+3',
+      }),
+    ).toBe(true);
+    expect(
+      hasPracticeToolConflictRisk({
+        peekShortcut: '',
+        lockShortcut: 'Alt+2',
+        cycleScopeShortcut: 'Ctrl+Alt+3',
+      }),
+    ).toBe(false);
   });
 });

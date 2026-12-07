@@ -1,3 +1,70 @@
+export type ShortcutPresetId = 'standard' | 'conflict_avoid';
+
+export interface ShortcutPresetSpec {
+  id: ShortcutPresetId;
+  peekShortcut: string;
+  lockShortcut: string;
+  cycleScopeShortcut: string;
+}
+
+export const SHORTCUT_PRESETS: Record<ShortcutPresetId, ShortcutPresetSpec> = {
+  standard: {
+    id: 'standard',
+    peekShortcut: 'Ctrl+Shift+1',
+    lockShortcut: 'Ctrl+Shift+2',
+    cycleScopeShortcut: 'Ctrl+Shift+3',
+  },
+  conflict_avoid: {
+    id: 'conflict_avoid',
+    peekShortcut: 'Ctrl+Alt+1',
+    lockShortcut: 'Ctrl+Alt+2',
+    cycleScopeShortcut: 'Ctrl+Alt+3',
+  },
+};
+
+export const SHORTCUT_PRESET_ORDER: readonly ShortcutPresetId[] = [
+  'standard',
+  'conflict_avoid',
+] as const;
+
+export function detectActiveShortcutPreset(settings: {
+  peekShortcut: string;
+  lockShortcut: string;
+  cycleScopeShortcut: string;
+}): ShortcutPresetId | 'custom' {
+  const peek = (settings.peekShortcut ?? '').trim().toLowerCase();
+  const lock = (settings.lockShortcut ?? '').trim().toLowerCase();
+  const cycle = (settings.cycleScopeShortcut ?? '').trim().toLowerCase();
+  for (const id of SHORTCUT_PRESET_ORDER) {
+    const spec = SHORTCUT_PRESETS[id];
+    if (
+      peek === spec.peekShortcut.toLowerCase() &&
+      lock === spec.lockShortcut.toLowerCase() &&
+      cycle === spec.cycleScopeShortcut.toLowerCase()
+    ) {
+      return id;
+    }
+  }
+  return 'custom';
+}
+
+/**
+ * Returns true if any configured shortcut uses Ctrl+Shift+... (which can overlap
+ * with LoL Practice Tool bindings) or a bare F-key (F1-F12).
+ */
+export function hasPracticeToolConflictRisk(settings: {
+  peekShortcut: string;
+  lockShortcut: string;
+  cycleScopeShortcut: string;
+}): boolean {
+  const list = [settings.peekShortcut, settings.lockShortcut, settings.cycleScopeShortcut];
+  return list.some((raw) => {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return false;
+    return /^ctrl\+shift\+/i.test(trimmed) || /^f([1-9]|1[0-2])$/i.test(trimmed);
+  });
+}
+
 export interface KeyEventLike {
   key: string;
   code: string;
