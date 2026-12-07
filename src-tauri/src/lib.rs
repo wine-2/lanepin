@@ -977,8 +977,43 @@ fn log_client_error(state: tauri::State<'_, AppState>, message: String) -> Resul
     logger::append_log_entry(&state.app_data_dir, "CLIENT_ERROR", &message)
 }
 
+#[cfg(windows)]
+mod windows_runtime;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let (context, package_data_dir) = {
+        if !windows_runtime::webview2_available() {
+            windows_runtime::show_startup_error(concat!(
+                "Microsoft Edge WebView2 ランタイムが必要です。Microsoft 公式サイトから ",
+                "Evergreen Runtime をインストールし、LanePin を再起動してください。\n\n",
+                "LanePin requires Microsoft Edge WebView2 Runtime. Install the Evergreen Runtime ",
+                "from Microsoft, then reopen LanePin.\n\n",
+                "https://developer.microsoft.com/microsoft-edge/webview2/"
+            ));
+            return;
+        }
+
+        let package_data_dir = match windows_runtime::package_local_data_dir() {
+            Ok(path) => path,
+            Err(error) => {
+                windows_runtime::show_startup_error(&format!(
+                    "LanePin のデータ保存先を開けませんでした。\n\nCould not open LanePin's app data folder.\n{error}"
+                ));
+                return;
+            }
+        };
+        let mut context = context;
+        if let Some(local_state) = &package_data_dir {
+            for window in &mut context.config_mut().app.windows {
+                window.data_directory = Some(local_state.join("WebView2"));
+            }
+        }
+        (context, package_data_dir)
+    };
+
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -1010,11 +1045,14 @@ pub fn run() {
                 })
                 .build(),
         )
-        .setup(|app| {
-            let app_data_dir = app
-                .path()
-                .app_data_dir()
-                .map_err(|e| format!("Failed to resolve app_data_dir: {}", e))?;
+        .setup(move |app| {
+            #[cfg(not(windows))]
+            let package_data_dir: Option<PathBuf> = None;
+            let app_data_dir = if let Some(path) = package_data_dir {
+                path
+            } else {
+                app.path().app_data_dir()?
+            };
             logger::install_panic_hook(app_data_dir.clone());
             let mut store = LocalStore::open(&app_data_dir)?;
             if store.needs_monitor_position_init() {
@@ -1259,7 +1297,7 @@ pub fn run() {
             hide_postgame_popup,
             log_client_error,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running LanePin application");
 }
 
