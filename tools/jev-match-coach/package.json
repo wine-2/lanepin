@@ -1,0 +1,17 @@
+{
+  "name": "lanepin-jev-match-coach",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone zero-dependency CLI to compress Riot Match-V5 + Timeline JSON (~1/480 coach_digest), diagnose lane/match issues via Gemini Decisions API (gemini-decision-1 / Jev), and export LanePin-ready matchup memo proposals.",
+  "bin": {
+    "jev-match-coach": "./src/cli.mjs"
+  },
+  "scripts": {
+    "start": "node src/cli.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
