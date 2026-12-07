@@ -1,0 +1,17 @@
+{
+  "name": "lanepin-jev-youtube-notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone zero-dependency CLI to screen LoL YouTube videos with Gemini Decisions API (gemini-decision-1 / Jev) and export LanePin-ready JSON packs and Markdown notes.",
+  "bin": {
+    "jev-youtube-notes": "./src/cli.mjs"
+  },
+  "scripts": {
+    "start": "node src/cli.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
