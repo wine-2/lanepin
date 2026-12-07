@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LanePin — Ultra-Lightweight Matchup Notes Overlay</title>
-<meta name="description" content="LanePin v0.2 is a free, lightweight Windows overlay for your own League of Legends matchup notes. Free-text notes in three slots, edit right on the overlay, three simple presets. No Overwolf, no login, 100% local. Uses only the official read-only Live Client Data API.">
-<meta property="og:title" content="LanePin — Ultra-Lightweight Matchup Notes Overlay">
-<meta property="og:description" content="Your own matchup notes, pinned on screen — and editable right on the overlay. No Overwolf, no login, 100% local.">
+<title>LanePin — Matchup notes overlay for League of Legends</title>
+<meta name="description" content="LanePin is a free Windows overlay that shows your own League of Legends matchup notes. Notes open on the pick screen (optional) and in game, and you can edit them on the overlay. Local only, no login. Uses Riot's read-only Live Client Data API.">
+<meta property="og:title" content="LanePin — Matchup notes overlay for League of Legends">
+<meta property="og:description" content="Your own matchup notes in a small overlay. Edit them in place with F7. Local only, no login.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#0b0f17">
+<meta name="theme-color" content="#1a1b1e">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -16,10 +16,10 @@
 <a class="skip" href="#features"><span data-lang-show="en">Skip to content</span><span data-lang-show="ja">本文へスキップ</span></a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="LanePin home"><span class="pin" aria-hidden="true">📌</span>LanePin<span class="ver">v0.2</span></a>
+    <a class="brand" href="#top" aria-label="LanePin home"><img src="img/icon-300.png" width="22" height="22" alt="">LanePin<span class="ver">0.3.0</span></a>
     <nav class="links" aria-label="Main">
       <a class="hide-sm" href="#features"><span data-lang-show="en">Features</span><span data-lang-show="ja">機能</span></a>
-      <a class="hide-sm" href="#presets"><span data-lang-show="en">Presets</span><span data-lang-show="ja">プリセット</span></a>
+      <a class="hide-sm" href="#hotkeys"><span data-lang-show="en">Hotkeys</span><span data-lang-show="ja">ショートカット</span></a>
       <a class="hide-sm" href="#screenshots"><span data-lang-show="en">Screenshots</span><span data-lang-show="ja">画面</span></a>
       <a class="hide-sm" href="#download"><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></a>
       <div class="lang" role="group" aria-label="Language">
@@ -35,28 +35,28 @@
   <div class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span data-lang-show="en">New in v0.2.0 — edit notes right on the overlay</span><span data-lang-show="ja">v0.2.0 新機能 — オーバーレイ上でそのままメモ編集</span></p>
-        <h1 data-lang-show="en">Your matchup notes,<br><span>pinned — and editable</span> on screen.</h1>
-        <h1 data-lang-show="ja">自分の対面メモを、<br><span>画面の端に貼って、その場で書ける。</span></h1>
-        <p class="lead" data-lang-show="en">LanePin is a tiny sticky-note overlay for League of Legends. Write free-form notes for each matchup, your own champion, and the champions you face. They open automatically when the game starts — and you can edit them right on the overlay.</p>
-        <p class="lead" data-lang-show="ja">LanePin は League of Legends 用の小さな付箋オーバーレイです。対面ごと・自分のチャンプごと・相手チャンプごとに自由にメモを書いておくと、試合開始時に自動で開きます。メモはオーバーレイの上でそのまま書き直せます。</p>
+        <p class="eyebrow"><span data-lang-show="en">Version 0.3.0 for Windows 10/11</span><span data-lang-show="ja">バージョン 0.3.0　Windows 10/11 対応</span></p>
+        <h1 data-lang-show="en">Your own matchup notes, in a small overlay.</h1>
+        <h1 data-lang-show="ja">自分の対面メモを、小さなオーバーレイに。</h1>
+        <p class="lead" data-lang-show="en">LanePin keeps notes for each matchup, your own champion, and the champions you face. The right note opens on the pick screen and in game, and you can edit it on the overlay.</p>
+        <p class="lead" data-lang-show="ja">対面ごと、自分のチャンピオンごと、相手チャンピオンごとにメモを残せます。ピック画面と試合中に該当するメモが開き、オーバーレイの上でそのまま書き直せます。</p>
         <div class="cta">
-          <a class="btn primary" href="#download"><span data-lang-show="en">Get the free beta</span><span data-lang-show="ja">無料ベータ版を入手</span></a>
-          <a class="btn ghost" href="#features"><span data-lang-show="en">See what's new</span><span data-lang-show="ja">新機能を見る</span></a>
+          <a class="btn primary" href="#download"><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></a>
+          <a class="btn ghost" href="#features"><span data-lang-show="en">Features</span><span data-lang-show="ja">機能を見る</span></a>
         </div>
-        <ul class="badges" aria-label="Highlights">
-          <li><span data-lang-show="en">No Overwolf</span><span data-lang-show="ja">Overwolf不要</span></li>
-          <li><span data-lang-show="en">Native Rust/Tauri</span><span data-lang-show="ja">Rust/Tauri製ネイティブ</span></li>
-          <li><span data-lang-show="en">100% local &amp; no login</span><span data-lang-show="ja">完全ローカル・ログイン不要</span></li>
-          <li><span data-lang-show="en">Official read-only API only</span><span data-lang-show="ja">公式の読み取り専用APIのみ</span></li>
+        <ul class="facts" aria-label="Facts">
+          <li><span data-lang-show="en">Free</span><span data-lang-show="ja">無料</span></li>
+          <li><span data-lang-show="en">No account</span><span data-lang-show="ja">アカウント不要</span></li>
+          <li><span data-lang-show="en">Notes stay on your PC</span><span data-lang-show="ja">メモはPC内に保存</span></li>
+          <li><span data-lang-show="en">Read-only Riot APIs</span><span data-lang-show="ja">Riotの読み取り専用APIのみ</span></li>
         </ul>
       </div>
 
       <!--
-        HERO VISUAL — mock of the v0.2 overlay in inline-edit mode.
+        HERO VISUAL — mock of the v0.3 overlay in edit mode.
         To use a real screenshot instead, replace the whole <div class="stage">…</div> with:
           <img class="hero-shot" src="img/overlay-edit.png" width="1280" height="720"
-               alt="LanePin overlay unlocked with Alt+L, editing a free-text matchup note on top of the game">
+               alt="LanePin overlay in edit mode (F7), editing a matchup note on top of the game">
         (Recommended: 1280×720 PNG/WebP, cropped around the overlay, no third-party sheet content.)
       -->
       <div class="stage" aria-hidden="true">
@@ -64,7 +64,7 @@
         <div class="pop editing">
           <div class="pop-head">
             <span class="pop-title">Ahri <em>vs</em> Zed</span>
-            <span class="chip live">EDIT</span>
+            <span class="chip live"><span data-lang-show="en">Editing</span><span data-lang-show="ja">編集中</span></span>
           </div>
           <div class="tabs">
             <span class="tab on">vs Zed</span><span class="tab">Ahri</span><span class="tab">Zed</span>
@@ -74,9 +74,9 @@
             <p>Ward river before 3:00.</p>
             <p>Last game: walked up without vision.<span class="caret"></span></p>
           </div>
-          <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>Alt</kbd>+<kbd>L</kbd> lock</div>
+          <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-lang-show="en">or</span><span data-lang-show="ja">または</span> <kbd>F7</kbd> <span data-lang-show="en">to save</span><span data-lang-show="ja">で保存</span></div>
         </div>
-        <div class="pop-hint"><span data-lang-show="en">Unlocked with Alt+L — type, save, and it locks back to click-through.</span><span data-lang-show="ja">Alt+L でロック解除 → 書いて保存 → クリック透過に自動で戻ります。</span></div>
+        <div class="pop-hint"><span data-lang-show="en">F7 unlocks the overlay. Saving locks it again and clicks pass through.</span><span data-lang-show="ja">F7 で編集モード。保存すると元のクリック透過に戻ります。</span></div>
       </div>
     </div>
   </div>
@@ -84,123 +84,110 @@
   <!-- ============ FEATURES ============ -->
   <section id="features">
     <div class="wrap">
-      <p class="kicker">v0.2.0</p>
-      <h2><span data-lang-show="en">Four upgrades that make notes effortless</span><span data-lang-show="ja">メモがもっと気軽になる、4つの進化</span></h2>
-      <p class="sub" data-lang-show="en">LanePin is a static notes viewer. Everything it shows is text you (or a sheet author you chose) wrote yourself — it never computes or suggests anything during the game.</p>
-      <p class="sub" data-lang-show="ja">LanePin は静的なメモビューアです。表示されるのは、あなた自身（またはあなたが選んだシートの著者）が書いたテキストだけ。試合中に何かを計算したり提案したりすることはありません。</p>
-      <div class="grid feat">
-        <article class="card">
-          <div class="ico" aria-hidden="true">📝</div>
-          <h3><span data-lang-show="en">Free-text notes in 3 slots</span><span data-lang-show="ja">自由テキスト × 3枠メモ</span></h3>
-          <p data-lang-show="en">No more three-line limit — write as much as you like, with line breaks. Keep a <strong>Matchup note</strong> (you vs them), a <strong>My champion note</strong>, and a <strong>Champion-you-face note</strong>. Need structure? Insert the 3-line template in one click.</p>
-          <p data-lang-show="ja">3行の制限はもうありません。行数自由・改行OK。<strong>対面メモ</strong>（自分 vs 相手）・<strong>自分チャンプ共通メモ</strong>・<strong>敵対策共通メモ</strong>の3種類を使い分けられます。迷ったら3行テンプレを1クリックで挿入。</p>
+      <h2><span data-lang-show="en">Features</span><span data-lang-show="ja">機能</span></h2>
+      <p class="sub" data-lang-show="en">LanePin shows text that you, or a sheet author you chose, wrote. It does not calculate, predict, or suggest anything during a game.</p>
+      <p class="sub" data-lang-show="ja">表示されるのは、あなた自身か、あなたが選んだシートの著者が書いたテキストだけです。試合中に計算・予測・提案をすることはありません。</p>
+      <div class="grid">
+        <article class="item">
+          <h3><span data-lang-show="en">Three note slots</span><span data-lang-show="ja">3種類のメモ</span></h3>
+          <p data-lang-show="en">A matchup note (you vs them), a note for your champion, and a note for the champion you face. Free text with line breaks, plus an optional 3-line template.</p>
+          <p data-lang-show="ja">対面メモ、自分のチャンピオンのメモ、相手チャンピオンのメモ。改行も自由に使え、3行テンプレートも挿入できます。</p>
         </article>
-        <article class="card accent">
-          <div class="ico" aria-hidden="true">✏️</div>
-          <h3><span data-lang-show="en">Edit right on the overlay</span><span data-lang-show="ja">POPの上でそのまま編集</span></h3>
-          <p data-lang-show="en">Press <kbd>Alt</kbd>+<kbd>L</kbd> to unlock the overlay and type straight into it like a sticky note. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>L</kbd> saves instantly and locks it back to click-through.</p>
-          <p data-lang-show="ja"><kbd>Alt</kbd>+<kbd>L</kbd> でロック解除すると、小さなオーバーレイが付箋のように直接書ける状態に。<kbd>Ctrl</kbd>+<kbd>Enter</kbd> か <kbd>Alt</kbd>+<kbd>L</kbd> で即保存して、クリック透過に再ロックします。</p>
+        <article class="item">
+          <h3><span data-lang-show="en">Notes on the pick screen</span><span data-lang-show="ja">ピック画面でメモを表示</span></h3>
+          <p data-lang-show="en">During champion select, LanePin can open notes for your pick and for the enemy champions already shown on screen. This is optional and can be turned off in Settings. If it is unavailable, LanePin waits for the game to start.</p>
+          <p data-lang-show="ja">チャンピオン選択中、自分のピックと、画面に表示済みの相手チャンピオンのメモを開けます。この機能は任意で、設定からオフにできます。使えない場合は試合開始を待って通常どおり動作します。</p>
         </article>
-        <article class="card">
-          <div class="ico" aria-hidden="true">🎛️</div>
-          <h3><span data-lang-show="en">3 presets, zero guesswork</span><span data-lang-show="ja">迷わない3プリセット</span></h3>
-          <p data-lang-show="en">Pick ⭐ Recommended, 🪶 Ultra-minimal, or 📚 Deep study and you're done. Fine-tune text size, opacity, and shortcuts any time.</p>
-          <p data-lang-show="ja">⭐おすすめ・🪶超ミニマル・📚ガッツリ研究から選ぶだけ。文字サイズ・透過度・ショートカットもあとから細かく調整できます。</p>
+        <article class="item">
+          <h3><span data-lang-show="en">Edit on the overlay</span><span data-lang-show="ja">オーバーレイ上で編集</span></h3>
+          <p data-lang-show="en">Press <kbd>F7</kbd> to unlock the overlay, then type, move, or resize it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>F7</kbd> saves and returns it to click-through.</p>
+          <p data-lang-show="ja"><kbd>F7</kbd> で編集モードにすると、入力や移動、サイズ変更ができます。<kbd>Ctrl</kbd>+<kbd>Enter</kbd> か <kbd>F7</kbd> で保存し、クリック透過に戻ります。</p>
         </article>
-        <article class="card">
-          <div class="ico" aria-hidden="true">⏱️</div>
-          <h3><span data-lang-show="en">Public sheet reader + 3-second post-game note</span><span data-lang-show="ja">公開シートリーダー＋試合後3秒メモ</span></h3>
-          <p data-lang-show="en">Optionally load a public Google Sheet (CSV) or JSON pack an author chose to share — always shown with their name and patch. When a game ends, jot one line in three seconds. Everything stays on your PC.</p>
-          <p data-lang-show="ja">著者が自ら公開している Google Sheet（CSV）や JSON パックを任意で読み込み、著者名とパッチ表記付きで表示。試合が終わったら3秒で1行メモ。データはすべてPC内に保存されます。</p>
+        <article class="item">
+          <h3><span data-lang-show="en">Windows 11 style interface</span><span data-lang-show="ja">Windows 11 に合わせた画面</span></h3>
+          <p data-lang-show="en">Segoe UI Variable text, a neutral dark palette, and a single header row. The overlay shows only the champion names and the note while you play.</p>
+          <p data-lang-show="ja">Segoe UI Variable と落ち着いたダーク配色、1段にまとめたヘッダー。プレイ中のオーバーレイはチャンピオン名とメモ本文だけを表示します。</p>
+        </article>
+        <article class="item">
+          <h3><span data-lang-show="en">Public sheet reader</span><span data-lang-show="ja">公開シートの読み込み</span></h3>
+          <p data-lang-show="en">Optionally load a public Google Sheet (CSV) or JSON pack that an author published. It is shown read-only with the author's name and patch label. Nothing is bundled.</p>
+          <p data-lang-show="ja">著者が公開している Google Sheet（CSV）や JSON パックを任意で読み込めます。著者名とパッチ表記を付けて閲覧専用で表示します。アプリへの同梱はありません。</p>
+        </article>
+        <article class="item">
+          <h3><span data-lang-show="en">Post-game note</span><span data-lang-show="ja">試合後の1行メモ</span></h3>
+          <p data-lang-show="en">When a game ends, a short prompt lets you add one line for that matchup. It is saved to a local file.</p>
+          <p data-lang-show="ja">試合が終わると、その対面に1行追記できる小さな入力欄が出ます。内容はPC内のファイルに保存されます。</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ============ HOW POP EDIT WORKS ============ -->
-  <section id="how" class="alt">
+  <!-- ============ HOTKEYS ============ -->
+  <section id="hotkeys" class="alt">
     <div class="wrap">
-      <h2><span data-lang-show="en">Sticky-note editing in three keys</span><span data-lang-show="ja">付箋みたいに、3ステップで書き直し</span></h2>
-      <p class="sub" data-lang-show="en">The overlay stays click-through while you play. Unlock it only when you want to write — between games, in the loading screen, or while you wait.</p>
-      <p class="sub" data-lang-show="ja">プレイ中のオーバーレイはクリック透過のまま。書きたいときだけロックを外します（試合の合間やロード画面など）。</p>
-      <ol class="steps">
-        <li>
-          <span class="num">1</span>
-          <h3><kbd>Alt</kbd>+<kbd>L</kbd></h3>
-          <p data-lang-show="en">Unlock. The overlay becomes a writable sticky note — move or resize it too.</p>
-          <p data-lang-show="ja">ロック解除。オーバーレイが書き込める付箋に変わります。位置・サイズの調整もこのモードで。</p>
-        </li>
-        <li>
-          <span class="num">2</span>
-          <h3 data-lang-show="en">Type freely</h3>
-          <h3 data-lang-show="ja">自由に書く</h3>
-          <p data-lang-show="en">Edit any of the three slots. Line breaks welcome, or drop in the 3-line template.</p>
-          <p data-lang-show="ja">3枠のどれでも編集OK。改行も自由、3行テンプレの挿入もできます。</p>
-        </li>
-        <li>
-          <span class="num">3</span>
-          <h3><kbd>Ctrl</kbd>+<kbd>Enter</kbd></h3>
-          <p data-lang-show="en">Saved instantly and locked back to click-through. (<kbd>Alt</kbd>+<kbd>L</kbd> works too.)</p>
-          <p data-lang-show="ja">即保存して、クリック透過に再ロック（<kbd>Alt</kbd>+<kbd>L</kbd> でもOK）。</p>
-        </li>
-      </ol>
+      <h2><span data-lang-show="en">Hotkeys</span><span data-lang-show="ja">ショートカット</span></h2>
+      <p class="sub" data-lang-show="en">Defaults are F6, F7, and F8. To change one, click the field in Settings and press the key you want. Each key is registered separately, and Settings shows if another app is already using it.</p>
+      <p class="sub" data-lang-show="ja">初期設定は F6・F7・F8 です。変更するときは、設定の入力欄をクリックして使いたいキーを押します。キーは1つずつ登録され、他のアプリと重なっている場合は設定画面に表示されます。</p>
+      <table class="keys">
+        <thead>
+          <tr><th scope="col"><span data-lang-show="en">Key</span><span data-lang-show="ja">キー</span></th><th scope="col"><span data-lang-show="en">Action</span><span data-lang-show="ja">動作</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>F6</kbd></td><td><span data-lang-show="en">Show or hide the overlay</span><span data-lang-show="ja">オーバーレイの表示切替</span></td></tr>
+          <tr><td><kbd>F7</kbd></td><td><span data-lang-show="en">Edit and move the overlay; press again to save and lock</span><span data-lang-show="ja">オーバーレイの編集・移動。もう一度押すと保存して固定</span></td></tr>
+          <tr><td><kbd>F8</kbd></td><td><span data-lang-show="en">Switch between note slots</span><span data-lang-show="ja">メモ枠の切替</span></td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
   <!-- ============ PRESETS ============ -->
   <section id="presets">
     <div class="wrap">
-      <h2><span data-lang-show="en">Pick a preset. Start playing.</span><span data-lang-show="ja">プリセットを選んで、すぐ使える</span></h2>
-      <p class="sub" data-lang-show="en"><strong>Pin</strong> keeps notes visible; <strong>Peek</strong> shows them only when you press your Peek hotkey (default <kbd>Alt</kbd>+<kbd>M</kbd>).</p>
-      <p class="sub" data-lang-show="ja"><strong>Pin</strong> は常時表示、<strong>Peek</strong> はPeekホットキー（初期設定 <kbd>Alt</kbd>+<kbd>M</kbd>）を押したときだけ表示します。</p>
-      <div class="grid presets">
-        <article class="card preset reco">
-          <p class="tag"><span data-lang-show="en">Default</span><span data-lang-show="ja">初期設定</span></p>
-          <h3>⭐ <span data-lang-show="en">Recommended</span><span data-lang-show="ja">おすすめ</span></h3>
-          <ul>
-            <li><span data-lang-show="en">Pin mode</span><span data-lang-show="ja">Pin（常時表示）</span></li>
-            <li><span data-lang-show="en">Matchup + My champion notes</span><span data-lang-show="ja">対面メモ＋自分チャンプメモ</span></li>
-          </ul>
+      <h2><span data-lang-show="en">Display presets</span><span data-lang-show="ja">表示プリセット</span></h2>
+      <p class="sub" data-lang-show="en"><strong>Pin</strong> keeps the overlay visible. <strong>Peek</strong> shows it only when you press <kbd>F6</kbd>. Text size, opacity, and hotkeys can be changed in Settings.</p>
+      <p class="sub" data-lang-show="ja"><strong>Pin</strong> は常に表示し、<strong>Peek</strong> は <kbd>F6</kbd> を押したときだけ表示します。文字サイズ、透過度、ショートカットは設定で変更できます。</p>
+      <div class="presets">
+        <article class="preset">
+          <h3><span data-lang-show="en">Standard</span><span data-lang-show="ja">標準</span><small><span data-lang-show="en">default</span><span data-lang-show="ja">初期設定</span></small></h3>
+          <p><span data-lang-show="en">Pin. Matchup note and your champion note.</span><span data-lang-show="ja">Pin。対面メモと自分のチャンピオンのメモ。</span></p>
         </article>
-        <article class="card preset">
-          <h3>🪶 <span data-lang-show="en">Ultra-minimal</span><span data-lang-show="ja">超ミニマル</span></h3>
-          <ul>
-            <li><span data-lang-show="en">Peek mode</span><span data-lang-show="ja">Peek（押したときだけ）</span></li>
-            <li><span data-lang-show="en">Matchup note only</span><span data-lang-show="ja">対面メモのみ</span></li>
-          </ul>
+        <article class="preset">
+          <h3><span data-lang-show="en">Minimal</span><span data-lang-show="ja">最小</span></h3>
+          <p><span data-lang-show="en">Peek. Matchup note only.</span><span data-lang-show="ja">Peek。対面メモのみ。</span></p>
         </article>
-        <article class="card preset">
-          <h3>📚 <span data-lang-show="en">Deep study</span><span data-lang-show="ja">ガッツリ研究</span></h3>
-          <ul>
-            <li><span data-lang-show="en">Pin mode</span><span data-lang-show="ja">Pin（常時表示）</span></li>
-            <li><span data-lang-show="en">All three notes</span><span data-lang-show="ja">3枠すべて表示</span></li>
-          </ul>
+        <article class="preset">
+          <h3><span data-lang-show="en">Detailed</span><span data-lang-show="ja">詳細</span></h3>
+          <p><span data-lang-show="en">Pin. All three notes.</span><span data-lang-show="ja">Pin。3種類すべて。</span></p>
         </article>
       </div>
-      <p class="note" data-lang-show="en">Custom: text size, opacity, and shortcuts are adjustable in Settings.</p>
-      <p class="note" data-lang-show="ja">カスタム：文字サイズ・透過度・ショートカットは設定から変更できます。</p>
     </div>
   </section>
 
-  <!-- ============ SAFETY ============ -->
+  <!-- ============ DATA & RULES ============ -->
   <section id="safety" class="alt">
     <div class="wrap">
-      <h2><span data-lang-show="en">Lightweight, private, and by the rules</span><span data-lang-show="ja">軽くて、プライベートで、ルールに沿って</span></h2>
-      <div class="grid safety">
-        <div class="mini">
-          <h3>🔒 <span data-lang-show="en">Official read-only API</span><span data-lang-show="ja">公式の読み取り専用API</span></h3>
-          <p data-lang-show="en">Reads only your own champion and lane opponent from Riot's Live Client Data API on <code>127.0.0.1:2999</code> to open the right note. Switch the matchup manually with one click.</p>
-          <p data-lang-show="ja">Riot公式 Live Client Data API（<code>127.0.0.1:2999</code>）から自分と対面のチャンピオン名だけを読み取り、該当メモを開きます。1クリックで手動切替も可能です。</p>
+      <h2><span data-lang-show="en">What LanePin reads</span><span data-lang-show="ja">LanePin が読み取るもの</span></h2>
+      <div class="grid">
+        <div class="item">
+          <h3><span data-lang-show="en">In game</span><span data-lang-show="ja">試合中</span></h3>
+          <p data-lang-show="en">Riot's read-only Live Client Data API on <code>127.0.0.1:2999</code>. LanePin uses the champion names and positions to open the matching note. You can also switch the matchup by hand.</p>
+          <p data-lang-show="ja">Riot 公式の読み取り専用 Live Client Data API（<code>127.0.0.1:2999</code>）。チャンピオン名とポジションを使って該当メモを開きます。対面は手動でも切り替えられます。</p>
         </div>
-        <div class="mini">
-          <h3>🧱 <span data-lang-show="en">No hooks, no injection</span><span data-lang-show="ja">フック・注入なし</span></h3>
-          <p data-lang-show="en">No memory reading, no DirectX hooks, no game-file changes, no automation. Best in Borderless mode; second monitor supported.</p>
-          <p data-lang-show="ja">メモリ読み取り・DirectXフック・ゲームファイル改変・自動操作は一切なし。ボーダーレス推奨、2ndモニター表示にも対応。</p>
+        <div class="item">
+          <h3><span data-lang-show="en">On the pick screen (optional)</span><span data-lang-show="ja">ピック画面（任意）</span></h3>
+          <p data-lang-show="en">When enabled, the local League Client's champion select session, read-only. LanePin uses only your champion, your assigned position, and the enemy champions visible on screen. It does not read summoner names, Riot IDs, or account data.</p>
+          <p data-lang-show="ja">有効にしたときだけ、PC内の League Client からチャンピオン選択の情報を読み取り専用で参照します。使うのは自分のチャンピオン、割り当てポジション、画面に見えている相手チャンピオンだけです。サモナー名・Riot ID・アカウント情報は読み取りません。</p>
         </div>
-        <div class="mini">
-          <h3>💾 <span data-lang-show="en">Your data stays on your PC</span><span data-lang-show="ja">データはPCの中だけ</span></h3>
-          <p data-lang-show="en">No account, no cloud, no telemetry. Notes and a small error log are saved locally — nothing is uploaded.</p>
-          <p data-lang-show="ja">アカウント・クラウド・テレメトリなし。メモと小さなエラーログはローカル保存のみで、外部送信はしません。</p>
+        <div class="item">
+          <h3><span data-lang-show="en">Not used</span><span data-lang-show="ja">行わないこと</span></h3>
+          <p data-lang-show="en">LanePin does not read game memory, hook the graphics pipeline, modify game files, or automate input. It has no timers for enemy abilities, no in-game advice, and no ads.</p>
+          <p data-lang-show="ja">ゲームメモリの読み取り、描画処理へのフック、ゲームファイルの改変、入力の自動化は行いません。相手スキルのタイマー、試合中の助言、広告もありません。</p>
+        </div>
+        <div class="item">
+          <h3><span data-lang-show="en">Your data</span><span data-lang-show="ja">データの保存先</span></h3>
+          <p data-lang-show="en">Notes, settings, and a small error log are saved in <code>%APPDATA%\com.lanepin.app</code>. Nothing is uploaded. Borderless window mode is recommended; a second monitor also works.</p>
+          <p data-lang-show="ja">メモ、設定、小さなエラーログは <code>%APPDATA%\com.lanepin.app</code> に保存され、外部には送信しません。ボーダーレス表示を推奨します。セカンドモニターにも表示できます。</p>
         </div>
       </div>
     </div>
@@ -210,8 +197,8 @@
   <section id="screenshots">
     <div class="wrap">
       <h2><span data-lang-show="en">Screenshots</span><span data-lang-show="ja">スクリーンショット</span></h2>
-      <p class="sub" data-lang-show="en">Preview mockups of v0.2. Real in-app screenshots coming soon.</p>
-      <p class="sub" data-lang-show="ja">v0.2 のプレビュー用モックです。実機スクリーンショットは近日公開。</p>
+      <p class="sub" data-lang-show="en">Mockups of version 0.3. Screenshots from the app will replace them.</p>
+      <p class="sub" data-lang-show="ja">バージョン 0.3 の画面イメージです。実機のスクリーンショットに順次差し替えます。</p>
       <!--
         SCREENSHOT SWAP GUIDE
         Each <figure class="shot"> has a <div class="mock">. To use a real screenshot, replace that
@@ -220,47 +207,53 @@
       -->
       <div class="shots">
         <figure class="shot">
-          <!-- <img src="img/overlay-pin.png" width="1600" height="900" loading="lazy" alt="LanePin overlay in Pin mode showing the Matchup and My champion note tabs"> -->
+          <!-- <img src="img/overlay-pin.png" width="1600" height="900" loading="lazy" alt="LanePin overlay in Pin mode showing the matchup note"> -->
           <div class="mock" aria-hidden="true">
             <div class="pop sm">
-              <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip">PIN</span></div>
+              <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip">Pin</span></div>
               <div class="tabs"><span class="tab on">vs Zed</span><span class="tab">Ahri</span><span class="tab">Zed</span></div>
               <div class="pop-body"><p>Lv1–3: farm safely.</p><p>Ward river before 3:00.</p></div>
             </div>
           </div>
-          <figcaption><span data-lang-show="en">Overlay — Pin mode with 3 note tabs</span><span data-lang-show="ja">オーバーレイ — Pinモード・3枠タブ</span></figcaption>
+          <figcaption><span data-lang-show="en">Overlay in Pin mode</span><span data-lang-show="ja">オーバーレイ（Pin）</span></figcaption>
         </figure>
         <figure class="shot">
-          <!-- <img src="img/overlay-edit.png" width="1600" height="900" loading="lazy" alt="LanePin overlay unlocked with Alt+L for inline editing"> -->
+          <!-- <img src="img/champ-select.png" width="1600" height="900" loading="lazy" alt="LanePin showing the matchup note during champion select"> -->
+          <div class="mock split" aria-hidden="true">
+            <div class="pick">
+              <ol>
+                <li class="me"><span>Ahri</span><span>MID</span></li>
+                <li><span>—</span><span></span></li>
+                <li><span>Zed</span><span><span data-lang-show="en">enemy</span><span data-lang-show="ja">相手</span></span></li>
+              </ol>
+            </div>
+            <div class="pop sm">
+              <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip"><span data-lang-show="en">Pick</span><span data-lang-show="ja">ピック</span></span></div>
+              <div class="pop-body"><p>Take Barrier, ward river early.</p></div>
+            </div>
+          </div>
+          <figcaption><span data-lang-show="en">Matchup note on the pick screen (optional)</span><span data-lang-show="ja">ピック画面での対面メモ（任意）</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <!-- <img src="img/overlay-edit.png" width="1600" height="900" loading="lazy" alt="LanePin overlay in edit mode (F7)"> -->
           <div class="mock" aria-hidden="true">
             <div class="pop sm editing">
-              <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip live">EDIT</span></div>
+              <div class="pop-head"><span class="pop-title">Ahri <em>vs</em> Zed</span><span class="chip live"><span data-lang-show="en">Editing</span><span data-lang-show="ja">編集中</span></span></div>
               <div class="pop-body"><p>Last game: walked up without vision.<span class="caret"></span></p></div>
-              <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</div>
+              <div class="pop-foot"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-lang-show="en">to save</span><span data-lang-show="ja">で保存</span></div>
             </div>
           </div>
-          <figcaption><span data-lang-show="en">Inline edit — Alt+L to unlock</span><span data-lang-show="ja">POP直接編集 — Alt+Lでロック解除</span></figcaption>
-        </figure>
-        <figure class="shot">
-          <!-- <img src="img/sheet-reader.png" width="1600" height="900" loading="lazy" alt="LanePin public sheet reader showing an author's note with author name and patch label"> -->
-          <div class="mock" aria-hidden="true">
-            <div class="pop sm">
-              <div class="pop-head"><span class="pop-title">Public sheet</span><span class="chip">READ-ONLY</span></div>
-              <table><tr><td>vs Zed</td><td>…</td></tr><tr><td>vs Yasuo</td><td>…</td></tr></table>
-              <div class="meta">by @author · Patch 26.x</div>
-            </div>
-          </div>
-          <figcaption><span data-lang-show="en">Public sheet reader with author credit</span><span data-lang-show="ja">公開シートリーダー（著者表記つき）</span></figcaption>
+          <figcaption><span data-lang-show="en">Editing on the overlay with F7</span><span data-lang-show="ja">F7 でオーバーレイを編集</span></figcaption>
         </figure>
         <figure class="shot">
           <!-- <img src="img/postgame.png" width="1600" height="900" loading="lazy" alt="LanePin post-game one-line note prompt"> -->
           <div class="mock center" aria-hidden="true">
             <div class="pop sm wide">
-              <div class="pop-head"><span class="pop-title">vs Zed — one line?</span><span class="chip">3s</span></div>
-              <div class="input">One line to remember next time…</div>
+              <div class="pop-head"><span class="pop-title">vs Zed</span><span class="chip"><span data-lang-show="en">Post-game note</span><span data-lang-show="ja">試合後メモ</span></span></div>
+              <div class="input"><span data-lang-show="en">One line for next time</span><span data-lang-show="ja">次の試合のための1行</span></div>
             </div>
           </div>
-          <figcaption><span data-lang-show="en">3-second post-game note</span><span data-lang-show="ja">試合後3秒の1行メモ</span></figcaption>
+          <figcaption><span data-lang-show="en">Post-game one-line note</span><span data-lang-show="ja">試合後の1行メモ</span></figcaption>
         </figure>
       </div>
     </div>
@@ -270,28 +263,27 @@
   <section id="download" class="alt">
     <div class="wrap">
       <h2><span data-lang-show="en">Download</span><span data-lang-show="ja">ダウンロード</span></h2>
-      <p class="sub" data-lang-show="en">Free. Windows 10/11. No ads, no paid tiers, no account.</p>
-      <p class="sub" data-lang-show="ja">無料。Windows 10/11 対応。広告・有料プラン・アカウント登録はありません。</p>
+      <p class="sub" data-lang-show="en">Free for Windows 10/11. No ads, no paid plans, no account.</p>
+      <p class="sub" data-lang-show="ja">Windows 10/11 向けに無料で配布しています。広告、有料プラン、アカウント登録はありません。</p>
       <div class="dl-grid">
         <div class="dl-card">
-          <p class="tag"><span data-lang-show="en">Available now · v0.2.0</span><span data-lang-show="ja">配布中 · v0.2.0</span></p>
-          <h3><span data-lang-show="en">Windows beta (for friends &amp; testers)</span><span data-lang-show="ja">Windows ベータ版（友達・テスター向け）</span></h3>
-          <p data-lang-show="en">Download the installer from GitHub Releases. Try it without launching the game: press <strong>Demo Match</strong> at the top right of the main window, then <strong>End Demo (1-Line Popup)</strong> to see the post-game note.</p>
-          <p data-lang-show="ja">GitHub Releases からインストーラーを入手できます。LoLを起動しなくても、メイン画面右上の「<strong>LoLなしでテスト表示 (デモ開始)</strong>」ですぐ試せます。「<strong>デモ終了 (試合後メモ体験)</strong>」で試合後メモも体験できます。</p>
-          <!-- Point this at the v0.2.0 release once published, e.g. https://github.com/wine-2/lanepin/releases/tag/v0.2.0 -->
-          <a class="btn primary" href="https://github.com/wine-2/lanepin/releases" rel="noopener"><span data-lang-show="en">Get the beta on GitHub Releases</span><span data-lang-show="ja">GitHub Releases でベータ版を入手</span></a>
-          <p class="note" data-lang-show="en">Beta builds may not be code-signed yet, so Windows SmartScreen can show a warning. Choose “More info → Run anyway” only if you downloaded it from the link above.</p>
-          <p class="note" data-lang-show="ja">ベータ版はコード署名前のため、Windows SmartScreen の警告が出ることがあります。上記リンクから入手した場合のみ「詳細情報 → 実行」を選んでください。</p>
+          <p class="status"><span data-lang-show="en">Beta · 0.3.0</span><span data-lang-show="ja">ベータ版 · 0.3.0</span></p>
+          <h3><span data-lang-show="en">GitHub Releases</span><span data-lang-show="ja">GitHub Releases</span></h3>
+          <p data-lang-show="en">Installer for testers. To try it without the game, use the demo button in the main window. Ending the demo shows the post-game note.</p>
+          <p data-lang-show="ja">テスター向けのインストーラーです。LoL を起動せずに試すときは、メイン画面のデモボタンを使います。デモを終了すると試合後メモも確認できます。</p>
+          <!-- Point this at the v0.3.0 release once published, e.g. https://github.com/wine-2/lanepin/releases/tag/v0.3.0 -->
+          <a class="btn primary" href="https://github.com/wine-2/lanepin/releases" rel="noopener"><span data-lang-show="en">Open GitHub Releases</span><span data-lang-show="ja">GitHub Releases を開く</span></a>
+          <p class="note" data-lang-show="en">Beta builds may not be code-signed yet, so Windows SmartScreen can show a warning. Choose “More info → Run anyway” only if you downloaded the file from the link above.</p>
+          <p class="note" data-lang-show="ja">ベータ版はコード署名前のため、Windows SmartScreen の警告が出ることがあります。上のリンクから入手した場合に限り「詳細情報 → 実行」を選んでください。</p>
         </div>
         <div class="dl-card muted">
-          <p class="tag"><span data-lang-show="en">Coming soon</span><span data-lang-show="ja">近日公開</span></p>
+          <p class="status"><span data-lang-show="en">Planned</span><span data-lang-show="ja">準備中</span></p>
           <h3>Microsoft Store</h3>
-          <p data-lang-show="en">A signed package with automatic updates is on its way to the Microsoft Store.</p>
-          <p data-lang-show="ja">自動アップデート対応の署名済みパッケージを Microsoft Store で公開予定です。</p>
-          <a class="btn ghost" aria-disabled="true" role="link"><span data-lang-show="en">Coming soon on Microsoft Store</span><span data-lang-show="ja">Microsoft Store で近日公開</span></a>
+          <p data-lang-show="en">A signed package with automatic updates is planned.</p>
+          <p data-lang-show="ja">自動更新に対応した署名済みパッケージを公開する予定です。</p>
         </div>
       </div>
-      <p class="note"><a href="https://github.com/wine-2/lanepin" rel="noopener"><span data-lang-show="en">Source code on GitHub</span><span data-lang-show="ja">GitHub でソースコードを見る</span></a></p>
+      <p class="note"><a href="https://github.com/wine-2/lanepin" rel="noopener"><span data-lang-show="en">Source code on GitHub</span><span data-lang-show="ja">GitHub のソースコード</span></a></p>
     </div>
   </section>
 </main>

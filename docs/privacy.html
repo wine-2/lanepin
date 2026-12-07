@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — LanePin</title>
 <meta name="description" content="LanePin Privacy Policy. 100% local-first: no account, no personal data collection, no ads, no trackers.">
-<meta name="theme-color" content="#0b0f17">
+<meta name="theme-color" content="#1a1b1e">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html"><span class="pin" aria-hidden="true">📌</span>LanePin</a>
+    <a class="brand" href="index.html"><img src="img/icon-300.png" width="22" height="22" alt="">LanePin</a>
     <nav class="links" aria-label="Main">
       <a href="index.html">Home</a>
       <a href="terms.html">Terms</a>
@@ -23,7 +23,7 @@
 
 <main class="doc">
   <h1>Privacy Policy</h1>
-  <p class="updated">Effective date: December 6, 2026 · Last updated: December 6, 2026 (v0.2.0)</p>
+  <p class="updated">Effective date: December 6, 2026 · Last updated: December 7, 2026 (v0.3.0)</p>
 
   <div class="box">
     <strong>Summary:</strong> LanePin is 100% local-first. There is no account and no login. We do not collect, store, sell, or share any personal information. There are no ads, no analytics, and no trackers. Game data read from your own PC stays on your PC.
@@ -41,13 +41,17 @@
   </ul>
 
   <h2>3. Data the App reads locally</h2>
-  <p>While a League of Legends game is running, the App reads game information from Riot Games' official <strong>Live Client Data API</strong>, which the game client itself serves only on your own computer at <code>https://127.0.0.1:2999</code>. This access is:</p>
+  <p>The App reads game information only from services that League of Legends itself runs on your own computer (<code>127.0.0.1</code>). It never sends commands to the game or the client, and the data it reads is not sent to any external server, including ours. We do not operate any server that receives game data.</p>
+  <h3>3.1 Live Client Data API (during a game)</h3>
+  <p>While a game is running, the App reads Riot Games' official, read-only <strong>Live Client Data API</strong> at <code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>. It uses only the champion names and positions to open the matching note, and detects that the game has ended (the API stops responding) to show the one-line post-game note prompt.</p>
+  <h3>3.2 League Client champion select (optional)</h3>
+  <p>Only when the optional pick-screen feature is turned on in Settings, the App reads the local League Client's champion select session at <code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code> (read-only GET; the port and local access key are read from the client's own lockfile on your PC). From that response the App uses only:</p>
   <ul>
-    <li><strong>Read-only</strong> — the App never sends commands to the game.</li>
-    <li><strong>Local-only</strong> — the address <code>127.0.0.1</code> is your own PC. The data is not sent to any external server, including ours. We do not operate any server that receives game data.</li>
-    <li><strong>Minimal</strong> — the App only uses champion names and positions to open the matching note, and detects that the game has ended (the API stops responding) to show the one-line post-game note prompt.</li>
+    <li>the champion ID you are hovering or have locked in, and your assigned position; and</li>
+    <li>the champion IDs of the enemy team that are already visible on your pick screen.</li>
   </ul>
-  <p>The App does not read game memory, inject code, hook DirectX, or modify game files.</p>
+  <p>The App does <strong>not</strong> collect, store, or send summoner names, Riot IDs, PUUIDs, account IDs, or any other information about you or other players, and it does not attempt to identify players who are anonymized in champion select. The local access key is used only for this request; the App does not write it to its data files or send it anywhere. If you turn the feature off, the App does not contact the League Client at all. If the League Client is not available, the App simply waits for the game and uses the Live Client Data API only.</p>
+  <p>The App does not read game memory, inject code, hook DirectX or any graphics API, or modify game files.</p>
 
   <h2>4. Data you create (stored on your PC only)</h2>
   <p>Your personal matchup &amp; champion notes (matchup notes, your-champion notes, and opposing-champion notes), post-game one-line notes, settings and presets, and the list of sheet URLs you added are saved as local files (JSON) in the App's data folder on your PC (<code>%APPDATA%\com.lanepin.app</code>). They are never uploaded. You can view, back up, or delete them at any time by opening or deleting that folder.</p>
@@ -76,7 +80,7 @@
 
   <section class="ja" id="ja" lang="ja">
     <h1>プライバシーポリシー（日本語）</h1>
-    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月6日（v0.2.0）／ 英語版と内容が異なる場合は英語版を優先します。</p>
+    <p class="updated">施行日：2026年12月6日 ／ 最終更新日：2026年12月7日（v0.3.0）／ 英語版と内容が異なる場合は英語版を優先します。</p>
 
     <div class="box">
       <strong>概要：</strong>LanePinは完全ローカルファーストです。アカウント登録・ログインは不要で、個人情報を一切収集・保存・販売・共有しません。広告・アクセス解析・トラッカーもありません。PC上で読み取ったゲーム情報はPCの外に出ません。
@@ -94,13 +98,17 @@
     </ul>
 
     <h2>3. ローカルで読み取るデータ</h2>
-    <p>試合中、本アプリはRiot Games公式の <strong>Live Client Data API</strong>（ゲームクライアントがあなたのPC内の <code>https://127.0.0.1:2999</code> でのみ提供するもの）から情報を読み取ります。</p>
+    <p>本アプリがゲーム情報を読み取るのは、League of Legends 自身があなたのPC内（<code>127.0.0.1</code>）で提供するサービスからだけです。ゲームやクライアントへ命令を送ることはなく、読み取ったデータを外部サーバー（開発者のサーバーを含む）へ送信することもありません。試合データを受け取るサーバーは運用していません。</p>
+    <h3>3.1 Live Client Data API（試合中）</h3>
+    <p>試合中、本アプリは Riot Games 公式の読み取り専用 <strong>Live Client Data API</strong>（<code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>）を参照します。使用するのは、該当メモを開くためのチャンピオン名とポジション、および1行メモを表示するための試合終了の検知（APIの応答停止）だけです。</p>
+    <h3>3.2 League Client のチャンピオン選択（任意）</h3>
+    <p>設定で任意のピック画面機能をオンにしている場合に限り、PC内の League Client が提供するチャンピオン選択情報（<code>https://127.0.0.1:&lt;port&gt;/lol-champ-select/v1/session</code>）を読み取り専用の GET で参照します（ポート番号とローカル用のアクセスキーは、PC内にあるクライアント自身の lockfile から読み取ります）。この応答のうち本アプリが使うのは次の項目だけです。</p>
     <ul>
-      <li><strong>読み取り専用</strong>：ゲームへ命令を送ることはありません。</li>
-      <li><strong>ローカル限定</strong>：<code>127.0.0.1</code> はあなた自身のPCです。試合データを外部サーバー（開発者のサーバーを含む）へ送信することはありません。試合データを受け取るサーバーは運用していません。</li>
-      <li><strong>最小限</strong>：該当メモを開くためのチャンピオン名・ポジションと、試合終了の検知（APIの応答停止）による1行メモ表示のみに使用します。</li>
+      <li>あなたが選択中または確定済みのチャンピオンID、およびあなたに割り当てられたポジション</li>
+      <li>あなたのピック画面にすでに表示されている相手チームのチャンピオンID</li>
     </ul>
-    <p>メモリ読み取り、コード注入、DirectXフック、ゲームファイルの改変は行いません。</p>
+    <p>サモナー名、Riot ID、PUUID、アカウントIDなど、あなたや他のプレイヤーに関する情報は収集・保存・送信しません。チャンピオン選択で匿名化されているプレイヤーを特定しようとすることもありません。ローカル用のアクセスキーはこの参照にのみ使い、本アプリのデータファイルへの保存や外部への送信は行いません。この機能をオフにすると、本アプリは League Client に一切接続しません。League Client を利用できない場合は、試合開始を待って Live Client Data API だけで動作します。</p>
+    <p>メモリ読み取り、コード注入、DirectX などのグラフィックAPIへのフック、ゲームファイルの改変は行いません。</p>
 
     <h2>4. あなたが作成するデータ（PC内のみに保存）</h2>
     <p>個人の対面メモ・チャンピオンメモ（対面メモ、自分チャンプ共通メモ、敵対策共通メモ）、試合後の1行メモ、設定・プリセット、追加したシートURLの一覧は、PC内の本アプリ用データフォルダ（<code>%APPDATA%\com.lanepin.app</code>）にローカルファイル（JSON）として保存され、アップロードされません。データフォルダを開く・削除することで、いつでも閲覧・バックアップ・削除できます。</p>
