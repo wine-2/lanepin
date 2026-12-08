@@ -141,6 +141,7 @@ export function MainWindow() {
   const matchupTextareaRef = useRef<HTMLTextAreaElement>(null);
   const dataRef = useRef<AppData>(data);
   dataRef.current = data;
+  const dataLoadedRef = useRef(false);
 
   const autoSaveQueueRef = useRef<ReturnType<typeof createNoteAutoSaveQueue> | null>(null);
   if (!autoSaveQueueRef.current) {
@@ -228,6 +229,57 @@ export function MainWindow() {
     let unlistenData: (() => void) | undefined;
     let unlistenMatch: (() => void) | undefined;
     let unlistenShortcuts: (() => void) | undefined;
+    let reloadTimer: number | undefined;
+    let matchSnapshot: MatchState = DEFAULT_MATCH_STATE;
+
+    const hydrateLoadedData = (loaded: AppData, currentMatch: MatchState) => {
+      const firstHydration = !dataLoadedRef.current;
+      dataLoadedRef.current = true;
+      dataRef.current = loaded;
+      setData(loaded);
+      if (firstHydration) {
+        const initialSel = getInitialChampionSelection(loaded, currentMatch);
+        setMyChamp(initialSel.myChamp);
+        setEnemyChamp(initialSel.enemyChamp);
+      }
+      if (!tutorialCheckedRef.current) {
+        tutorialCheckedRef.current = true;
+        if (shouldAutoOpenTutorial(loaded)) {
+          setTutorialOpen(true);
+        }
+      }
+    };
+
+    const scheduleBackgroundDataRefetch = () => {
+      if (disposed || dataLoadedRef.current) return;
+      window.clearTimeout(reloadTimer);
+      reloadTimer = window.setTimeout(() => {
+        void api
+          .getAppData()
+          .then((loaded) => {
+            if (!disposed) {
+              hydrateLoadedData(loaded, matchSnapshot);
+            }
+          })
+          .catch(() => {
+            // Will retry on next window focus if IPC is still unavailable
+          });
+      }, 1500);
+    };
+
+    const onWindowFocusRefetch = () => {
+      if (!dataLoadedRef.current) {
+        void api
+          .getAppData()
+          .then((loaded) => {
+            if (!disposed) {
+              hydrateLoadedData(loaded, matchSnapshot);
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('focus', onWindowFocusRefetch);
 
     const applyMatchChampions = (state: MatchState) => {
       if (state.status !== 'in_game' && state.status !== 'champ_select') {
@@ -261,12 +313,12 @@ export function MainWindow() {
       try {
         unlistenData = await api.listenDataUpdated((updated) => {
           if (!disposed) {
-            dataRef.current = updated;
-            setData(updated);
+            hydrateLoadedData(updated, matchSnapshot);
           }
         });
         unlistenMatch = await api.listenMatchState((updated) => {
           if (!disposed) {
+            matchSnapshot = updated;
             setMatchState(updated);
             applyMatchChampions(updated);
           }
@@ -293,31 +345,31 @@ export function MainWindow() {
       if (!disposed) {
         const {
           data: initialData,
+          dataLoaded,
           matchState: initialMatch,
           shortcutStatus: initialShortcuts,
         } = startup;
+        matchSnapshot = initialMatch;
         setIsMsix(packagedMsix);
-        dataRef.current = initialData;
-        setData(initialData);
         setMatchState(initialMatch);
         setShortcutStatus(initialShortcuts);
-        const initialSel = getInitialChampionSelection(initialData, initialMatch);
-        setMyChamp(initialSel.myChamp);
-        setEnemyChamp(initialSel.enemyChamp);
         if (initialMatch.status === 'in_game' || initialMatch.status === 'champ_select') {
           setOverlayVisible(true);
         }
-        if (!tutorialCheckedRef.current) {
-          tutorialCheckedRef.current = true;
-          if (shouldAutoOpenTutorial(initialData)) {
-            setTutorialOpen(true);
-          }
+        if (dataLoaded) {
+          hydrateLoadedData(initialData, initialMatch);
+        } else {
+          // Keep fallback read-only until real persisted data loads; never auto-open
+          // onboarding or overwrite saved settings against fallback defaults.
+          scheduleBackgroundDataRefetch();
         }
       }
     })();
 
     return () => {
       disposed = true;
+      window.clearTimeout(reloadTimer);
+      window.removeEventListener('focus', onWindowFocusRefetch);
       window.clearTimeout(sliderSaveTimerRef.current);
       window.clearTimeout(debounceTimersRef.current.matchup);
       window.clearTimeout(debounceTimersRef.current.enemy);
@@ -358,6 +410,12 @@ export function MainWindow() {
     const { slot, target, body } = snap;
     const { my, enemy } = target;
     const trimmedBody = body.trim();
+    if (!dataLoadedRef.current) {
+      const fresh = await api.getAppData();
+      dataLoadedRef.current = true;
+      dataRef.current = fresh;
+      setData(fresh);
+    }
     const latestData = dataRef.current;
     let updated: AppData | null = null;
 
@@ -584,6 +642,21 @@ export function MainWindow() {
         ? (pendingSliderPatchRef.current.clear(), {})
         : pendingSliderPatchRef.current.take();
       const mergedPatch = { ...pendingSliders, ...patch };
+      // Never write settings merged onto fallback defaults if initial load failed;
+      // reload the real persisted data first.
+      if (!dataLoadedRef.current) {
+        try {
+          const fresh = await api.getAppData();
+          dataLoadedRef.current = true;
+          dataRef.current = fresh;
+          setData(fresh);
+        } catch (err) {
+          setSettingsError(
+            localizeKnownError(err, resolveLanguage(dataRef.current.settings.language)),
+          );
+          return;
+        }
+      }
       const current = dataRef.current.settings;
       const nextSettings: OverlaySettings = {
         ...current,
@@ -788,7 +861,7 @@ export function MainWindow() {
 
   const handleCloseTutorial = useCallback(() => {
     setTutorialOpen(false);
-    if (!dataRef.current.settings.tutorialCompleted) {
+    if (dataLoadedRef.current && !dataRef.current.settings.tutorialCompleted) {
       void commitSettingsPatch({ tutorialCompleted: true });
     }
   }, [commitSettingsPatch]);
@@ -799,7 +872,7 @@ export function MainWindow() {
 
   async function handleTutorialTryDemo() {
     setTutorialOpen(false);
-    if (!dataRef.current.settings.tutorialCompleted) {
+    if (dataLoadedRef.current && !dataRef.current.settings.tutorialCompleted) {
       await commitSettingsPatch({ tutorialCompleted: true });
     }
     await handleStartDemo(canonicalMy || demoMy, canonicalEnemy || demoEnemy);

@@ -478,11 +478,12 @@ describe('loadInitialStartupState (resilient first-launch without error toasts)'
 
     expect(calls).toBe(2);
     expect(result.data).toEqual(sample);
+    expect(result.dataLoaded).toBe(true);
     expect(result.recoveredFromError).toBe(true);
     expect(logged).toEqual([]);
   });
 
-  it('isolates secondary IPC errors and falls back to safe defaults without throwing', async () => {
+  it('isolates secondary IPC errors and falls back to read-only defaults with dataLoaded=false', async () => {
     const logged: string[] = [];
 
     const result = await loadInitialStartupState({
@@ -500,6 +501,7 @@ describe('loadInitialStartupState (resilient first-launch without error toasts)'
     });
 
     expect(result.data).toEqual(DEFAULT_APP_DATA);
+    expect(result.dataLoaded).toBe(false);
     expect(result.matchState).toEqual(DEFAULT_MATCH_STATE);
     expect(result.shortcutStatus).toEqual(DEFAULT_SHORTCUT_STATUS);
     expect(result.recoveredFromError).toBe(true);

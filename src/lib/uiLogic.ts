@@ -305,6 +305,7 @@ export interface StartupLoaderDeps {
 
 export interface StartupLoadResult {
   data: AppData;
+  dataLoaded: boolean;
   matchState: MatchState;
   shortcutStatus: ShortcutRegistrationStatus;
   recoveredFromError: boolean;
@@ -313,6 +314,8 @@ export interface StartupLoadResult {
 /**
  * Loads initial desktop state with bounded retry and fault isolation so transient
  * startup IPC/bridge races never surface raw error toasts on fresh install.
+ * Distinguishes `dataLoaded: false` when all `getAppData` attempts fail so callers
+ * avoid overwriting persisted settings with fallback defaults.
  */
 export async function loadInitialStartupState(
   deps: StartupLoaderDeps,
@@ -321,12 +324,14 @@ export async function loadInitialStartupState(
   const retryDelaysMs = [150, 350];
 
   let data: AppData | null = null;
+  let dataLoaded = false;
   let recoveredFromError = false;
   let lastDataError: unknown = null;
 
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
     try {
       data = await deps.getAppData();
+      dataLoaded = true;
       if (attempt > 0) {
         recoveredFromError = true;
       }
@@ -358,7 +363,7 @@ export async function loadInitialStartupState(
     }),
   ]);
 
-  return { data, matchState, shortcutStatus, recoveredFromError };
+  return { data, dataLoaded, matchState, shortcutStatus, recoveredFromError };
 }
 
 /**
