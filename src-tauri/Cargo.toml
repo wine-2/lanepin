@@ -1,6 +1,6 @@
 [package]
 name = "lanepin"
-version = "0.4.1"
+version = "0.4.2"
 description = "Ultra-lightweight LoL matchup notes and public OTP sheet reader overlay"
 authors = ["LanePin"]
 edition = "2021"

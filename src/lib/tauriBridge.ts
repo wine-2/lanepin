@@ -407,6 +407,19 @@ export const api = {
     }
   },
 
+  async isMsixPackage(): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    return invoke<boolean>('is_msix_package');
+  },
+
+  async openReleasesPage(): Promise<void> {
+    if (!isTauriRuntime()) {
+      window.open('https://github.com/wine-2/lanepin/releases/latest', '_blank', 'noopener,noreferrer');
+      return;
+    }
+    return invoke<void>('open_releases_page');
+  },
+
   async listenDataUpdated(cb: (data: AppData) => void): Promise<UnlistenFn> {
     if (!isTauriRuntime()) {
       const onCustom = (ev: Event) => {

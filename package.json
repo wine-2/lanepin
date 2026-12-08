@@ -1,7 +1,7 @@
 {
   "name": "lanepin",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Ultra-lightweight LoL matchup notes & public OTP sheet reader overlay (No Overwolf / 0 FPS drop / Local-first)",
   "type": "module",
   "scripts": {

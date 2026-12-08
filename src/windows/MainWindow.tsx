@@ -9,6 +9,7 @@ import {
   normalizeChampionName,
   toCanonicalChampionName,
 } from '../lib/champions';
+import { reportClientError } from '../lib/errorLogger';
 import { fmt, getMemoScopeLabels, getMessages, localizeKnownError, resolveLanguage } from '../lib/i18n';
 import {
   exportJsonPack,
@@ -42,6 +43,7 @@ import {
   createPendingPatchAccumulator,
   getInitialChampionSelection,
   getRelatedMatchupsForChampion,
+  loadInitialStartupState,
   resolveLockHintDisplay,
   searchAllCategories,
   shouldAutoOpenTutorial,
@@ -198,9 +200,9 @@ export function MainWindow() {
   const [demoMy, setDemoMy] = useState('Renekton');
   const [demoEnemy, setDemoEnemy] = useState('Sett');
 
-  // 3-step onboarding tutorial modal state
+  // Single-card onboarding modal & distribution channel state
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  const [tutorialStep, setTutorialStep] = useState(0);
+  const [isMsix, setIsMsix] = useState(false);
   const tutorialCheckedRef = useRef(false);
 
   const lang = resolveLanguage(data.settings?.language);
@@ -256,52 +258,61 @@ export function MainWindow() {
     };
 
     void (async () => {
-      unlistenData = await api.listenDataUpdated((updated) => {
-        if (!disposed) {
-          dataRef.current = updated;
-          setData(updated);
-        }
-      });
-      unlistenMatch = await api.listenMatchState((updated) => {
-        if (!disposed) {
-          setMatchState(updated);
-          applyMatchChampions(updated);
-        }
-      });
-      unlistenShortcuts = await api.listenShortcutStatus((status) => {
-        if (!disposed) {
-          setShortcutStatus(status);
-        }
-      });
-
       try {
-        const [initialData, initialMatch, initialShortcuts] = await Promise.all([
-          api.getAppData(),
-          api.getMatchState(),
-          api.getShortcutStatus(),
-        ]);
-        if (!disposed) {
-          dataRef.current = initialData;
-          setData(initialData);
-          setMatchState(initialMatch);
-          setShortcutStatus(initialShortcuts);
-          const initialSel = getInitialChampionSelection(initialData, initialMatch);
-          setMyChamp(initialSel.myChamp);
-          setEnemyChamp(initialSel.enemyChamp);
-          if (initialMatch.status === 'in_game' || initialMatch.status === 'champ_select') {
-            setOverlayVisible(true);
+        unlistenData = await api.listenDataUpdated((updated) => {
+          if (!disposed) {
+            dataRef.current = updated;
+            setData(updated);
           }
-          if (!tutorialCheckedRef.current) {
-            tutorialCheckedRef.current = true;
-            if (shouldAutoOpenTutorial(initialData)) {
-              setTutorialStep(0);
-              setTutorialOpen(true);
-            }
+        });
+        unlistenMatch = await api.listenMatchState((updated) => {
+          if (!disposed) {
+            setMatchState(updated);
+            applyMatchChampions(updated);
+          }
+        });
+        unlistenShortcuts = await api.listenShortcutStatus((status) => {
+          if (!disposed) {
+            setShortcutStatus(status);
+          }
+        });
+      } catch (err) {
+        reportClientError('startup:listeners', err);
+      }
+
+      const [startup, packagedMsix] = await Promise.all([
+        loadInitialStartupState({
+          getAppData: api.getAppData,
+          getMatchState: api.getMatchState,
+          getShortcutStatus: api.getShortcutStatus,
+          onError: (context, err) => reportClientError(context, err),
+        }),
+        api.isMsixPackage().catch(() => false),
+      ]);
+
+      if (!disposed) {
+        const {
+          data: initialData,
+          matchState: initialMatch,
+          shortcutStatus: initialShortcuts,
+        } = startup;
+        setIsMsix(packagedMsix);
+        dataRef.current = initialData;
+        setData(initialData);
+        setMatchState(initialMatch);
+        setShortcutStatus(initialShortcuts);
+        const initialSel = getInitialChampionSelection(initialData, initialMatch);
+        setMyChamp(initialSel.myChamp);
+        setEnemyChamp(initialSel.enemyChamp);
+        if (initialMatch.status === 'in_game' || initialMatch.status === 'champ_select') {
+          setOverlayVisible(true);
+        }
+        if (!tutorialCheckedRef.current) {
+          tutorialCheckedRef.current = true;
+          if (shouldAutoOpenTutorial(initialData)) {
+            setTutorialOpen(true);
           }
         }
-      } catch (err) {
-        const fallbackLang = resolveLanguage(null);
-        toast.error(fmt(getMessages(fallbackLang).toastLoadFailed, { error: String(err) }));
       }
     })();
 
@@ -783,7 +794,6 @@ export function MainWindow() {
   }, [commitSettingsPatch]);
 
   function handleOpenTutorial() {
-    setTutorialStep(0);
     setTutorialOpen(true);
   }
 
@@ -1363,13 +1373,15 @@ export function MainWindow() {
             >
               {overlayVisible ? m.btnOverlayHide : m.btnOverlayShow}
             </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${data.settings.locked ? 'btn-active-subtle' : ''}`}
-              onClick={() => void handleQuickToggleOverlayLock()}
-            >
-              {data.settings.locked ? m.btnOverlayQuickEdit : m.btnOverlayQuickLock}
-            </button>
+            {overlayVisible && (
+              <button
+                type="button"
+                className={`btn btn-sm ${data.settings.locked ? 'btn-active-subtle' : ''}`}
+                onClick={() => void handleQuickToggleOverlayLock()}
+              >
+                {data.settings.locked ? m.btnOverlayQuickEdit : m.btnOverlayQuickLock}
+              </button>
+            )}
             <button
               type="button"
               className={`btn btn-sm ${isDemoActive ? 'btn-primary' : ''}`}
@@ -1697,12 +1709,8 @@ export function MainWindow() {
                             className="btn"
                             onClick={() => void handleStartDemo(demoMy, demoEnemy)}
                           >
-                            {m.btnDemoStart}
+                            {m.tutorialBtnDemo}
                           </button>
-                        </div>
-                        <div className="borderless-callout compact">
-                          <span className="borderless-callout-label">{m.borderlessTitle}</span>
-                          <span className="borderless-callout-text">{m.welcomeBorderlessTip}</span>
                         </div>
                       </div>
                     ) : (
@@ -2679,7 +2687,6 @@ export function MainWindow() {
                       scheduleSliderSettingSave({ opacity: next });
                     }}
                   />
-                  <div className="field-hint">{m.opacityEmptyAutoHint}</div>
                 </div>
               </div>
 
@@ -2912,7 +2919,7 @@ export function MainWindow() {
               </div>
             </section>
 
-            {/* Quiet About & Official Riot Games Legal Disclaimer */}
+            {/* Quiet About, Update Link & Official Riot Games Legal Disclaimer */}
             <section className="page-section about-section">
               <div className="about-header">
                 <span className="section-heading">{m.aboutCardTitle}</span>
@@ -2920,6 +2927,24 @@ export function MainWindow() {
                   LanePin {m.aboutVersionLabel} {APP_VERSION}
                 </span>
               </div>
+              {isMsix ? (
+                <p className="about-update-note">{m.updateStoreAutoNotice}</p>
+              ) : (
+                <div className="about-update-row">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-shrink"
+                    onClick={() => {
+                      void api.openReleasesPage().catch((err) => {
+                        reportClientError('settings:openReleasesPage', err);
+                      });
+                    }}
+                  >
+                    {m.btnCheckUpdates}
+                  </button>
+                  <span className="about-update-note">{m.updateDownloadHint}</span>
+                </div>
+              )}
               <p className="legal-disclaimer">{RIOT_LEGAL_JIBBER_JABBER}</p>
             </section>
           </div>
@@ -2928,10 +2953,8 @@ export function MainWindow() {
 
       <TutorialModal
         open={tutorialOpen}
-        step={tutorialStep}
         lang={lang}
         settings={data.settings}
-        onStepChange={setTutorialStep}
         onClose={handleCloseTutorial}
         onTryDemo={() => void handleTutorialTryDemo()}
       />

@@ -2020,29 +2020,6 @@ body.window-postgame {
   padding: 8px 10px;
 }
 
-.overlay-root.locked.empty-translucent {
-  height: auto;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.overlay-root.locked.empty-translucent .overlay-locked-body {
-  flex: 0 0 auto;
-  overflow: visible;
-  justify-content: center;
-}
-
-.overlay-empty-compact {
-  font-size: var(--text-caption);
-  line-height: 1.4;
-  color: rgba(241, 243, 240, 0.72);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-
 .overlay-root.unlocked {
   padding: 6px 8px;
   border: 2px solid var(--anchor-matchup);
@@ -2665,7 +2642,28 @@ body.window-postgame {
   user-select: text;
 }
 
-/* ==================== 3-STEP TUTORIAL MODAL ==================== */
+/* ==================== ABOUT UPDATE ROW ==================== */
+
+.about-update-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.about-update-note {
+  margin: 0 0 10px;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.about-update-row .about-update-note {
+  margin: 0;
+}
+
+/* ==================== SIMPLE 1-CARD GUIDE MODAL ==================== */
 
 .tutorial-backdrop {
   position: fixed;
@@ -2680,7 +2678,7 @@ body.window-postgame {
 
 .tutorial-dialog {
   width: 100%;
-  max-width: 580px;
+  max-width: 480px;
   max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
@@ -2697,56 +2695,9 @@ body.window-postgame {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px 12px;
+  padding: 16px 20px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-app);
-}
-
-.tutorial-progress-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.tutorial-step-counter {
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tutorial-progress-bars {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tutorial-progress-seg {
-  width: 32px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
-}
-
-.tutorial-progress-seg.active {
-  background: var(--accent);
-}
-
-.tutorial-close-btn {
-  font-size: var(--text-title);
-  padding: 2px 7px;
-}
-
-.tutorial-body {
-  padding: 18px 20px 16px;
-  overflow-y: auto;
-}
-
-.tutorial-step {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
 .tutorial-title {
@@ -2757,276 +2708,68 @@ body.window-postgame {
   color: var(--text-primary);
 }
 
-.tutorial-desc {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: 1.55;
-  color: var(--text-secondary);
+.tutorial-close-btn {
+  font-size: var(--text-title);
+  padding: 2px 7px;
 }
 
-/* Step 1: Visual Diagrams */
-.tutorial-visual-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.tutorial-simple-list {
+  list-style: none;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tutorial-simple-row {
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
 }
 
-.tutorial-diagram-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-app);
-  border: 1px solid var(--border);
-}
-
-.tutorial-diagram-head {
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.tutorial-diagram-sub {
-  font-size: var(--text-micro);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.tutorial-mode-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tutorial-mode-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  font-size: var(--text-caption);
-}
-
-.tutorial-mode-row.recommended {
-  background: rgba(95, 179, 122, 0.12);
-  border-color: rgba(95, 179, 122, 0.5);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.tutorial-mode-row.muted {
-  background: var(--bg-surface);
-  color: var(--text-muted);
-}
-
-.tutorial-mode-name {
+.tutorial-step-num {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-
-.tutorial-mode-row.recommended .tutorial-mode-name svg {
-  color: var(--status-ok);
-}
-
-.tutorial-mode-tag {
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tutorial-mode-tag.tag-ok {
-  background: rgba(95, 179, 122, 0.2);
-  color: var(--status-ok);
-}
-
-.tutorial-mode-tag.tag-muted {
-  background: var(--bg-hover);
-  color: var(--text-muted);
-}
-
-.tutorial-screen-mock {
-  position: relative;
-  height: 104px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.mock-hud {
-  position: absolute;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: var(--text-micro);
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.mock-practice {
-  top: 8px;
-  left: 8px;
-  background: var(--bg-hover);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.mock-overlay {
-  top: 28px;
-  right: 8px;
-  padding: 4px 8px;
-  background: var(--anchor-matchup-chip);
-  border: 1px solid var(--anchor-matchup);
-  color: var(--anchor-matchup);
-  font-weight: 600;
-}
-
-.mock-minimap {
-  bottom: 8px;
-  right: 8px;
-  background: var(--bg-hover);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-/* Step 2: 3-Color Semantic Anchors */
-.tutorial-anchor-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tutorial-anchor-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  border-left-width: 3px;
-}
-
-.tutorial-anchor-item .scope-chip {
-  min-width: 88px;
   justify-content: center;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-}
-
-.tutorial-anchor-item.anchor-matchup {
-  background: var(--anchor-matchup-bg);
-  border-color: var(--anchor-matchup-border);
-  border-left-color: var(--anchor-matchup);
-}
-
-.tutorial-anchor-item.anchor-enemy {
-  background: var(--anchor-enemy-bg);
-  border-color: var(--anchor-enemy-border);
-  border-left-color: var(--anchor-enemy);
-}
-
-.tutorial-anchor-item.anchor-self {
-  background: var(--anchor-self-bg);
-  border-color: var(--anchor-self-border);
-  border-left-color: var(--anchor-self);
-}
-
-.tutorial-anchor-copy {
+  border-radius: var(--radius-sm);
+  background: var(--anchor-matchup-chip);
+  color: var(--accent);
   font-size: var(--text-caption);
-  line-height: 1.5;
-  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
 }
 
-.tutorial-autosave-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: rgba(95, 179, 122, 0.10);
-  border: 1px solid rgba(95, 179, 122, 0.35);
-  color: var(--status-ok);
-  font-size: var(--text-caption);
-  font-weight: 500;
-}
-
-/* Step 3: Dynamic Shortcuts & Try Demo CTA */
-.tutorial-shortcut-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tutorial-shortcut-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-app);
-  border: 1px solid var(--border);
-}
-
-.tutorial-shortcut-label {
-  font-size: var(--text-body);
-  color: var(--text-primary);
-}
-
-.tutorial-hint-line {
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.tutorial-demo-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--anchor-matchup-bg);
-  border: 1px solid var(--anchor-matchup-border);
-}
-
-.tutorial-demo-copy {
+.tutorial-simple-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.tutorial-demo-title {
+.tutorial-simple-label {
   font-size: var(--text-body);
   font-weight: 600;
-  color: var(--anchor-matchup);
+  line-height: 1.4;
+  color: var(--text-primary);
 }
 
-.tutorial-demo-desc {
+.tutorial-simple-text {
   font-size: var(--text-caption);
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-secondary);
 }
 
-/* Modal Footer */
 .tutorial-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
   border-top: 1px solid var(--border);
   background: var(--bg-app);
-}
-
-.tutorial-footer-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }

@@ -1,11 +1,15 @@
-import type {
-  AppData,
-  ChampionMemo,
-  MatchState,
-  MatchupNote,
-  MemoScope,
-  OverlaySettings,
-  ShortcutSlotStatus,
+import {
+  DEFAULT_APP_DATA,
+  DEFAULT_MATCH_STATE,
+  DEFAULT_SHORTCUT_STATUS,
+  type AppData,
+  type ChampionMemo,
+  type MatchState,
+  type MatchupNote,
+  type MemoScope,
+  type OverlaySettings,
+  type ShortcutRegistrationStatus,
+  type ShortcutSlotStatus,
 } from '../types';
 import { championMatchesQuery, normalizeChampionName, toCanonicalChampionName } from './champions';
 import { mapCsvToSheetEntries, type ColumnMapping } from './sheetParser';
@@ -226,8 +230,6 @@ export function buildSheetPreviewRows(
   }));
 }
 
-export const EMPTY_OVERLAY_FORCED_OPACITY = 0.32;
-
 export interface OverlayEmptyCheckInput {
   hasMatchupContent: boolean;
   enemyBody: string;
@@ -266,28 +268,21 @@ export function shouldAutoOpenTutorial(data: AppData): boolean {
 /**
  * Computes background-only RGBA color (keeping text 100% opaque) and whether
  * a subtle legibility text-shadow should be applied (< 90% opacity).
- * When locked in view mode with zero displayable memos, forces a subtle translucent
- * background (0.32) regardless of user opacity preference; immediately restores
- * configured opacity when unlocked for editing or once any memo is added.
+ * Always honors the user's configured opacity (never forces translucency on empty memos).
  */
 export function computeOverlayAppearance(
   rawOpacity: number | null | undefined,
   unlocked: boolean,
-  forceEmptyTranslucent = false,
 ): {
   backgroundColor: string;
   opacity: number;
   effectiveOpacity: number;
   needsTextShadow: boolean;
-  isForcedEmptyTranslucent: boolean;
 } {
   const opacity = Math.min(1, Math.max(0.3, rawOpacity ?? 0.96));
-  const isForcedEmptyTranslucent = !unlocked && forceEmptyTranslucent;
-  const effectiveOpacity = isForcedEmptyTranslucent
-    ? EMPTY_OVERLAY_FORCED_OPACITY
-    : unlocked
-      ? Math.min(1, Number((opacity + 0.04).toFixed(2)))
-      : opacity;
+  const effectiveOpacity = unlocked
+    ? Math.min(1, Number((opacity + 0.04).toFixed(2)))
+    : opacity;
   // Modern Hextech Deep Navy: locked #0C121C (12, 18, 28), unlocked slightly brighter #131D2B (19, 29, 43)
   const backgroundColor = unlocked
     ? `rgba(19, 29, 43, ${effectiveOpacity})`
@@ -296,9 +291,74 @@ export function computeOverlayAppearance(
     backgroundColor,
     opacity,
     effectiveOpacity,
-    needsTextShadow: isForcedEmptyTranslucent || opacity < 0.9,
-    isForcedEmptyTranslucent,
+    needsTextShadow: opacity < 0.9,
   };
+}
+
+export interface StartupLoaderDeps {
+  getAppData: () => Promise<AppData>;
+  getMatchState: () => Promise<MatchState>;
+  getShortcutStatus: () => Promise<ShortcutRegistrationStatus>;
+  delay?: (ms: number) => Promise<void>;
+  onError?: (context: string, err: unknown) => void;
+}
+
+export interface StartupLoadResult {
+  data: AppData;
+  matchState: MatchState;
+  shortcutStatus: ShortcutRegistrationStatus;
+  recoveredFromError: boolean;
+}
+
+/**
+ * Loads initial desktop state with bounded retry and fault isolation so transient
+ * startup IPC/bridge races never surface raw error toasts on fresh install.
+ */
+export async function loadInitialStartupState(
+  deps: StartupLoaderDeps,
+): Promise<StartupLoadResult> {
+  const delay = deps.delay ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const retryDelaysMs = [150, 350];
+
+  let data: AppData | null = null;
+  let recoveredFromError = false;
+  let lastDataError: unknown = null;
+
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    try {
+      data = await deps.getAppData();
+      if (attempt > 0) {
+        recoveredFromError = true;
+      }
+      break;
+    } catch (err) {
+      lastDataError = err;
+      if (attempt < retryDelaysMs.length) {
+        await delay(retryDelaysMs[attempt]);
+      }
+    }
+  }
+
+  if (!data) {
+    recoveredFromError = true;
+    deps.onError?.('startup:getAppData', lastDataError);
+    data = structuredClone(DEFAULT_APP_DATA);
+  }
+
+  const [matchState, shortcutStatus] = await Promise.all([
+    deps.getMatchState().catch((err) => {
+      recoveredFromError = true;
+      deps.onError?.('startup:getMatchState', err);
+      return structuredClone(DEFAULT_MATCH_STATE);
+    }),
+    deps.getShortcutStatus().catch((err) => {
+      recoveredFromError = true;
+      deps.onError?.('startup:getShortcutStatus', err);
+      return structuredClone(DEFAULT_SHORTCUT_STATUS);
+    }),
+  ]);
+
+  return { data, matchState, shortcutStatus, recoveredFromError };
 }
 
 /**

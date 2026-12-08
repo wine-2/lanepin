@@ -1,3 +1,4 @@
+use crate::logger;
 use crate::models::{
     compute_default_overlay_position, AppData, ChampionMemo, ImportedSheet, LogicalWorkArea,
     MatchupNote, OverlaySettings, QuickNoteEntry, DEFAULT_CYCLE_SCOPE_SHORTCUT,
@@ -74,6 +75,33 @@ pub struct LocalStore {
     needs_monitor_position_init: bool,
 }
 
+fn parse_existing_store(raw: &str) -> Result<(AppData, bool, bool), String> {
+    let json: serde_json::Value =
+        serde_json::from_str(raw).map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
+    let settings_obj = json.get("settings").and_then(|v| v.as_object());
+    let had_cycle_key = settings_obj
+        .map(|obj| obj.contains_key("cycleScopeShortcut"))
+        .unwrap_or(false);
+    let legacy_overlay = settings_obj
+        .map(|obj| !obj.contains_key("clickThroughLock"))
+        .unwrap_or(true);
+    let mut parsed = serde_json::from_value::<AppData>(json)
+        .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
+    let mut migrated = migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key);
+    let mut needs_monitor_position_init = false;
+    if migrate_legacy_default_position(&mut parsed.settings) {
+        migrated = true;
+        needs_monitor_position_init = true;
+    }
+    // Legacy slider edits set the preset to "custom", even at the old default value.
+    if legacy_overlay && parsed.settings.opacity == 0.88 && parsed.settings.preset != "custom" {
+        parsed.settings.opacity = OverlaySettings::default().opacity;
+    }
+    migrated |= legacy_overlay || parsed.settings.locked != parsed.settings.click_through_lock;
+    parsed.settings.locked = parsed.settings.click_through_lock;
+    Ok((parsed, migrated, needs_monitor_position_init))
+}
+
 impl LocalStore {
     pub fn open(dir: &Path) -> Result<Self, String> {
         fs::create_dir_all(dir)
@@ -84,27 +112,34 @@ impl LocalStore {
         let data = if file_path.exists() {
             let raw = fs::read_to_string(&file_path)
                 .map_err(|e| format!("Failed to read local store: {}", e))?;
-            let json: serde_json::Value = serde_json::from_str(&raw)
-                .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
-            let had_cycle_key = json["settings"].get("cycleScopeShortcut").is_some();
-            let legacy_overlay = json["settings"].get("clickThroughLock").is_none();
-            let mut parsed = serde_json::from_value::<AppData>(json)
-                .map_err(|e| format!("Failed to parse local store JSON: {}", e))?;
-            migrated = migrate_legacy_default_shortcuts(&mut parsed.settings, had_cycle_key);
-            if migrate_legacy_default_position(&mut parsed.settings) {
-                migrated = true;
-                needs_monitor_position_init = true;
+            match parse_existing_store(&raw) {
+                Ok((parsed, did_migrate, needs_pos_init)) => {
+                    migrated = did_migrate;
+                    needs_monitor_position_init = needs_pos_init;
+                    parsed
+                }
+                Err(parse_err) => {
+                    // Recover cleanly from truncated/corrupt JSON instead of failing startup.
+                    let backup_name = format!(
+                        "{}.corrupt.{}.bak",
+                        DATA_FILE_NAME,
+                        now_iso_timestamp()
+                    );
+                    let backup_path = dir.join(backup_name);
+                    let _ = fs::rename(&file_path, &backup_path);
+                    let _ = logger::append_log_entry(
+                        dir,
+                        "STORAGE",
+                        &format!(
+                            "Recovered from unreadable store ({}); backed up to {:?}",
+                            parse_err, backup_path
+                        ),
+                    );
+                    needs_monitor_position_init = true;
+                    migrated = true;
+                    AppData::default()
+                }
             }
-            // Legacy slider edits set the preset to "custom", even at the old default value.
-            if legacy_overlay
-                && parsed.settings.opacity == 0.88
-                && parsed.settings.preset != "custom"
-            {
-                parsed.settings.opacity = OverlaySettings::default().opacity;
-            }
-            migrated |= legacy_overlay || parsed.settings.locked != parsed.settings.click_through_lock;
-            parsed.settings.locked = parsed.settings.click_through_lock;
-            parsed
         } else {
             needs_monitor_position_init = true;
             AppData::default()
@@ -809,5 +844,44 @@ mod tests {
 
         let reopened = LocalStore::open(dir.path()).expect("reopen");
         assert!(reopened.data().settings.tutorial_completed);
+    }
+
+    #[test]
+    fn recovers_cleanly_from_corrupt_or_empty_store_without_failing_startup() {
+        for broken in ["", "{not valid json", "   \n  "] {
+            let dir = tempdir().expect("tempdir");
+            fs::write(dir.path().join(DATA_FILE_NAME), broken).expect("write broken json");
+
+            let store = LocalStore::open(dir.path()).expect("recover cleanly");
+            assert!(store.data().notes.is_empty());
+            assert_eq!(store.data().settings.opacity, 0.96);
+            assert!(store.needs_monitor_position_init());
+
+            // Corrupt file should be backed up rather than silently lost
+            let has_backup = fs::read_dir(dir.path())
+                .expect("read_dir")
+                .filter_map(|e| e.ok())
+                .any(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .starts_with("lanepin-data.json.corrupt.")
+                });
+            assert!(has_backup, "expected backup file for broken store");
+        }
+    }
+
+    #[test]
+    fn loads_json_with_explicit_null_collections_cleanly() {
+        let dir = tempdir().expect("tempdir");
+        fs::write(
+            dir.path().join(DATA_FILE_NAME),
+            r#"{"version":3,"notes":null,"selfNotes":null,"enemyNotes":null,"sheets":null,"settings":null}"#,
+        )
+        .expect("write null json");
+
+        let store = LocalStore::open(dir.path()).expect("open null fields");
+        assert!(store.data().notes.is_empty());
+        assert!(store.data().sheets.is_empty());
+        assert_eq!(store.data().settings.opacity, 0.96);
     }
 }

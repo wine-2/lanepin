@@ -6,9 +6,9 @@ import {
   type MatchState,
 } from '../types';
 
-describe('v0.4.1 version, settings defaults, and MatchState types', () => {
-  it('uses v0.4.1 defaults with right-middle placement, Ctrl+Shift+1/2/3 shortcuts, tutorialCompleted false, and champ_select opt-in false', () => {
-    expect(APP_VERSION).toBe('0.4.1');
+describe('v0.4.2 version, settings defaults, and MatchState types', () => {
+  it('uses v0.4.2 defaults with right-middle placement, Ctrl+Shift+1/2/3 shortcuts, tutorialCompleted false, and champ_select opt-in false', () => {
+    expect(APP_VERSION).toBe('0.4.2');
     expect(DEFAULT_OVERLAY_SETTINGS.x).toBe(1536);
     expect(DEFAULT_OVERLAY_SETTINGS.y).toBe(140);
     expect(DEFAULT_OVERLAY_SETTINGS.peekShortcut).toBe('Ctrl+Shift+1');
@@ -46,7 +46,7 @@ describe('v0.4.1 version, settings defaults, and MatchState types', () => {
   });
 });
 
-describe('Modern Hextech v0.4.1 stylesheet and anti-AI rules', () => {
+describe('Modern Hextech v0.4.2 stylesheet and anti-AI rules', () => {
   it('forbids 700/800 weights, gradients, backdrop-filter, 999px pills, and subpixel font sizes', async () => {
     const fsModuleName = 'node:fs';
     const fs = (await import(/* @vite-ignore */ fsModuleName)) as {
@@ -72,5 +72,7 @@ describe('Modern Hextech v0.4.1 stylesheet and anti-AI rules', () => {
     expect(stylesCss).toContain('#4ca6ee');
     // Dark file selector button styling
     expect(stylesCss).toContain('::file-selector-button');
+    // Forced empty translucency removed in v0.4.2
+    expect(stylesCss).not.toContain('empty-translucent');
   });
 });
