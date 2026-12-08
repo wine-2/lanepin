@@ -34,8 +34,11 @@ struct RegisteredShortcuts {
     cycle_scope: Option<Shortcut>,
 }
 
+const RELEASES_LATEST_URL: &str = "https://github.com/wine-2/lanepin/releases/latest";
+
 struct AppState {
     app_data_dir: PathBuf,
+    is_packaged_msix: bool,
     store: Mutex<LocalStore>,
     tracker: Mutex<LiveClientTracker>,
     last_match_ended: Mutex<Option<MatchEndedPayload>>,
@@ -307,6 +310,117 @@ fn register_configured_shortcuts(
     );
 
     emit_shortcut_status(app, &reg_status);
+    reg_status
+}
+
+fn is_retryable_shortcut_failure(raw: &str, slot: &ShortcutSlotStatus) -> bool {
+    if raw.trim().is_empty() || slot.registered {
+        return false;
+    }
+    match slot.error.as_deref() {
+        Some(err) => {
+            !err.starts_with("Duplicate shortcut") && !err.starts_with("Invalid ")
+        }
+        None => false,
+    }
+}
+
+fn has_retryable_shortcut_failure(
+    settings: &OverlaySettings,
+    status: &ShortcutRegistrationStatus,
+) -> bool {
+    is_retryable_shortcut_failure(&settings.peek_shortcut, &status.peek)
+        || is_retryable_shortcut_failure(&settings.lock_shortcut, &status.lock)
+        || is_retryable_shortcut_failure(&settings.cycle_scope_shortcut, &status.cycle_scope)
+}
+
+/// Retries only OS-conflicted (e.g. "HotKey already registered") shortcut slots without
+/// disturbing shortcuts that are already registered. Used right after startup to recover
+/// silently when a previous LanePin instance is still releasing its hotkeys during upgrade.
+fn retry_unregistered_shortcuts(app: &AppHandle) -> ShortcutRegistrationStatus {
+    let state = app.state::<AppState>();
+    let settings = match state.store.lock() {
+        Ok(guard) => guard.data().settings.clone(),
+        Err(_) => return ShortcutRegistrationStatus::default(),
+    };
+    let mut reg_status = match state.shortcut_status.lock() {
+        Ok(guard) => guard.clone(),
+        Err(_) => return ShortcutRegistrationStatus::default(),
+    };
+    let (mut peek_sc, mut lock_sc, mut cycle_sc) = match state.shortcuts.lock() {
+        Ok(guard) => (guard.peek.clone(), guard.lock.clone(), guard.cycle_scope.clone()),
+        Err(_) => (None, None, None),
+    };
+
+    let mut changed = false;
+
+    if is_retryable_shortcut_failure(&settings.peek_shortcut, &reg_status.peek) {
+        let (parsed, status) = try_register_one(
+            app,
+            "peek",
+            &settings.peek_shortcut,
+            &[lock_sc.as_ref(), cycle_sc.as_ref()],
+        );
+        if status.registered {
+            peek_sc = parsed;
+            reg_status.peek = status;
+            changed = true;
+        }
+    }
+
+    if is_retryable_shortcut_failure(&settings.lock_shortcut, &reg_status.lock) {
+        let (parsed, status) = try_register_one(
+            app,
+            "lock",
+            &settings.lock_shortcut,
+            &[peek_sc.as_ref(), cycle_sc.as_ref()],
+        );
+        if status.registered {
+            lock_sc = parsed;
+            reg_status.lock = status;
+            changed = true;
+        }
+    }
+
+    if is_retryable_shortcut_failure(&settings.cycle_scope_shortcut, &reg_status.cycle_scope) {
+        let (parsed, status) = try_register_one(
+            app,
+            "cycleScope",
+            &settings.cycle_scope_shortcut,
+            &[peek_sc.as_ref(), lock_sc.as_ref()],
+        );
+        if status.registered {
+            cycle_sc = parsed;
+            reg_status.cycle_scope = status;
+            changed = true;
+        }
+    }
+
+    if changed {
+        if let Ok(mut guard) = state.shortcuts.lock() {
+            guard.peek = peek_sc;
+            guard.lock = lock_sc;
+            guard.cycle_scope = cycle_sc;
+        }
+        if let Ok(mut guard) = state.shortcut_status.lock() {
+            *guard = reg_status.clone();
+        }
+        log_event(
+            app,
+            "SHORTCUT",
+            &format!(
+                "retry recovered peek='{}'({}) lock='{}'({}) cycle='{}'({})",
+                reg_status.peek.shortcut,
+                reg_status.peek.registered,
+                reg_status.lock.shortcut,
+                reg_status.lock.registered,
+                reg_status.cycle_scope.shortcut,
+                reg_status.cycle_scope.registered,
+            ),
+        );
+        emit_shortcut_status(app, &reg_status);
+    }
+
     reg_status
 }
 
@@ -977,6 +1091,31 @@ fn log_client_error(state: tauri::State<'_, AppState>, message: String) -> Resul
     logger::append_log_entry(&state.app_data_dir, "CLIENT_ERROR", &message)
 }
 
+#[tauri::command]
+fn is_msix_package(state: tauri::State<'_, AppState>) -> bool {
+    state.is_packaged_msix
+}
+
+#[tauri::command]
+fn open_releases_page(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    if state.is_packaged_msix {
+        return Err("Microsoft Store builds update automatically via Microsoft Store.".to_string());
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", RELEASES_LATEST_URL])
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {}", e))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = RELEASES_LATEST_URL;
+        Ok(())
+    }
+}
+
 #[cfg(windows)]
 mod windows_runtime;
 
@@ -1048,6 +1187,7 @@ pub fn run() {
         .setup(move |app| {
             #[cfg(not(windows))]
             let package_data_dir: Option<PathBuf> = None;
+            let is_packaged_msix = package_data_dir.is_some();
             let app_data_dir = if let Some(path) = package_data_dir {
                 path
             } else {
@@ -1075,6 +1215,7 @@ pub fn run() {
 
             app.manage(AppState {
                 app_data_dir,
+                is_packaged_msix,
                 store: Mutex::new(store),
                 tracker: Mutex::new(LiveClientTracker::new(3)),
                 last_match_ended: Mutex::new(None),
@@ -1090,7 +1231,44 @@ pub fn run() {
             });
 
             apply_overlay_window_settings(app.handle(), &initial_settings);
-            let _ = register_configured_shortcuts(app.handle(), &initial_settings);
+            let initial_sc_status = register_configured_shortcuts(app.handle(), &initial_settings);
+
+            // If startup hit a transient OS hotkey conflict (e.g. previous LanePin instance
+            // still releasing hotkeys right after an upgrade/relaunch), silently retry a few
+            // times on the main thread so shortcuts self-heal without surfacing any error.
+            if has_retryable_shortcut_failure(&initial_settings, &initial_sc_status) {
+                let retry_handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    for delay_ms in [500_u64, 1500, 3000] {
+                        tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                        let should_attempt = {
+                            let Some(state) = retry_handle.try_state::<AppState>() else {
+                                break;
+                            };
+                            if state.shortcut_capture.load(Ordering::SeqCst) {
+                                false
+                            } else {
+                                let settings = state.store.lock().ok().map(|s| s.data().settings.clone());
+                                let status = state.shortcut_status.lock().ok().map(|s| s.clone());
+                                match (settings, status) {
+                                    (Some(s), Some(st)) => has_retryable_shortcut_failure(&s, &st),
+                                    _ => false,
+                                }
+                            }
+                        };
+                        if !should_attempt {
+                            break;
+                        }
+                        let inner = retry_handle.clone();
+                        let _ = retry_handle.run_on_main_thread(move || {
+                            let state = inner.state::<AppState>();
+                            if !state.shortcut_capture.load(Ordering::SeqCst) {
+                                let _ = retry_unregistered_shortcuts(&inner);
+                            }
+                        });
+                    }
+                });
+            }
 
             // Spawn background poller:
             // 1. Official Riot Live Client Data API (127.0.0.1:2999, always highest priority)
@@ -1264,6 +1442,9 @@ pub fn run() {
                     if let Some(state) = app.try_state::<AppState>() {
                         let _ = save_overlay_bounds(app, &state);
                     }
+                    // Release OS global hotkeys immediately so a relaunch or upgrade
+                    // does not hit "HotKey already registered".
+                    let _ = app.global_shortcut().unregister_all();
                     window.app_handle().exit(0);
                 }
             }
@@ -1296,6 +1477,8 @@ pub fn run() {
             show_postgame_popup,
             hide_postgame_popup,
             log_client_error,
+            is_msix_package,
+            open_releases_page,
         ])
         .run(context)
         .expect("error while running LanePin application");
@@ -1304,8 +1487,9 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        reset_settings_bounds, should_register_shortcuts, FetchCsvResult, LogicalWorkArea,
-        OverlaySettings, Shortcut, ShortcutRegistrationStatus,
+        has_retryable_shortcut_failure, is_retryable_shortcut_failure, reset_settings_bounds,
+        should_register_shortcuts, FetchCsvResult, LogicalWorkArea, OverlaySettings, Shortcut,
+        ShortcutRegistrationStatus, ShortcutSlotStatus,
     };
 
     #[test]
@@ -1396,5 +1580,43 @@ mod tests {
             obj.get("csvText").and_then(|v| v.as_str()),
             Some("a,b\n1,2")
         );
+    }
+
+    #[test]
+    fn classifies_only_os_hotkey_conflicts_as_retryable_on_startup() {
+        let os_conflict = ShortcutSlotStatus {
+            shortcut: "Ctrl+Shift+1".into(),
+            registered: false,
+            error: Some("HotKey already registered: HotKey { id: 1 }".into()),
+        };
+        let duplicate = ShortcutSlotStatus {
+            shortcut: "Ctrl+Shift+1".into(),
+            registered: false,
+            error: Some("Duplicate shortcut 'Ctrl+Shift+1'".into()),
+        };
+        let invalid = ShortcutSlotStatus {
+            shortcut: "BadKey".into(),
+            registered: false,
+            error: Some("Invalid peek shortcut 'BadKey': err".into()),
+        };
+        let ok = ShortcutSlotStatus {
+            shortcut: "Ctrl+Shift+1".into(),
+            registered: true,
+            error: None,
+        };
+
+        assert!(is_retryable_shortcut_failure("Ctrl+Shift+1", &os_conflict));
+        assert!(!is_retryable_shortcut_failure("", &os_conflict));
+        assert!(!is_retryable_shortcut_failure("Ctrl+Shift+1", &duplicate));
+        assert!(!is_retryable_shortcut_failure("BadKey", &invalid));
+        assert!(!is_retryable_shortcut_failure("Ctrl+Shift+1", &ok));
+
+        let settings = OverlaySettings::default();
+        let status = ShortcutRegistrationStatus {
+            peek: ok.clone(),
+            lock: os_conflict,
+            cycle_scope: ok,
+        };
+        assert!(has_retryable_shortcut_failure(&settings, &status));
     }
 }

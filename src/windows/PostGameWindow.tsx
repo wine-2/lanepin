@@ -22,17 +22,21 @@ export function PostGameWindow() {
     let unlistenData: (() => void) | undefined;
 
     void (async () => {
-      // Register event listeners BEFORE initial IPC fetch so events are never missed.
-      unlistenData = await api.listenDataUpdated((updated) => {
-        if (!disposed) setData(updated);
-      });
-      unlistenMatch = await api.listenMatchEnded((ev) => {
-        if (!disposed) {
-          setPayload(ev);
-          setLine('');
-          window.setTimeout(() => inputRef.current?.focus(), 40);
-        }
-      });
+      try {
+        // Register event listeners BEFORE initial IPC fetch so events are never missed.
+        unlistenData = await api.listenDataUpdated((updated) => {
+          if (!disposed) setData(updated);
+        });
+        unlistenMatch = await api.listenMatchEnded((ev) => {
+          if (!disposed) {
+            setPayload(ev);
+            setLine('');
+            window.setTimeout(() => inputRef.current?.focus(), 40);
+          }
+        });
+      } catch {
+        // Ignore transient event listener errors during startup
+      }
 
       try {
         const [initialData, last] = await Promise.all([

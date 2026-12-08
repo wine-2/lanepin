@@ -190,30 +190,34 @@ export function OverlayWindow() {
     };
 
     void (async () => {
-      unlistenData = await api.listenDataUpdated((updated) => {
-        if (!disposed) {
-          dataRef.current = updated;
-          setData(updated);
-        }
-      });
-      unlistenMatch = await api.listenMatchState((updated) => {
-        if (!disposed) {
-          setMatchState(updated);
-        }
-      });
-      unlistenCycle = await api.listenCycleScope(() => {
-        void (async () => {
-          await flushSaveDraft();
+      try {
+        unlistenData = await api.listenDataUpdated((updated) => {
           if (!disposed) {
-            setActiveScope((prev) => nextMemoScope(prev));
-            if (dataRef.current.settings.locked) {
-              setScopePreview(true);
-              window.clearTimeout(scopePreviewTimeout);
-              scopePreviewTimeout = window.setTimeout(() => setScopePreview(false), 3000);
-            }
+            dataRef.current = updated;
+            setData(updated);
           }
-        })().catch(() => {});
-      });
+        });
+        unlistenMatch = await api.listenMatchState((updated) => {
+          if (!disposed) {
+            setMatchState(updated);
+          }
+        });
+        unlistenCycle = await api.listenCycleScope(() => {
+          void (async () => {
+            await flushSaveDraft();
+            if (!disposed) {
+              setActiveScope((prev) => nextMemoScope(prev));
+              if (dataRef.current.settings.locked) {
+                setScopePreview(true);
+                window.clearTimeout(scopePreviewTimeout);
+                scopePreviewTimeout = window.setTimeout(() => setScopePreview(false), 3000);
+              }
+            }
+          })().catch(() => {});
+        });
+      } catch {
+        // Ignore transient event listener registration errors during startup
+      }
 
       await resyncState();
     })();
@@ -287,17 +291,17 @@ export function OverlayWindow() {
     selfBody,
     sheetCount: resolved.sheetReferences.length,
   });
-  const appearance = computeOverlayAppearance(settings.opacity, unlocked, !hasAnyOverlayContent);
+  const appearance = computeOverlayAppearance(settings.opacity, unlocked);
   const fontSize = Math.min(18, Math.max(11, Math.round(settings.fontSize ?? 13)));
   const layout: OverlayLayout = scopePreview ? 'tabs' : (settings.overlayLayout ?? 'compact_stack');
   const lockShortcut = (settings.lockShortcut ?? '').trim();
   const cycleShortcut = (settings.cycleScopeShortcut ?? '').trim();
   const emptyHintText = lockShortcut
-    ? fmt(m.overlayEmptyForcedHint, { shortcut: lockShortcut })
-    : m.overlayEmptyForcedHintUnset;
+    ? fmt(m.overlayEmptyHint, { shortcut: lockShortcut })
+    : m.overlayEmptyHintUnset;
   const emptyQuickHintText = lockShortcut
     ? fmt(m.overlayEmptyQuickHint, { shortcut: lockShortcut })
-    : m.overlayEmptyForcedHintUnset;
+    : m.overlayEmptyHintUnset;
 
   async function handleLockAndView() {
     await flushSaveDraft();
@@ -449,7 +453,7 @@ export function OverlayWindow() {
     <div
       className={`overlay-root ${unlocked ? 'unlocked' : 'locked'} ${
         appearance.needsTextShadow ? 'low-opacity' : ''
-      } ${appearance.isForcedEmptyTranslucent ? 'empty-translucent' : ''}`}
+      }`}
       style={
         {
           backgroundColor: appearance.backgroundColor,
@@ -643,9 +647,9 @@ export function OverlayWindow() {
 
           <div className="overlay-locked-body">
             {!hasMatchupPair ? (
-              <div className="overlay-empty overlay-empty-compact">{m.overlayWaiting}</div>
-            ) : appearance.isForcedEmptyTranslucent && !scopePreview ? (
-              <div className="overlay-empty overlay-empty-compact" title={emptyHintText}>
+              <div className="overlay-empty">{m.overlayWaiting}</div>
+            ) : !hasAnyOverlayContent && !scopePreview ? (
+              <div className="overlay-empty" title={emptyHintText}>
                 {emptyHintText}
               </div>
             ) : (

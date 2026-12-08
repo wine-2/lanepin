@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APP_DATA, DEFAULT_MATCH_STATE, type AppData } from '../types';
+import {
+  DEFAULT_APP_DATA,
+  DEFAULT_MATCH_STATE,
+  DEFAULT_SHORTCUT_STATUS,
+  type AppData,
+} from '../types';
 import {
   buildSheetPreviewRows,
   classifyShortcutSlotState,
   computeOverlayAppearance,
   createNoteAutoSaveQueue,
   createPendingPatchAccumulator,
-  EMPTY_OVERLAY_FORCED_OPACITY,
   getChampionMonogram,
   getInitialChampionSelection,
   getRelatedMatchupsForChampion,
   hasAnyOverlayMemoContent,
+  loadInitialStartupState,
   resolveCompactStackBlocks,
   resolveLockHintDisplay,
   searchAllCategories,
@@ -249,7 +254,7 @@ describe('computeOverlayAppearance & getChampionMonogram', () => {
     expect(unlocked.backgroundColor).toBe('rgba(19, 29, 43, 0.94)');
   });
 
-  it('forces 0.32 translucent background in locked view when no notes exist, and restores user opacity in edit mode or with content', () => {
+  it('preserves user configured opacity in locked view (no forced empty translucency) and detects empty memo content cleanly', () => {
     expect(
       hasAnyOverlayMemoContent({
         hasMatchupContent: false,
@@ -275,25 +280,23 @@ describe('computeOverlayAppearance & getChampionMonogram', () => {
       }),
     ).toBe(true);
 
-    // Locked + empty forces 0.32 regardless of 96% setting
-    const forced = computeOverlayAppearance(0.96, false, true);
-    expect(forced.isForcedEmptyTranslucent).toBe(true);
-    expect(forced.effectiveOpacity).toBe(EMPTY_OVERLAY_FORCED_OPACITY);
-    expect(forced.backgroundColor).toBe('rgba(12, 18, 28, 0.32)');
-    expect(forced.needsTextShadow).toBe(true);
-    expect(forced.opacity).toBe(0.96);
+    // Locked view always keeps user configured 96% opacity (never forced to 0.32)
+    const normalLocked = computeOverlayAppearance(0.96, false);
+    expect(normalLocked.effectiveOpacity).toBe(0.96);
+    expect(normalLocked.backgroundColor).toBe('rgba(12, 18, 28, 0.96)');
+    expect(normalLocked.needsTextShadow).toBe(false);
+    expect(normalLocked.opacity).toBe(0.96);
 
-    // Switching to edit mode (unlocked) immediately restores full configured opacity
-    const editMode = computeOverlayAppearance(0.96, true, true);
-    expect(editMode.isForcedEmptyTranslucent).toBe(false);
+    // Users who explicitly lower opacity slider still get translucent background + subtle shadow
+    const userTranslucent = computeOverlayAppearance(0.5, false);
+    expect(userTranslucent.effectiveOpacity).toBe(0.5);
+    expect(userTranslucent.backgroundColor).toBe('rgba(12, 18, 28, 0.5)');
+    expect(userTranslucent.needsTextShadow).toBe(true);
+
+    // Edit mode (unlocked) slightly raises contrast
+    const editMode = computeOverlayAppearance(0.96, true);
     expect(editMode.effectiveOpacity).toBe(1);
     expect(editMode.backgroundColor).toBe('rgba(19, 29, 43, 1)');
-
-    // Once any memo is written, locked view restores configured opacity (96%)
-    const populatedLocked = computeOverlayAppearance(0.96, false, false);
-    expect(populatedLocked.isForcedEmptyTranslucent).toBe(false);
-    expect(populatedLocked.effectiveOpacity).toBe(0.96);
-    expect(populatedLocked.backgroundColor).toBe('rgba(12, 18, 28, 0.96)');
   });
 
   it('auto-opens tutorial only for first-time users with zero notes and respects tutorialCompleted', () => {
@@ -452,5 +455,60 @@ describe('resolveLockHintDisplay (click-through lock shortcut hint)', () => {
         error: "Duplicate shortcut 'Ctrl+Shift+1'",
       }),
     ).toEqual({ kind: 'unavailable', shortcut: 'Ctrl+Shift+1' });
+  });
+});
+
+describe('loadInitialStartupState (resilient first-launch without error toasts)', () => {
+  it('retries transient getAppData failures and succeeds silently', async () => {
+    let calls = 0;
+    const sample = makeSampleData();
+    const logged: string[] = [];
+
+    const result = await loadInitialStartupState({
+      getAppData: async () => {
+        calls += 1;
+        if (calls < 2) throw new Error('IPC bridge warming up');
+        return sample;
+      },
+      getMatchState: async () => DEFAULT_MATCH_STATE,
+      getShortcutStatus: async () => DEFAULT_SHORTCUT_STATUS,
+      delay: async () => {},
+      onError: (ctx) => logged.push(ctx),
+    });
+
+    expect(calls).toBe(2);
+    expect(result.data).toEqual(sample);
+    expect(result.dataLoaded).toBe(true);
+    expect(result.recoveredFromError).toBe(true);
+    expect(logged).toEqual([]);
+  });
+
+  it('isolates secondary IPC errors and falls back to read-only defaults with dataLoaded=false', async () => {
+    const logged: string[] = [];
+
+    const result = await loadInitialStartupState({
+      getAppData: async () => {
+        throw new Error('Transient store lock');
+      },
+      getMatchState: async () => {
+        throw new Error('Match tracker unavailable');
+      },
+      getShortcutStatus: async () => {
+        throw new Error('Shortcut status unavailable');
+      },
+      delay: async () => {},
+      onError: (ctx) => logged.push(ctx),
+    });
+
+    expect(result.data).toEqual(DEFAULT_APP_DATA);
+    expect(result.dataLoaded).toBe(false);
+    expect(result.matchState).toEqual(DEFAULT_MATCH_STATE);
+    expect(result.shortcutStatus).toEqual(DEFAULT_SHORTCUT_STATUS);
+    expect(result.recoveredFromError).toBe(true);
+    expect(logged).toEqual([
+      'startup:getAppData',
+      'startup:getMatchState',
+      'startup:getShortcutStatus',
+    ]);
   });
 });

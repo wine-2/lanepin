@@ -207,7 +207,6 @@ export interface Messages {
   peekOpt3500: string;
   peekOptManual: string;
   labelOpacity: string;
-  opacityEmptyAutoHint: string;
   shortcutsSectionTitle: string;
   shortcutPresetLabel: string;
   shortcutPresetStandard: string;
@@ -251,9 +250,12 @@ export interface Messages {
   labelDemoMyChamp: string;
   labelDemoEnemyChamp: string;
 
-  // About Section
+  // About & Updates Section
   aboutCardTitle: string;
   aboutVersionLabel: string;
+  btnCheckUpdates: string;
+  updateDownloadHint: string;
+  updateStoreAutoNotice: string;
 
   // Overlay Window
   overlayWaiting: string;
@@ -261,8 +263,8 @@ export interface Messages {
   overlayBtnSave: string;
   overlayEditKeyHint: string;
   overlayEmptyQuickHint: string;
-  overlayEmptyForcedHint: string;
-  overlayEmptyForcedHintUnset: string;
+  overlayEmptyHint: string;
+  overlayEmptyHintUnset: string;
   overlayRefPrefix: string;
   overlaySectionMatchup: string;
   overlaySectionSelf: string;
@@ -288,38 +290,18 @@ export interface Messages {
   postgameBtnSave: string;
   postgameBtnSaving: string;
 
-  // Tutorial Modal (3-Step Guide)
+  // Onboarding Guide Modal (Single Card, 3 Lines)
   tutorialDialogAria: string;
-  tutorialStepCounter: string;
-  tutorialBtnSkip: string;
-  tutorialBtnBack: string;
-  tutorialBtnNext: string;
-  tutorialBtnFinish: string;
+  tutorialTitle: string;
+  tutorialStep1Label: string;
+  tutorialStep1Text: string;
+  tutorialStep2Label: string;
+  tutorialStep2Text: string;
+  tutorialStep3Label: string;
+  tutorialStep3Text: string;
+  tutorialBtnDemo: string;
+  tutorialBtnStart: string;
   tutorialBtnCloseAria: string;
-  tutorialStep1Title: string;
-  tutorialStep1Desc: string;
-  tutorialStep1DiagramClient: string;
-  tutorialStep1DiagramMenu: string;
-  tutorialStep1DiagramBorderless: string;
-  tutorialStep1DiagramFullscreen: string;
-  tutorialStep1DiagramRecommended: string;
-  tutorialStep1DiagramHidden: string;
-  tutorialStep1DiagramScreen: string;
-  tutorialStep1DiagramPracticeTool: string;
-  tutorialStep1DiagramMinimap: string;
-  tutorialStep1DiagramOverlay: string;
-  tutorialStep2Title: string;
-  tutorialStep2Desc: string;
-  tutorialStep2MatchupDesc: string;
-  tutorialStep2EnemyDesc: string;
-  tutorialStep2SelfDesc: string;
-  tutorialStep2AutoSaveNote: string;
-  tutorialStep3Title: string;
-  tutorialStep3Desc: string;
-  tutorialStep3Hint: string;
-  tutorialStep3DemoTitle: string;
-  tutorialStep3DemoDesc: string;
-  tutorialStep3DemoBtn: string;
 
   // Error Boundary
   errorTitle: string;
@@ -435,17 +417,17 @@ export const MESSAGES: Record<Language, Messages> = {
     relatedMatchupsTitle: '関連するマッチアップ',
     relatedMatchupsEmpty: 'このチャンプを含むマッチアップメモはまだありません。',
     btnCreateMatchupFromChamp: 'マッチアップを作成',
-    welcomeEmptyTitle: '最初のメモを作成',
+    welcomeEmptyTitle: '対面メモを書く',
     welcomeEmptyMatchupDesc:
-      '上のピッカーまたは左の「+ 新規」から自分と相手のチャンプを選ぶと、対面・敵対策・自分チャンプの3枠をまとめて編集できます。',
+      '上のピッカーから自分と相手を選ぶと、試合中に自動表示されるメモを書けます。',
     welcomeEmptyEnemyDesc:
-      '上のピッカーまたは左の「+ 新規」から敵チャンプを選ぶと、汎用対策メモを書き始められます。',
+      '上のピッカーから敵チャンプを選ぶと、共通対策メモを書けます。',
     welcomeEmptySelfDesc:
-      '上のピッカーまたは左の「+ 新規」から自分のチャンプを選ぶと、共通メモを書き始められます。',
+      '上のピッカーから自分のチャンプを選ぶと、共通メモを書けます。',
     welcomeBorderlessTip:
       'LoL 試合中にオーバーレイを表示するには、ゲームの画面モードをボーダーレスにしてください。',
     btnStartWriting: 'チャンプを選ぶ',
-    matchupPickBothHint: '自分と相手のチャンプを両方選ぶと、3枠メモの編集エリアが開きます。',
+    matchupPickBothHint: '自分と相手のチャンプを両方選ぶとメモを書けます。',
 
     myChampionLabel: '自分のチャンプ',
     enemyChampionLabel: '相手のチャンプ',
@@ -551,7 +533,6 @@ export const MESSAGES: Record<Language, Messages> = {
     peekOpt3500: '3.5 秒',
     peekOptManual: '手動で閉じる',
     labelOpacity: '背景の不透明度 {percent}%',
-    opacityEmptyAutoHint: '※メモ未登録の試合中は自動で半透明になります',
     shortcutsSectionTitle: 'ショートカット',
     shortcutPresetLabel: 'キーセット切替',
     shortcutPresetStandard: '標準: Ctrl+Shift+1 / 2 / 3',
@@ -598,14 +579,18 @@ export const MESSAGES: Record<Language, Messages> = {
 
     aboutCardTitle: 'このアプリについて',
     aboutVersionLabel: 'バージョン',
+    btnCheckUpdates: '最新版を確認',
+    updateDownloadHint:
+      'ダウンロードページを開きます。上書きインストールしてもメモはそのまま引き継がれます。',
+    updateStoreAutoNotice: 'アップデートは Microsoft Store から自動で配信されます。',
 
     overlayWaiting: '試合待機中',
     overlayBtnDone: '完了',
     overlayBtnSave: '保存',
     overlayEditKeyHint: '{shortcut} 編集',
-    overlayEmptyQuickHint: 'メモなし・{shortcut} で編集',
-    overlayEmptyForcedHint: 'メモ未登録・{shortcut} で追記',
-    overlayEmptyForcedHintUnset: 'メモ未登録・設定で編集キーを割り当て',
+    overlayEmptyQuickHint: 'メモ未登録・{shortcut} で追記',
+    overlayEmptyHint: 'メモ未登録・{shortcut} で追記',
+    overlayEmptyHintUnset: 'メモ未登録・設定で編集キーを割り当て',
     overlayRefPrefix: '参照:',
     overlaySectionMatchup: 'このマッチアップ',
     overlaySectionSelf: '{champ}（自分）',
@@ -630,42 +615,17 @@ export const MESSAGES: Record<Language, Messages> = {
     postgameBtnSave: '保存',
     postgameBtnSaving: '保存中...',
 
-    tutorialDialogAria: 'LanePin 使い方ガイド',
-    tutorialStepCounter: 'ステップ {current} / {total}',
-    tutorialBtnSkip: 'スキップ',
-    tutorialBtnBack: '戻る',
-    tutorialBtnNext: '次へ',
-    tutorialBtnFinish: 'はじめる',
-    tutorialBtnCloseAria: 'ガイドを閉じる',
-    tutorialStep1Title: 'LoL の画面モードをボーダーレスに設定',
-    tutorialStep1Desc:
-      '排他フルスクリーンでは Windows の仕様上オーバーレイが前面に表示されません。ビデオ設定でボーダーレスを選択してください。',
-    tutorialStep1DiagramClient: 'LoL ビデオ設定',
-    tutorialStep1DiagramMenu: '画面モード',
-    tutorialStep1DiagramBorderless: 'ボーダーレス',
-    tutorialStep1DiagramFullscreen: 'フルスクリーン',
-    tutorialStep1DiagramRecommended: '推奨',
-    tutorialStep1DiagramHidden: '非表示',
-    tutorialStep1DiagramScreen: '試合画面の初期配置',
-    tutorialStep1DiagramPracticeTool: 'プラクティスツール',
-    tutorialStep1DiagramMinimap: 'ミニマップ',
-    tutorialStep1DiagramOverlay: 'LanePin',
-    tutorialStep2Title: '3色アンカーでメモを整理',
-    tutorialStep2Desc:
-      '左ナビの3軸とカラーがそのままオーバーレイに連動します。書きたい枠を選んで入力するだけです。',
-    tutorialStep2MatchupDesc: '自分 vs 対面の専用メモ。Lv1〜3の動きや勝ち筋を記録。',
-    tutorialStep2EnemyDesc: '相手チャンプ共通の対策メモ。どの自分チャンプでも毎回表示。',
-    tutorialStep2SelfDesc: '自分のチャンプ共通のメモ。コンボやリソース管理を記録。',
-    tutorialStep2AutoSaveNote: '入力内容は自動で保存されます。保存ボタンを押す必要はありません。',
-    tutorialStep3Title: '試合中の操作とデモ体験',
-    tutorialStep3Desc:
-      '試合中も現在のショートカットから表示・移動・編集・枠切替を素早く操作できます。',
-    tutorialStep3Hint:
-      'メモ未登録の試合中は自動で半透明になり視界を妨げません。キー変更は設定タブからいつでも可能です。',
-    tutorialStep3DemoTitle: '今すぐオーバーレイを体験',
-    tutorialStep3DemoDesc:
-      'LoL を起動しなくても、デモ試合で実際のオーバーレイ表示を確認できます。',
-    tutorialStep3DemoBtn: 'デモ表示で試す',
+    tutorialDialogAria: 'LanePin の使い方',
+    tutorialTitle: 'LanePin の使い方',
+    tutorialStep1Label: 'メモを書く',
+    tutorialStep1Text: '左でチャンプを選んで書くだけで自動保存',
+    tutorialStep2Label: 'LoL を「ボーダレス」にする',
+    tutorialStep2Text: 'ビデオ設定をボーダレスにすると試合中に出ます',
+    tutorialStep3Label: '試合が始まると自動表示',
+    tutorialStep3Text: '{lock} で移動・その場編集、{peek} でON/OFF',
+    tutorialBtnDemo: 'デモで試す',
+    tutorialBtnStart: 'はじめる',
+    tutorialBtnCloseAria: '使い方を閉じる',
 
     errorTitle: '画面の表示中にエラーが発生しました',
     errorDescription: 'エラー内容は lanepin.log に記録されます。',
@@ -778,17 +738,17 @@ export const MESSAGES: Record<Language, Messages> = {
     relatedMatchupsTitle: 'Related Matchups',
     relatedMatchupsEmpty: 'No matchup notes include this champion yet.',
     btnCreateMatchupFromChamp: 'Create Matchup',
-    welcomeEmptyTitle: 'Create your first note',
+    welcomeEmptyTitle: 'Write a matchup note',
     welcomeEmptyMatchupDesc:
-      'Pick both champions above or click "+ New" on the left to edit matchup, enemy counter, and self champion notes together.',
+      'Pick your champion and opponent above to write notes that show during matches.',
     welcomeEmptyEnemyDesc:
-      'Pick an enemy champion above or click "+ New" on the left to start writing counter notes.',
+      'Pick an enemy champion above to write counter notes.',
     welcomeEmptySelfDesc:
-      'Pick your champion above or click "+ New" on the left to start writing champion notes.',
+      'Pick your champion above to write champion notes.',
     welcomeBorderlessTip:
       'Set LoL Video Mode to Borderless so the overlay appears above the game.',
     btnStartWriting: 'Pick Champion',
-    matchupPickBothHint: 'Select both champions above to start editing all three note slots.',
+    matchupPickBothHint: 'Pick both champions above to start writing notes.',
 
     myChampionLabel: 'My Champion',
     enemyChampionLabel: 'Enemy Champion',
@@ -893,7 +853,6 @@ export const MESSAGES: Record<Language, Messages> = {
     peekOpt3500: '3.5 seconds',
     peekOptManual: 'Manual toggle',
     labelOpacity: 'Background Opacity {percent}%',
-    opacityEmptyAutoHint: 'Automatically becomes translucent during matches with no saved notes.',
     shortcutsSectionTitle: 'Shortcuts',
     shortcutPresetLabel: 'Key Preset',
     shortcutPresetStandard: 'Standard: Ctrl+Shift+1 / 2 / 3',
@@ -940,14 +899,18 @@ export const MESSAGES: Record<Language, Messages> = {
 
     aboutCardTitle: 'About',
     aboutVersionLabel: 'Version',
+    btnCheckUpdates: 'Check for Updates',
+    updateDownloadHint:
+      'Opens the download page. Your saved notes stay intact when installing an update.',
+    updateStoreAutoNotice: 'Updates are delivered automatically through Microsoft Store.',
 
     overlayWaiting: 'Waiting for match',
     overlayBtnDone: 'Done',
     overlayBtnSave: 'Save',
     overlayEditKeyHint: '{shortcut} Edit',
-    overlayEmptyQuickHint: 'No note yet, press {shortcut} to edit',
-    overlayEmptyForcedHint: 'No notes yet - {shortcut} to add',
-    overlayEmptyForcedHintUnset: 'No notes yet - assign an edit key in Settings',
+    overlayEmptyQuickHint: 'No notes yet - {shortcut} to add',
+    overlayEmptyHint: 'No notes yet - {shortcut} to add',
+    overlayEmptyHintUnset: 'No notes yet - assign an edit key in Settings',
     overlayRefPrefix: 'Ref:',
     overlaySectionMatchup: 'This Matchup',
     overlaySectionSelf: '{champ} (Self)',
@@ -972,42 +935,17 @@ export const MESSAGES: Record<Language, Messages> = {
     postgameBtnSave: 'Save',
     postgameBtnSaving: 'Saving...',
 
-    tutorialDialogAria: 'LanePin Quick Guide',
-    tutorialStepCounter: 'Step {current} / {total}',
-    tutorialBtnSkip: 'Skip',
-    tutorialBtnBack: 'Back',
-    tutorialBtnNext: 'Next',
-    tutorialBtnFinish: 'Get Started',
+    tutorialDialogAria: 'How to use LanePin',
+    tutorialTitle: 'How to use LanePin',
+    tutorialStep1Label: 'Write a note',
+    tutorialStep1Text: 'Pick a champion on the left and type to auto-save',
+    tutorialStep2Label: 'Set LoL to Borderless',
+    tutorialStep2Text: 'Choose Borderless in LoL Video settings so notes show in game',
+    tutorialStep3Label: 'Auto-shows in match',
+    tutorialStep3Text: '{lock} to move or edit, {peek} to show or hide',
+    tutorialBtnDemo: 'Try Demo',
+    tutorialBtnStart: 'Get Started',
     tutorialBtnCloseAria: 'Close guide',
-    tutorialStep1Title: 'Set LoL Video Mode to Borderless',
-    tutorialStep1Desc:
-      'Exclusive Fullscreen hides overlays due to how Windows renders games. Choose Borderless in LoL Video settings.',
-    tutorialStep1DiagramClient: 'LoL Video Settings',
-    tutorialStep1DiagramMenu: 'Window Mode',
-    tutorialStep1DiagramBorderless: 'Borderless',
-    tutorialStep1DiagramFullscreen: 'Fullscreen',
-    tutorialStep1DiagramRecommended: 'Recommended',
-    tutorialStep1DiagramHidden: 'Hidden',
-    tutorialStep1DiagramScreen: 'Default Overlay Placement',
-    tutorialStep1DiagramPracticeTool: 'Practice Tool',
-    tutorialStep1DiagramMinimap: 'Minimap',
-    tutorialStep1DiagramOverlay: 'LanePin',
-    tutorialStep2Title: 'Organize Notes with 3 Color Anchors',
-    tutorialStep2Desc:
-      'The 3 left-nav categories and colors match your in-game overlay cards directly.',
-    tutorialStep2MatchupDesc: 'Specific to your champion vs enemy. Record Lv1-3 plans and win conditions.',
-    tutorialStep2EnemyDesc: 'Shared counter notes against an enemy champion across any pick.',
-    tutorialStep2SelfDesc: 'Shared notes for your own champion such as combos and spikes.',
-    tutorialStep2AutoSaveNote: 'Notes save automatically as you type. No save button needed.',
-    tutorialStep3Title: 'In-Game Shortcuts and Demo',
-    tutorialStep3Desc:
-      'Control visibility, drag or edit mode, and note slots with your configured shortcuts.',
-    tutorialStep3Hint:
-      'Matches with no saved notes stay translucent automatically. You can rebind keys anytime in Settings.',
-    tutorialStep3DemoTitle: 'Try the Overlay Now',
-    tutorialStep3DemoDesc:
-      'Start a demo match to preview the overlay immediately without launching LoL.',
-    tutorialStep3DemoBtn: 'Try Demo Overlay',
 
     errorTitle: 'Something went wrong',
     errorDescription: 'Error details have been written to lanepin.log.',

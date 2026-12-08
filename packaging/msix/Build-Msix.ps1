@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [string] $Executable = "$PSScriptRoot/../../src-tauri/target/release/lanepin.exe",
-    [string] $OutputPath = "$PSScriptRoot/../../src-tauri/target/msix/LanePin_0.4.1.0_x64.msix",
+    [string] $OutputPath = "$PSScriptRoot/../../src-tauri/target/msix/LanePin_0.4.2.0_x64.msix",
     [string] $IdentityName = "LanePin.CI",
     [string] $Publisher = "CN=LanePin CI",
     [string] $PublisherDisplayName = "LanePin CI",

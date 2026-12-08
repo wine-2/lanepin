@@ -273,12 +273,15 @@ impl Default for OverlaySettings {
 #[serde(rename_all = "camelCase", default)]
 pub struct AppData {
     pub version: u32,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub notes: HashMap<String, MatchupNote>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub self_notes: HashMap<String, ChampionMemo>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub enemy_notes: HashMap<String, ChampionMemo>,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub sheets: Vec<ImportedSheet>,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub settings: OverlaySettings,
 }
 
